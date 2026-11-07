@@ -10,6 +10,7 @@ import { tableAlignments, tableRows, tableWidths } from './table'
 import { word } from './words'
 import { iconMask } from './icons'
 import { initialOf } from './comments'
+import { navigationUrl } from './urls'
 
 /** A run of a block's words drawn with a class (and a title, and attributes a layer reads back, `data-comment` say); `from === to` is a caret. */
 export type Decoration = { from: number; to: number; className: string; label?: string; attributes?: Record<string, string> }
@@ -86,8 +87,9 @@ const looks = new WeakMap<Node, string>()
 
 /** A run of words as its element, decorated. */
 function wordsOf(document: Document, run: Run, text: string, decorations: readonly Decoration[], base = 0, fold: ReturnType<typeof addressFold> = null): HTMLElement {
-  const node = run.href ? document.createElement('a') : document.createElement('span')
-  if (run.href) { (node as HTMLAnchorElement).href = run.href; node.className = 'aa-link'; (node as HTMLAnchorElement).rel = 'noopener'; node.title = run.title ?? run.href }
+  const href = run.href ? navigationUrl(run.href) : null
+  const node = href ? document.createElement('a') : document.createElement('span')
+  if (href) { (node as HTMLAnchorElement).href = href; node.className = 'aa-link'; (node as HTMLAnchorElement).rel = 'noopener'; node.title = run.title ?? href }
   if (run.bold) node.classList.add('aa-b')
   if (run.italic) node.classList.add('aa-i')
   if (run.strike) node.classList.add('aa-s')
