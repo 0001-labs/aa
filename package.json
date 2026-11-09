@@ -1,7 +1,7 @@
 {
   "name": "@0001-labs/aa",
   "version": "0.14.1",
-  "description": "Aa, the text editor of 0001's products: Markdown, drawn as you write",
+  "description": "A \"text\" editor.",
   "type": "module",
   "repository": {
     "type": "git",
