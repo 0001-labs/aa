@@ -7,7 +7,7 @@ import { HOLD, REST } from '../src/drag'
 import { readColumns, parseBlocks, writeColumns } from '../src/markdown'
 
 let editor: Editor | undefined, host: HTMLElement | undefined
-afterEach(() => { editor?.destroy(); host?.remove(); editor = undefined; host = undefined; window.getSelection()?.removeAllRanges(); vi.useRealTimers() })
+afterEach(() => { pressed = false; editor?.destroy(); host?.remove(); editor = undefined; host = undefined; window.getSelection()?.removeAllRanges(); vi.useRealTimers() })
 
 /** Blocks stand a square high, two squares apart: block i from 40i to 40i + 20. */
 function setup(value: string, options: EditorOptions = {}) {
@@ -25,8 +25,12 @@ function place() {
   Object.defineProperty(host!, 'getBoundingClientRect', { configurable: true, value: () => new DOMRect(0, 0, 400, 40 * blocks.length) })
 }
 const block = (index: number) => host!.children[index] as HTMLElement
+/** `buttons` is what a real mouse reports: 1 from the press until it is let go. Drag takes a move with none as a release it missed. */
+let pressed = false
 function pointer(type: string, target: EventTarget, y: number, init: PointerEventInit = {}) {
-  const event = new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', button: 0, clientX: 10, clientY: y, ...init })
+  if (type === 'pointerdown') pressed = true
+  else if (type === 'pointerup' || type === 'pointercancel') pressed = false
+  const event = new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', button: 0, buttons: pressed ? 1 : 0, clientX: 10, clientY: y, ...init })
   target.dispatchEvent(event)
   return event
 }
