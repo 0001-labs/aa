@@ -387,8 +387,21 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
       ? { focused, ...(selection?.rangeCount ? { anchorNode: selection.anchorNode, anchorOffset: selection.anchorOffset, focusNode: selection.focusNode, focusOffset: selection.focusOffset } : {}) }
       : null
     if (same) {
+      // A block that moved keeps its element and takes it along, so whatever holds the element (a drag
+      // landing on it, the focus, its atoms) follows the block, and nothing is drawn again for a move.
+      // Only what is new in the range (a list renumbered, words changed) takes a spare element and is drawn.
+      const range = old.slice(start, endOld), used = new Set<number>()
+      const kept = next.slice(start, endNew).map(block => { const at = range.findIndex((was, index) => was === block && !used.has(index)); if (at >= 0) used.add(at); return at })
+      const spare = range.map((_, index) => index).filter(index => !used.has(index))
+      const order = kept.map(at => at >= 0 ? at : spare.shift()!)
+      if (order.some((at, index) => at !== index)) {
+        const anchor = els[endOld] ?? null
+        for (const at of order) host.insertBefore(els[start + at], anchor)
+        children = null
+        untouched = false
+      }
       for (let i = 0; i < endNew - start; i++) {
-        const element = els[start + i], was = old[start + i], block = next[start + i]
+        const element = els[start + order[i]], was = range[order[i]], block = next[start + i]
         if (!decorations.length && stillShows(element, was, block, atoms)) continue
         untouched = false
         const staying = block.kind !== 'table' && was.kind !== 'table'

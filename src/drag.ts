@@ -52,6 +52,20 @@ export function createDragging(editor: Editor, options: EditorOptions, root: Ele
   root.append(line)
   const sideLine = document.createElement('div'); sideLine.className = 'aa-drop-line aa-drop-side'; sideLine.hidden = true
   root.append(sideLine)
+  /**
+   * While a block is carried, the lines that say where it lands stand in the drag's own layer, over the
+   * carried block: it covers the page below it, and a line under it would be hidden just where it matters.
+   */
+  const raiseLines = () => {
+    const layer = document.querySelector('[data-drag-overlay]')
+    if (!layer) return
+    const accent = getComputedStyle(host).getPropertyValue('--ds-accent-color')
+    for (const element of [line, sideLine]) {
+      if (accent) element.style.setProperty('--ds-accent-color', accent)
+      layer.append(element)
+    }
+  }
+  const lowerLines = () => { if (line.parentElement !== root) root.append(line); if (sideLine.parentElement !== root) root.append(sideLine) }
   const showSideLine = (left: number, top: number, height: number, width = '') => {
     Object.assign(sideLine.style, { left: `${left}px`, top: `${top}px`, height: `${height}px`, width })
     sideLine.hidden = false
@@ -94,6 +108,9 @@ export function createDragging(editor: Editor, options: EditorOptions, root: Ele
   let preparedDrop = false
   const sortable = createSortable({
     inheritProperties: CARRIED,
+    stay: point => aim(point),
+    // The preview is the block as it looks, not a block of the editor: no selection drawn on it.
+    onPreview: preview => { for (const element of [preview, ...preview.querySelectorAll('[data-aa-selection],[data-selected],[data-ghost]')]) { element.removeAttribute('data-aa-selection'); element.removeAttribute('data-selected'); element.removeAttribute('data-ghost') } },
     onDragStart: start => {
       // The blocks selected when the press began: the editor lets the selection go as the press lands.
       const block = children()[start.source.index]
@@ -102,9 +119,9 @@ export function createDragging(editor: Editor, options: EditorOptions, root: Ele
       sideTargets = children().map(element => element.getBoundingClientRect())
       liftedScroll = { x: window.scrollX, y: window.scrollY }
       carried = { caret: group.length ? null : editor.selection(), group, from: start.source.index }
-      document.addEventListener('pointermove', besides, { capture: true, signal })
       for (const element of group) if (element !== block) element.setAttribute('data-ghost', '')
       host.setAttribute('data-dragging', '')
+      raiseLines()
       document.addEventListener('selectionchange', keepClear, { signal })
       keepClear()
     },
@@ -146,13 +163,30 @@ export function createDragging(editor: Editor, options: EditorOptions, root: Ele
     },
     onDragEnd: result => { if (!preparedDrop) applyDrop(result); preparedDrop = false },
   })
+  /**
+   * In a column, a press that reaches another column of the same row is carrying its block there: no words
+   * of its own can be chosen in another column, so it lifts at once, even if words were chosen on the way.
+   */
+  const overAnotherColumn = (point: { x: number; y: number }) => {
+    const row = host.parentElement
+    if (!host.classList.contains('aa-column') || !row?.classList.contains('aa-columns') || !placeable()) return false
+    const band = row.getBoundingClientRect()
+    if (point.y < band.top || point.y > band.bottom) return false
+    return Array.from(row.children).some(column => {
+      if (column === host || !column.classList.contains('aa-column')) return false
+      const box = column.getBoundingClientRect()
+      return point.x >= box.left && point.x <= box.right
+    })
+  }
+  /** The moved blocks stay selected for the keys; the bar for chosen words is told they were not chosen. */
+  const moved = () => host.dispatchEvent(new CustomEvent('aa-moved'))
   function applyDrop(result: SortableResult) {
       const { caret, group } = carried ?? { caret: null, group: [] as HTMLElement[] }
       carried = null
       sideTargets = []
-      document.removeEventListener('pointermove', besides, true)
       const beside = side, over = across
       side = null; across = null; sideLine.hidden = true; sideLine.removeAttribute('data-swap')
+      lowerLines()
       for (const element of host.querySelectorAll(':scope > [data-ghost]')) element.removeAttribute('data-ghost')
       host.removeAttribute('data-dragging')
       document.removeEventListener('selectionchange', keepClear)
@@ -169,34 +203,40 @@ export function createDragging(editor: Editor, options: EditorOptions, root: Ele
           const first = all.indexOf(group[0]), count = group.length
           const rest = all.filter((_, index) => index !== from)
           const before = rest.slice(0, to).filter(element => !group.includes(element)).length
-          if (before !== first) { editor.moveBlock(first, before, count); return }
-          editor.selectBlocks(first, first + count - 1)
+          if (before !== first) editor.moveBlock(first, before, count)
+          else editor.selectBlocks(first, first + count - 1)
+          moved()
           return
         }
-        if (to !== from) { editor.moveBlock(from, to); return }
+        if (to !== from) { editor.moveBlock(from, to); moved(); return }
       }
       if (caret) editor.selectRange(caret.start, caret.end)
-      else if (group.length) editor.selectBlocks(all.indexOf(group[0]), all.indexOf(group[group.length - 1]))
+      else if (group.length) { editor.selectBlocks(all.indexOf(group[0]), all.indexOf(group[group.length - 1])); moved() }
   }
   sortable.container({ element: host, id: 'aa', type: 'aa-block', isDropDisabled: () => !movable() })
 
-  /** Follows the carried block over the others: near one's side, the line down that side shows where it would stand. */
-  function besides(event: PointerEvent) {
-    if (!carried || carried.group.length > 1 || !placeable()) return
-    if (acrossColumns(event)) return
+  /**
+   * Follows the carried block over the others: near one's side, the line down that side shows where it would
+   * stand; out of its column, where it would stand among the columns. Asked by the engine at every move and
+   * scroll, before anything moves: true while it is headed there, so the list holds still under the line.
+   */
+  function aim(point: { x: number; y: number }): boolean {
+    if (!carried || carried.group.length > 1 || !placeable()) { side = null; across = null; sideLine.hidden = true; return false }
+    if (acrossColumns(point)) return true
     const unit = parseFloat(getComputedStyle(host).getPropertyValue('--aa-unit')) || 20
     const dx = window.scrollX - liftedScroll.x, dy = window.scrollY - liftedScroll.y
-    const x = event.clientX + dx, y = event.clientY + dy
+    const x = point.x + dx, y = point.y + dy
     // Include one square beyond the edge: a picture is placed beside another,
     // so the pointer need not stay inside the picture it is placed beside.
     const target = sidePlacement(sideTargets, carried.from, { x, y }, unit)
     const index = target?.index ?? -1, at = target?.at
     const original = target?.rect
     const rect = original ? new DOMRect(original.left - dx, original.top - dy, original.width, original.height) : null
-    if (!at || !rect) { side = null; sideLine.hidden = true; return }
+    if (!at || !rect) { side = null; sideLine.hidden = true; return false }
     sideLine.removeAttribute('data-swap')
     side = { index, at }
     showSideLine(at === 'start' ? rect.left : rect.right, rect.top, rect.height)
+    return true
   }
 
   /**
@@ -207,22 +247,22 @@ export function createDragging(editor: Editor, options: EditorOptions, root: Ele
    * let go on another column, it trades places with it, that column ringed to show which.
    * False over its own column, where it moves up and down as any block does.
    */
-  function acrossColumns(event: PointerEvent): boolean {
+  function acrossColumns(point: { x: number; y: number }): boolean {
     across = null
     const row = host.parentElement
     if (!host.classList.contains('aa-column') || !row?.classList.contains('aa-columns')) return false
     const unit = parseFloat(getComputedStyle(host).getPropertyValue('--aa-unit')) || 20
     const box = row.getBoundingClientRect()
-    if (event.clientY < box.top - unit || event.clientY > box.bottom + unit) return false
+    if (point.y < box.top - unit || point.y > box.bottom + unit) return false
     const own = host.getBoundingClientRect()
-    if (event.clientX >= own.left && event.clientX <= own.right) return false
+    if (point.x >= own.left && point.x <= own.right) return false
     const columns = Array.from(row.children).filter(child => child.classList.contains('aa-column')) as HTMLElement[]
     const origin = columns.indexOf(host)
     const alone = host.querySelectorAll(':scope > .aa-block').length <= 1
     const others = alone ? columns.filter(column => column !== host) : columns
     sideLine.removeAttribute('data-swap')
     // Alone in its column and let go on another, the two trade places.
-    const over = alone ? columns.findIndex(column => { const rect = column.getBoundingClientRect(); return column !== host && event.clientX >= rect.left && event.clientX <= rect.right }) : -1
+    const over = alone ? columns.findIndex(column => { const rect = column.getBoundingClientRect(); return column !== host && point.x >= rect.left && point.x <= rect.right }) : -1
     if (over >= 0) {
       // Ringed round what it holds, the picture, rather than the column's whole height.
       const rect = (columns[over].querySelector(':scope > .aa-block') ?? columns[over]).getBoundingClientRect()
@@ -233,7 +273,7 @@ export function createDragging(editor: Editor, options: EditorOptions, root: Ele
       return true
     }
     const rects = others.map(column => column.getBoundingClientRect())
-    const slot = rects.filter(rect => rect.left + rect.width / 2 < event.clientX).length
+    const slot = rects.filter(rect => rect.left + rect.width / 2 < point.x).length
     sideLine.hidden = true
     // Let go where it already stands, nothing moves: no line.
     if (alone && slot === origin) return true
@@ -302,7 +342,7 @@ export function createDragging(editor: Editor, options: EditorOptions, root: Ele
         // Selected blocks, a block in hand and a picture, which has no words to select, go as soon as the press
         // moves, whichever way; any other when the press moves up or down, or after a still press, so a press
         // moving along a line selects words.
-        text: { hold: () => press?.block === block && (press.selected.length || press.grabbed || wordless(block)) ? 0 : HOLD, axis: 'y' },
+        text: { hold: () => press?.block === block && (press.selected.length || press.grabbed || wordless(block)) ? 0 : HOLD, axis: 'y', carries: overAnotherColumn },
         canDrag: ({ input }) => input === 'mouse' && movable() && !!press && press.block === block && press.mouse && press.plain && !press.own && !press.inSelection,
       }))
     }

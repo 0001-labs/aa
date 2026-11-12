@@ -561,6 +561,8 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
   const freshSelection = () => { dismissedSelection = null }
   host.addEventListener('pointerdown', freshSelection, { signal })
   host.addEventListener('aa-dismiss', dismissControls, { signal })
+  // A block moved by hand stays selected for the keys, but its words were not chosen: the bar for them stays away.
+  host.addEventListener('aa-moved', dismissToolbar, { signal })
   document.addEventListener('keydown', escapeControls, { capture: true, signal })
   host.addEventListener('aa-selectionchange', selectionChanged, { signal })
   host.addEventListener('aa-change', changed, { signal })

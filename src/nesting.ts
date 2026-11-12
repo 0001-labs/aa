@@ -37,7 +37,9 @@ export function createNesting(nested: Nested, state: () => { readOnly: boolean; 
         column.className = 'aa-column'
         element.append(column)
         // Files are the page's: they land on its line beside the columns, from where they are carried in.
-        const editor = nested(column, value, next => { values[index] = next; changed() })
+        // A column writes to wherever it stands now: columns trade places as they are, editors and all.
+        let editor: Editor | undefined
+        editor = nested(column, value, next => { const at = editor ? editors.indexOf(editor) : index; values[at < 0 ? index : at] = next; changed() })
         columnEditors.add(editor)
         return editor
       })
@@ -56,7 +58,14 @@ export function createNesting(nested: Nested, state: () => { readOnly: boolean; 
         if (swap === origin || values[swap] === undefined || parseBlocks(values[origin]).length !== 1) return
         const next = [...values]; [next[origin], next[swap]] = [next[swap], next[origin]]
         values = next
-        build()
+        // The two columns trade places as they are, so the carried block lands in its own element and the
+        // other one slides across into the place it left, rather than every column being drawn again.
+        const carried = columns[origin] as HTMLElement, other = columns[swap] as HTMLElement, was = other.getBoundingClientRect()
+        const mark = document.createComment('')
+        carried.replaceWith(mark); other.replaceWith(carried); mark.replaceWith(other)
+        ;[editors[origin], editors[swap]] = [editors[swap], editors[origin]]
+        const now = other.getBoundingClientRect(), x = was.left - now.left, y = was.top - now.top
+        if ((x || y) && !matchMedia('(prefers-reduced-motion: reduce)').matches) other.animate?.([{ translate: `${x}px ${y}px` }, { translate: 'none' }], { duration: 200, easing: 'cubic-bezier(0.2, 0, 0, 1)' })
         changed()
         return
       }

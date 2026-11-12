@@ -342,6 +342,72 @@ describe('moving blocks without a handle, on the Drag library', () => {
     expect((document.querySelector('.aa-drop-line') as HTMLElement).hidden).toBe(true)
   })
 
+  it('moves each block with its own element, so what holds the element follows the block', async () => {
+    const e = setup('One\n\nTwo\n\nThree\n\nFour')
+    const [one, two, three] = [block(0), block(1), block(2)]
+    e.moveBlock(0, 2)
+    expect(e.value).toBe('Two\n\nThree\n\nOne\n\nFour')
+    // The elements moved with their blocks: none was written over with another block's words.
+    expect([block(0), block(1), block(2)]).toEqual([two, three, one])
+    expect(one.textContent).toBe('One')
+    e.undo()
+    expect([block(0), block(1), block(2)]).toEqual([one, two, three])
+  })
+
+  it('keeps the bar for chosen words away from blocks moved by hand', async () => {
+    const e = setup('One\n\nTwo\n\nThree', { toolbar: true })
+    pointer('pointerdown', block(0), 10)
+    vi.advanceTimersByTime(HOLD)
+    pointer('pointermove', window, 70)
+    pointer('pointermove', window, 115)
+    pointer('pointerup', window, 115)
+    await settle()
+    expect(e.value).toBe('Two\n\nThree\n\nOne')
+    // Still selected for the keys, with no formatting bar over it.
+    expect(block(2).hasAttribute('data-selected')).toBe(true)
+    document.dispatchEvent(new Event('selectionchange'))
+    await vi.advanceTimersByTimeAsync(1000)
+    expect([...document.querySelectorAll<HTMLElement>('.aa-toolbar')].every(bar => bar.hidden)).toBe(true)
+  })
+
+  it('opens no block menu while a block is carried', async () => {
+    setup('One\n\nTwo\n\nThree', { toolbar: true })
+    pointer('pointerdown', block(0), 10)
+    vi.advanceTimersByTime(HOLD)
+    pointer('pointermove', window, 50)
+    block(2).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 90 }))
+    expect([...document.querySelectorAll<HTMLElement>('.aa-menu')].every(menu => menu.hidden)).toBe(true)
+    expect(block(2).hasAttribute('data-selected')).toBe(false)
+    pointer('pointerup', window, 50); await settle()
+  })
+
+  it('carries a block in a column to the next column at once, though the press moved along a line', async () => {
+    const original = writeColumns(['Words on the left', 'Words on the right'])
+    const e = setup(original)
+    const row = host!.querySelector<HTMLElement>('.aa-columns')!
+    const columns = [...row.children] as HTMLElement[]
+    Object.defineProperty(row, 'getBoundingClientRect', { value: () => new DOMRect(0, 0, 400, 100) })
+    columns.forEach((column, index) => {
+      const box = () => new DOMRect(index * 220, 0, 180, 100)
+      Object.defineProperty(column, 'getBoundingClientRect', { value: box })
+      Object.defineProperty(column.firstElementChild!, 'getBoundingClientRect', { value: box })
+    })
+    const words = columns[0].querySelector('.aa-block')!
+    const right = columns[1]
+    // Pressed and moved sideways at once: words, inside its own column.
+    pointer('pointerdown', words, 20, { clientX: 20 })
+    pointer('pointermove', document, 21, { clientX: 60 })
+    expect(columns[0].hasAttribute('data-dragging')).toBe(false)
+    // Into the next column: carried, and let go there the two trade places.
+    pointer('pointermove', document, 21, { clientX: 300 })
+    expect(columns[0].hasAttribute('data-dragging')).toBe(true)
+    pointer('pointerup', document, 21, { clientX: 300 }); await settle()
+    expect(readColumns(parseBlocks(e.value)[0].source)).toEqual(['Words on the right', 'Words on the left'])
+    // The columns traded places as they are: each keeps its element.
+    expect([...row.querySelectorAll(':scope > .aa-column')]).toEqual([right, columns[0]])
+    e.undo(); expect(e.value).toBe(original)
+  })
+
   it('moves several blocks to a place in one step', async () => {
     const e = setup('A\n\nB\n\nC\n\nD')
     e.moveBlock(0, 2, 2)
