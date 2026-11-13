@@ -28,9 +28,11 @@ function keepFiles(editor: () => ReturnType<typeof createEditor> | undefined): E
         reader.onload = () => resolve(String(reader.result)); reader.onerror = () => reject(reader.error);
         reader.readAsDataURL(file);
       });
-      const name = file.name.replace(/[\[\]\n]/g, '');
+      const image = file.type.startsWith('image/')
+      const name = image ? '' : file.name.replace(/[\[\]\n]/g, '')
+      const address = image ? url + '#' + encodeURIComponent(file.name) : url;
       const before = instance.value.slice(0, selection.start), after = instance.value.slice(selection.end);
-      instance.replace(selection.start, selection.end, `${before && !before.endsWith('\n\n') ? '\n\n' : ''}${/^(image|audio|video)\//.test(file.type) ? '!' : ''}[${name}](${url})${after && !after.startsWith('\n\n') ? '\n\n' : ''}`);
+      instance.replace(selection.start, selection.end, `${before && !before.endsWith('\n\n') ? '\n\n' : ''}${/^(image|audio|video)\//.test(file.type) ? '!' : ''}[${name}](${address})${after && !after.startsWith('\n\n') ? '\n\n' : ''}`);
     }
   };
 }

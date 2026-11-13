@@ -109,7 +109,10 @@ function mountPage(root: HTMLElement, name: string) {
         const at = editor.selection();
         if (!at || editor.readOnly) return;
         const url = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = () => reject(reader.error); reader.readAsDataURL(file); });
-        editor.replace(at.start, at.end, `\n\n${/^(image|audio|video)\//.test(file.type) ? '!' : ''}[${file.name.replace(/[\[\]\n]/g, '')}](${url})\n\n`);
+        const image = file.type.startsWith('image/');
+        const name = image ? '' : file.name.replace(/[\[\]\n]/g, '');
+        const address = image ? url + '#' + encodeURIComponent(file.name) : url;
+        editor.replace(at.start, at.end, `\n\n${/^(image|audio|video)\//.test(file.type) ? '!' : ''}[${name}](${address})\n\n`);
       }
     },
   });

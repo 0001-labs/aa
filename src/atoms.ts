@@ -134,6 +134,25 @@ export function createImageAtom({ caption: showCaption = true }: ImageAtomOption
       }
       if (showCaption) {
         const caption = document.createElement('span'); caption.className = 'aa-caption'; caption.textContent = alt; caption.contentEditable = 'true'; caption.dataset.placeholder = word('Add a caption'); element.append(caption)
+        if (!alt) {
+          const add = document.createElement('button')
+          add.type = 'button'
+          add.className = 'aa-add-caption'
+          add.textContent = word('Add a caption')
+          add.setAttribute('data-aa-interactive', '')
+          add.addEventListener('click', () => {
+            caption.dataset.open = ''
+            caption.focus()
+            try {
+              const name = decodeURIComponent(src.startsWith('data:') ? src.split('#')[1] ?? '' : src.split(/[?#]/)[0].split('/').pop() ?? '')
+              if (/^(?:screen[ _-]?shot|skærmbillede)(?:[ ._-]|$)/i.test(name)) {
+                caption.textContent = name
+                caption.dispatchEvent(new Event('input', { bubbles: true }))
+              }
+            } catch { /* The caption stays empty if the filename is not valid. */ }
+          })
+          element.append(add)
+        }
       }
     },
   }

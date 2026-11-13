@@ -58,8 +58,10 @@ editor.options = {
         reader.readAsDataURL(file)
       })
       if (instance.readOnly || !selection) return
-      const name = file.name.replace(/[\[\]\n]/g, '')
-      const source = `${/^(image|audio|video)\//.test(file.type) ? '!' : ''}[${name}](${url})`
+      const image = file.type.startsWith('image/')
+      const name = image ? '' : file.name.replace(/[\[\]\n]/g, '')
+      const address = image ? url + '#' + encodeURIComponent(file.name) : url
+      const source = `${/^(image|audio|video)\//.test(file.type) ? '!' : ''}[${name}](${address})`
       const start = selection.start, before = instance.value.slice(0, start), after = instance.value.slice(selection.end)
       const text = `${before && !before.endsWith('\n\n') ? '\n\n' : ''}${source}${after && !after.startsWith('\n\n') ? '\n\n' : ''}`
       instance.replace(start, selection.end, text)
