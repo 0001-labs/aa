@@ -1188,8 +1188,18 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
       const line = caret.height || parseFloat(getComputedStyle(element).lineHeight) || 16
       const onEdge = up ? caret.top - rect.top < line * 0.75 : rect.bottom - caret.bottom < line * 0.75
       if (!onEdge) return
+      const step = up ? -1 : 1
+      let next = index + step
+      for (; next >= 0 && next < blocks.length; next += step) {
+        const block = blocks[next]
+        if (block.kind !== 'paragraph') break
+        const runs = blockRuns(block, atoms)
+        if (!runs.some(run => run.kind === 'atom' && run.atom === 'image') ||
+          runs.some(run => run.kind === 'atom' ? run.atom !== 'image' :
+            run.kind === 'text' && block.source.slice(run.from, run.to).trim())) break
+      }
       event.preventDefault()
-      placeAt(up ? index - 1 : index + 1, caret.left, up ? 'bottom' : 'top')
+      if (next >= 0 && next < blocks.length) placeAt(next, caret.left, up ? 'bottom' : 'top')
     }
   }
 

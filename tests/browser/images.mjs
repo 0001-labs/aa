@@ -51,6 +51,17 @@ try {
           assert.equal(await page.locator('.aa-atom[data-width]').getAttribute('data-width'), '16')
         }
       }
+      const textAndImages = `Above the pictures\n\n${source}\n\n${source}\n\nBelow the pictures`
+      await page.evaluate(value => {
+        window.make(value)
+        window.editor.focus()
+      }, textAndImages)
+      await page.keyboard.press('ArrowDown')
+      const focusedBlock = () => page.evaluate(() => document.activeElement.textContent)
+      assert.equal(await focusedBlock(), 'Below the pictures')
+      await page.keyboard.press('ArrowUp')
+      assert.equal(await focusedBlock(), 'Above the pictures')
+      assert.equal(await page.evaluate(() => window.editor.value), textAndImages)
       console.log(`${engine}: default caption, captionless resize, saved alt/width, editable/read-only reload and read-only gestures passed`)
     } finally { await browser.close() }
   }
