@@ -32,7 +32,7 @@ export function shimmer(element: HTMLElement, ranges: readonly (readonly [number
   const doc = element.ownerDocument, view = doc.defaultView
   if (!view || !ranges.length || !element.isConnected || view.matchMedia?.('(forced-colors: active)').matches) return () => {}
   const style = view.getComputedStyle(element)
-  const color = ['--aa-shimmer', '--ds-accent-color', '--accent-color'].map(name => style.getPropertyValue(name).trim()).find(Boolean)
+  const color = ['--aa-shimmer', '--aa-accent'].map(name => style.getPropertyValue(name).trim()).find(Boolean)
   const light = lightness(style.color)
   const dark = light === null ? !!view.matchMedia?.('(prefers-color-scheme: dark)').matches : light > 0.5
   const pieces: HTMLElement[] = []

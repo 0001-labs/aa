@@ -7,12 +7,10 @@ import { caretAt, sidePlacement } from './placement'
  * sheet rows and Ezo's lists move.
  *
  * A mouse pressed on a block and held still for a moment lifts it, and it
- * goes where the press is let go. Words are selected along a line, so a
- * press that first moves up or down lifts its block at once, and one that
- * first moves along the line selects words, as it always has. A pointer that
- * rests on a block for a moment takes it in hand (the cursor turns to a
- * grab), and a press then lifts it at once, whichever way it moves. A lifted
- * block let go where it began leaves the caret where the press put it. Blocks already selected (Escape,
+ * goes where the press is let go. A press that moves sooner, any way, selects
+ * words, across blocks too (`src/span.ts`): writing is selected by dragging,
+ * so only a still press carries a block. A lifted block let go where it began
+ * leaves the caret where the press put it. Blocks already selected (Escape,
  * Shift-arrows, a block just moved) are dragged at once, the one pressed
  * carried and the others dimmed in their places, and they land together.
  * Touch keeps its long press for the system's own selection: there the block
@@ -27,15 +25,11 @@ import { caretAt, sidePlacement } from './placement'
  * as a column of its own, so pictures in columns are put in order sideways.
  */
 import type { Editor, EditorOptions } from './editor'
-import { createSortable, type SortableResult } from './vendor/drag/sortable'
-import { besideChange, parseBlocks } from './markdown'
+import { createSortable, type SortableController, type SortableResult, type SortableStart } from './vendor/drag/sortable'
+import { besideChange, parseBlocks, readColumns, serialize, writeColumns, type Block } from './markdown'
 
 /** How long a still press waits before it lifts its block, in milliseconds. */
 export const HOLD = 400
-/** How long a pointer rests on a block before it takes the block in hand, in milliseconds. */
-export const REST = 400
-/** How far a resting pointer may drift and still be resting, in pixels. */
-const DRIFT = 8
 
 /** What a press inside a block is for itself: a field, a caption, a player, a diagram's board. */
 const OWN = 'button, input, textarea, select, video, audio, .aa-caption, [data-aa-interactive]'
@@ -44,7 +38,139 @@ const ownPress = (target: Element | null, block: HTMLElement) => { const own = t
 /** What the lifted block carries from the editor to the overlay it is drawn in. */
 const CARRIED = ['--aa-unit', '--aa-sf', '--aa-rule-color', '--aa-gap', '--aa-indent']
 
+/**
+ * One editor's list of blocks on its surface's engine. The page and each of its columns are editors of
+ * their own, and one engine carries blocks for all of them, so a block goes from the page into a column,
+ * out of a column onto the page, or from one column into another.
+ */
+type Lane = {
+  id: string
+  host: HTMLElement
+  editor: Editor
+  start(start: SortableStart): void
+  prepare(result: SortableResult): HTMLElement | null | (() => HTMLElement | null)
+  end(result: SortableResult): void
+  aim(point: { x: number; y: number }): boolean
+  dress(preview: HTMLElement, source: HTMLElement): void
+  /** The drop went to another lane: put away what this one drew for the carry; nothing of its own is changed. */
+  release(): void
+  /** A press anywhere, seen before the engine asks whether it may lift a block. */
+  down(event: PointerEvent): void
+}
+type Surface = { sortable: SortableController; lanes: Map<string, Lane>; carrying: Lane | null; stop(): void }
+const surfaces = new WeakMap<Element, Surface>()
+let lanes = 0
+
+/** The outermost editor a host stands in: the page, for a column of its columns. */
+const topOf = (host: HTMLElement) => { let top: HTMLElement = host; for (let parent = host.parentElement; parent; parent = parent.parentElement) if (parent.classList.contains('aa')) top = parent; return top }
+/** Where a lane stands in the page: the page itself, or a column of the columns in one of its blocks. */
+function placeOf(lane: Lane, top: Lane): { page: true } | { row: number; column: number } | null {
+  if (lane === top) return { page: true }
+  if (!lane.host.classList.contains('aa-column')) return null
+  const row = lane.host.parentElement, block = row?.closest('.aa-block')
+  if (!row || !block || block.parentElement !== top.host) return null
+  return { row: Array.from(top.host.children).indexOf(block), column: Array.from(row.children).filter(child => child.classList.contains('aa-column')).indexOf(lane.host) }
+}
+
+function surfaceFor(top: HTMLElement): Surface {
+  const known = surfaces.get(top)
+  if (known) return known
+  const surface: Surface = { lanes: new Map(), carrying: null, sortable: null!, stop: () => {} }
+  const lane = (id?: string) => (id ? surface.lanes.get(id) : undefined)
+  // Every editor's reading of a press comes before the engine's own listener, which asks canDrag about it:
+  // so it is added before the engine has an item, whichever editor of the surface is drawn first.
+  const view = top.ownerDocument.defaultView!
+  const down = (event: PointerEvent) => { for (const each of surface.lanes.values()) each.down(event) }
+  view.addEventListener('pointerdown', down, { capture: true })
+  surface.stop = () => view.removeEventListener('pointerdown', down, { capture: true })
+  surface.sortable = createSortable({
+    inheritProperties: CARRIED,
+    // The carried block's own editor says whether it is headed beside a block or among the columns.
+    stay: point => surface.carrying?.aim(point) ?? false,
+    onPreview: (preview, source) => { for (const each of surface.lanes.values()) if (source.parentElement === each.host) each.dress(preview, source) },
+    onDragStart: start => { surface.carrying = lane(start.source.droppableId) ?? null; surface.carrying?.start(start) },
+    prepareDrop: result => {
+      const from = lane(result.source.droppableId), to = lane(result.destination?.droppableId)
+      if (from && to && to !== from) return carryAcross(surface, from, to, result)
+      return from?.prepare(result) ?? null
+    },
+    onDragEnd: result => { lane(result.source.droppableId)?.end(result); surface.carrying = null },
+  })
+  surfaces.set(top, surface)
+  return surface
+}
+
+/**
+ * A block carried from one lane into another, written as one change to the page's Markdown, one step to
+ * undo: taken from where it stood (a column left empty goes) and put at its place in the other. Gives back
+ * how to find the block where it landed, for the engine to land the preview on.
+ */
+function carryAcross(surface: Surface, from: Lane, to: Lane, result: SortableResult): (() => HTMLElement | null) | null {
+  from.release()
+  const top = [...surface.lanes.values()].find(each => each.host === topOf(from.host))
+  const source = top && placeOf(from, top), destination = top && placeOf(to, top)
+  if (!top || !source || !destination || !result.destination) return null
+  const blocks: Block[] = parseBlocks(top.editor.value).map(block => ({ ...block }))
+  const rows = new Map<number, string[]>()
+  const columnsOf = (row: number) => { let values = rows.get(row); if (!values) { values = readColumns(blocks[row].source); rows.set(row, values) } return values }
+  let moved: Block | undefined
+  // Taken from where it stood.
+  if ('page' in source) moved = blocks[result.source.index]
+  else {
+    const values = columnsOf(source.row), inColumn = parseBlocks(values[source.column])
+    moved = inColumn[result.source.index]
+    values[source.column] = serialize(inColumn.filter((_, index) => index !== result.source.index))
+  }
+  if (!moved) return null
+  // Put at its place in the other.
+  let landedRow = -1, landedColumn = -1
+  if ('row' in destination) {
+    const values = columnsOf(destination.row), inColumn = parseBlocks(values[destination.column])
+    inColumn.splice(Math.min(result.destination.index, inColumn.length), 0, parseBlocks(moved.source)[0])
+    values[destination.column] = serialize(inColumn)
+    landedRow = destination.row; landedColumn = destination.column
+  }
+  // Columns written back: an emptied column goes, and columns left with one column are its blocks again.
+  let landedRowBlock: Block | null = null, landedBlock: Block | null = null
+  const unwrapped = new Map<Block, Block[]>()
+  for (const [row, values] of rows) {
+    const kept = values.filter(value => value.trim())
+    if (row === landedRow) landedColumn -= values.slice(0, landedColumn).filter(value => !value.trim()).length
+    blocks[row] = { ...blocks[row], source: writeColumns(kept) }
+    if (row === landedRow) landedRowBlock = blocks[row]
+    else if (kept.length <= 1) unwrapped.set(blocks[row], kept.length ? parseBlocks(kept[0]) : [])
+  }
+  let next = 'page' in source ? blocks.filter((_, index) => index !== result.source.index) : blocks
+  if ('page' in destination) {
+    const at = Math.min(result.destination.index, next.length)
+    landedBlock = parseBlocks(moved.source)[0]
+    next = [...next.slice(0, at), landedBlock, ...next.slice(at)]
+  }
+  next = next.flatMap(block => unwrapped.get(block) ?? [block])
+  const value = top.editor.value
+  top.editor.replace(0, value.length, serialize(next))
+  const at = result.destination.index
+  return () => {
+    if (landedBlock) return (top.host.children[next.indexOf(landedBlock)] as HTMLElement | undefined) ?? null
+    const row = top.host.children[landedRowBlock ? next.indexOf(landedRowBlock) : -1]?.querySelector(':scope > .aa-atom.aa-columns')
+    const column = row ? Array.from(row.children).filter(child => child.classList.contains('aa-column'))[landedColumn] : null
+    return (column?.querySelectorAll<HTMLElement>(':scope > .aa-block')[at]) ?? null
+  }
+}
+
 export function createDragging(editor: Editor, options: EditorOptions, root: Element): () => void {
+  if (editor.element.isConnected) return attachDragging(editor, options, root)
+  let stop: (() => void) | null = null, ended = false
+  const wait = () => {
+    if (ended) return
+    if (editor.element.isConnected) stop = attachDragging(editor, options, root)
+    else requestAnimationFrame(wait)
+  }
+  queueMicrotask(wait)
+  return () => { ended = true; stop?.() }
+}
+
+function attachDragging(editor: Editor, options: EditorOptions, root: Element): () => void {
   const listening = new AbortController(), { signal } = listening
   const host = editor.element
   const document = host.ownerDocument, window = document.defaultView!
@@ -59,9 +185,9 @@ export function createDragging(editor: Editor, options: EditorOptions, root: Ele
   const raiseLines = () => {
     const layer = document.querySelector('[data-drag-overlay]')
     if (!layer) return
-    const accent = getComputedStyle(host).getPropertyValue('--ds-accent-color')
+    const accent = getComputedStyle(host).getPropertyValue('--aa-accent')
     for (const element of [line, sideLine]) {
-      if (accent) element.style.setProperty('--ds-accent-color', accent)
+      if (accent) element.style.setProperty('--aa-accent', accent)
       layer.append(element)
     }
   }
@@ -80,7 +206,7 @@ export function createDragging(editor: Editor, options: EditorOptions, root: Ele
   host.toggleAttribute('data-movable', movable())
 
   /** The press as the editor saw it, before the engine decides: what it may lift, and what it leaves to the page. */
-  let press: { block: HTMLElement; mouse: boolean; plain: boolean; own: boolean; inSelection: boolean; selected: HTMLElement[]; grabbed: boolean; x: number; y: number } | null = null
+  let press: { block: HTMLElement; mouse: boolean; plain: boolean; own: boolean; inSelection: boolean; selected: HTMLElement[]; x: number; y: number } | null = null
   /** What a drag carries: the caret to give back, and the selected blocks that go with the one lifted. */
   let carried: { caret: { start: number; end: number } | null; group: HTMLElement[]; from: number } | null = null
 
@@ -106,12 +232,24 @@ export function createDragging(editor: Editor, options: EditorOptions, root: Ele
   let liftedScroll = { x: 0, y: 0 }
 
   let preparedDrop = false
-  const sortable = createSortable({
-    inheritProperties: CARRIED,
-    stay: point => aim(point),
-    // The preview is the block as it looks, not a block of the editor: no selection drawn on it.
-    onPreview: preview => { for (const element of [preview, ...preview.querySelectorAll('[data-aa-selection],[data-selected],[data-ghost]')]) { element.removeAttribute('data-aa-selection'); element.removeAttribute('data-selected'); element.removeAttribute('data-ghost') } },
-    onDragStart: start => {
+  // This editor's list on its surface's engine, which the page and its columns share.
+  const top = topOf(host), surface = surfaceFor(top), sortable = surface.sortable
+  const laneId = `aa-lane-${++lanes}`
+  const lane: Lane = {
+    id: laneId, host, editor,
+    aim: point => aim(point),
+    release: () => { preparedDrop = true; release() },
+    down: () => {},
+    // The preview is the block as it looks, not a block of the editor: no selection drawn on it, and nothing that
+    // is there only to be pressed (a picture's Add a caption). A block of pictures is carried as its pictures alone,
+    // not on a slab of the page's paper as wide as the page.
+    dress: (preview, source) => {
+      for (const element of [preview, ...preview.querySelectorAll('[data-aa-selection],[data-selected],[data-ghost]')]) { element.removeAttribute('data-aa-selection'); element.removeAttribute('data-selected'); element.removeAttribute('data-ghost') }
+      for (const element of preview.querySelectorAll('.aa-add-caption')) element.remove()
+      for (const caption of preview.querySelectorAll('.aa-caption')) if (!caption.textContent?.trim()) caption.remove()
+      if (wordless(source)) preview.style.setProperty('background-color', 'transparent', 'important')
+    },
+    start: start => {
       // The blocks selected when the press began: the editor lets the selection go as the press lands.
       const block = children()[start.source.index]
       const selected = press?.selected ?? []
@@ -125,7 +263,7 @@ export function createDragging(editor: Editor, options: EditorOptions, root: Ele
       document.addEventListener('selectionchange', keepClear, { signal })
       keepClear()
     },
-    prepareDrop: result => {
+    prepare: result => {
       preparedDrop = true
       const source = children()[result.source.index];
       const text = source?.textContent;
@@ -161,8 +299,15 @@ export function createDragging(editor: Editor, options: EditorOptions, root: Ele
       return matches.find(block => !existing.has(block)) ?? matches[0] ?? null;
       }
     },
-    onDragEnd: result => { if (!preparedDrop) applyDrop(result); preparedDrop = false },
-  })
+    end: result => { if (!preparedDrop) applyDrop(result); preparedDrop = false },
+  }
+  surface.lanes.set(laneId, lane)
+  /** Whether a block carried from another lane may land in this one: between the page and its columns, and among the columns. */
+  const accepts = () => {
+    const carrying = surface.carrying
+    if (!carrying || carrying === lane) return true
+    return [carrying, lane].every(each => each.host === topOf(each.host) || each.host.classList.contains('aa-column'))
+  }
   /**
    * In a column, a press that reaches another column of the same row is carrying its block there: no words
    * of its own can be chosen in another column, so it lifts at once, even if words were chosen on the way.
@@ -180,6 +325,16 @@ export function createDragging(editor: Editor, options: EditorOptions, root: Ele
   }
   /** The moved blocks stay selected for the keys; the bar for chosen words is told they were not chosen. */
   const moved = () => host.dispatchEvent(new CustomEvent('aa-moved'))
+  /** What this editor drew for the carry, put away. */
+  function release() {
+      carried = null
+      sideTargets = []
+      side = null; across = null; sideLine.hidden = true; sideLine.removeAttribute('data-swap')
+      lowerLines()
+      for (const element of host.querySelectorAll(':scope > [data-ghost]')) element.removeAttribute('data-ghost')
+      host.removeAttribute('data-dragging')
+      document.removeEventListener('selectionchange', keepClear)
+  }
   function applyDrop(result: SortableResult) {
       const { caret, group } = carried ?? { caret: null, group: [] as HTMLElement[] }
       carried = null
@@ -213,7 +368,7 @@ export function createDragging(editor: Editor, options: EditorOptions, root: Ele
       if (caret) editor.selectRange(caret.start, caret.end)
       else if (group.length) { editor.selectBlocks(all.indexOf(group[0]), all.indexOf(group[group.length - 1])); moved() }
   }
-  sortable.container({ element: host, id: 'aa', type: 'aa-block', isDropDisabled: () => !movable() })
+  const stopList = sortable.container({ element: host, id: laneId, type: 'aa-block', isDropDisabled: () => !movable() || !accepts() })
 
   /**
    * Follows the carried block over the others: near one's side, the line down that side shows where it would
@@ -261,16 +416,22 @@ export function createDragging(editor: Editor, options: EditorOptions, root: Ele
     const alone = host.querySelectorAll(':scope > .aa-block').length <= 1
     const others = alone ? columns.filter(column => column !== host) : columns
     sideLine.removeAttribute('data-swap')
-    // Alone in its column and let go on another, the two trade places.
-    const over = alone ? columns.findIndex(column => { const rect = column.getBoundingClientRect(); return column !== host && point.x >= rect.left && point.x <= rect.right }) : -1
+    const over = columns.findIndex(column => { const rect = column.getBoundingClientRect(); return column !== host && point.x >= rect.left && point.x <= rect.right })
     if (over >= 0) {
-      // Ringed round what it holds, the picture, rather than the column's whole height.
-      const rect = (columns[over].querySelector(':scope > .aa-block') ?? columns[over]).getBoundingClientRect()
-      across = { swap: over }
-      side = null
-      sideLine.setAttribute('data-swap', '')
-      showSideLine(rect.left, rect.top, rect.height, `${rect.width}px`)
-      return true
+      // Alone in its column and let go on the middle of another column's single block, the two trade places.
+      const held = Array.from(columns[over].children).filter(child => child.classList.contains('aa-block'))
+      const rect = held.length === 1 ? held[0].getBoundingClientRect() : null
+      if (alone && rect && point.y >= rect.top + rect.height / 4 && point.y <= rect.bottom - rect.height / 4) {
+        // Ringed round what it holds, the picture, rather than the column's whole height.
+        across = { swap: over }
+        side = null
+        sideLine.setAttribute('data-swap', '')
+        showSideLine(rect.left, rect.top, rect.height, `${rect.width}px`)
+        return true
+      }
+      // Anywhere else over another column, it goes into that column, between its blocks: the engine makes the room.
+      across = null; side = null; sideLine.hidden = true
+      return false
     }
     const rects = others.map(column => column.getBoundingClientRect())
     const slot = rects.filter(rect => rect.left + rect.width / 2 < point.x).length
@@ -305,8 +466,6 @@ export function createDragging(editor: Editor, options: EditorOptions, root: Ele
   const down = (event: PointerEvent) => {
     const target = (event.target as Node | null)?.nodeType === 1 ? event.target as Element : null
     const block = target?.closest?.('.aa-block') as HTMLElement | null
-    const grabbed = !!block && ready === block
-    stopResting()
     if (!block || block.parentElement !== host) { press = null; return }
     register()
     const chosen = children().filter(element => element.hasAttribute('data-selected'))
@@ -319,14 +478,13 @@ export function createDragging(editor: Editor, options: EditorOptions, root: Ele
       // Words already selected are dragged the browser's way.
       inSelection: insideSelection(event.clientX, event.clientY),
       selected,
-      grabbed,
       x: event.clientX, y: event.clientY,
     }
-    // A press on selected blocks, or a block in hand, does not put the caret in it unless it is let go where it began.
-    // The press is the block's, not the browser's selecting: the selected, the one in hand, and a picture.
-    if ((selected.length || grabbed || wordless(block)) && press.mouse && press.plain && !press.own && !press.inSelection && movable()) event.preventDefault()
+    // A press on selected blocks does not put the caret in it unless it is let go where it began.
+    // The press is the block's, not the browser's selecting: the selected, and a picture.
+    if ((selected.length || wordless(block)) && press.mouse && press.plain && !press.own && !press.inSelection && movable()) event.preventDefault()
   }
-  window.addEventListener('pointerdown', down, { capture: true, signal })
+  lane.down = down
 
   // Each block is an item while it is on the page; the editor draws blocks again as they change.
   let count = 0
@@ -337,12 +495,12 @@ export function createDragging(editor: Editor, options: EditorOptions, root: Ele
       if (registered.has(block) || !block.classList.contains('aa-block')) continue
       registered.set(block, sortable.item({
         element: block,
-        id: `aa-block-${++count}`,
+        id: `${laneId}-block-${++count}`,
         type: 'aa-block',
-        // Selected blocks, a block in hand and a picture, which has no words to select, go as soon as the press
-        // moves, whichever way; any other when the press moves up or down, or after a still press, so a press
-        // moving along a line selects words.
-        text: { hold: () => press?.block === block && (press.selected.length || press.grabbed || wordless(block)) ? 0 : HOLD, axis: 'y', carries: overAnotherColumn },
+        // Selected blocks and a picture, which has no words to select, go as soon as the press moves; any other
+        // after a still press, so a press that moves sooner selects words, across blocks too. In a column, a press
+        // that reaches the next column carries its block there.
+        text: { hold: () => press?.block === block && (press.selected.length || wordless(block)) ? 0 : HOLD, carries: overAnotherColumn },
         canDrag: ({ input }) => input === 'mouse' && movable() && !!press && press.block === block && press.mouse && press.plain && !press.own && !press.inSelection,
       }))
     }
@@ -356,39 +514,13 @@ export function createDragging(editor: Editor, options: EditorOptions, root: Ele
   const up = (event: PointerEvent) => {
     const pressed = press
     press = null
-    if (!(pressed?.selected.length || pressed?.grabbed) || pressed.inSelection || sortable.isDragging() || carried || !movable() || event.type !== 'pointerup') return
+    if (!pressed?.selected.length || pressed.inSelection || sortable.isDragging() || carried || !movable() || event.type !== 'pointerup') return
     if (Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) < 5) placeCaret(event.clientX, event.clientY)
   }
   host.addEventListener('mousedown', many, { capture: true, signal })
   window.addEventListener('pointerup', up, { capture: true, signal })
   window.addEventListener('pointercancel', up, { capture: true, signal })
 
-  // A pointer resting on a block takes it in hand; moving on, typing or leaving lets it go.
-  let resting: { block: HTMLElement; x: number; y: number; timer: ReturnType<typeof setTimeout> } | null = null
-  let ready: HTMLElement | null = null
-  function stopResting() {
-    if (resting) clearTimeout(resting.timer)
-    resting = null
-    ready?.removeAttribute('data-grab')
-    ready = null
-  }
-  const hover = (event: PointerEvent) => {
-    if (event.pointerType !== 'mouse' || event.buttons || sortable.isDragging() || !movable()) { stopResting(); return }
-    const target = (event.target as Node | null)?.nodeType === 1 ? event.target as Element : null
-    const block = target?.closest?.('.aa-block') as HTMLElement | null
-    if (!block || block.parentElement !== host || ownPress(target, block)) { stopResting(); return }
-    if (resting?.block === block && Math.hypot(event.clientX - resting.x, event.clientY - resting.y) < DRIFT) return
-    stopResting()
-    const timer = setTimeout(() => {
-      if (resting?.block !== block || !movable()) return
-      ready = block
-      block.setAttribute('data-grab', '')
-    }, REST)
-    resting = { block, x: event.clientX, y: event.clientY, timer }
-  }
-  host.addEventListener('pointermove', hover, { signal })
-  host.addEventListener('pointerleave', stopResting, { signal })
-  host.addEventListener('keydown', stopResting, { signal })
 
   // Files from outside land between blocks: the caret goes to the start of
   // the block they land before, or the end of the last, for the product.
@@ -426,7 +558,6 @@ export function createDragging(editor: Editor, options: EditorOptions, root: Ele
   const movementChanged = () => {
     sortable.cancel()
     press = null
-    stopResting()
     side = null; across = null; sideLine.hidden = true; line.hidden = true; fileDestination = -1
     host.toggleAttribute('data-movable', movable())
   }
@@ -438,11 +569,15 @@ export function createDragging(editor: Editor, options: EditorOptions, root: Ele
   return () => {
     listening.abort()
     observer.disconnect()
-    sortable.destroy()
+    // This editor's list and blocks leave the shared engine; the last editor on the surface ends it.
+    for (const stop of registered.values()) stop()
     registered.clear()
+    stopList()
+    surface.lanes.delete(laneId)
+    if (surface.carrying === lane) surface.carrying = null
+    if (!surface.lanes.size) { sortable.destroy(); surface.stop(); surfaces.delete(top) }
     carried = null; press = null
     line.remove(); sideLine.remove()
     host.removeAttribute('data-movable'); host.removeAttribute('data-dragging')
-    stopResting()
   }
 }

@@ -168,6 +168,27 @@ function closesFence(line: string, fence: string): boolean {
   return !!close && close[1][0] === fence[0] && close[1].length >= fence.length && !line.slice(close[0].length).trim()
 }
 
+/** Where a list item's words start: its indent, its marker and the space after it. A line indented as far goes on with it. */
+function itemIndent(line: string): number {
+  const bullet = BULLET.exec(line)
+  if (!bullet) return 0
+  return /^ */.exec(line)![0].length + (bullet[1] ? 1 : bullet[2].length + 1) + 1
+}
+
+/**
+ * What a line break inside a block writes (Shift-Enter): a bare break in a paragraph or code, the quote mark
+ * in a quote or callout, the item's indent in a list item; null where the block cannot hold one (a heading,
+ * a table's cell, a divider).
+ */
+export function lineBreakIn(block: Block): string | null {
+  switch (block.kind) {
+    case 'paragraph': case 'code': return '\n'
+    case 'quote': case 'callout': return '\n> '
+    case 'bullet': return '\n' + ' '.repeat(itemIndent(block.source.split('\n')[0]))
+    default: return null
+  }
+}
+
 /** A line that goes on with the paragraph before it rather than starting something of its own. */
 function continues(line: string): boolean {
   return !!line.trim() && !FENCE.test(line) && !DIVIDER.test(line) && !HEADING.test(line) && !BULLET.test(line) && !QUOTE.test(line) && !COLUMNS_OPEN.test(line) && !TABS_OPEN.test(line) && !TOC.test(line)
@@ -222,8 +243,12 @@ export function parseBlocks(text: string): Placed[] {
           depth = sibling?.depth ?? 1
         }
       } else if (indent) depth = Math.floor(indent / (bullet[2] ? 3 : 2))
-      push('bullet', i, i, { prefix: bullet[0].length, indent, depth, checked: bullet[3] === undefined ? undefined : bullet[3] !== ' ', number: bullet[2] ? Number(bullet[2]) : undefined })
-      i++
+      // Lines indented to the item's words go on with it: a line break inside the item (Shift-Enter).
+      const words = ' '.repeat(itemIndent(line))
+      let j = i
+      while (j + 1 < lines.length && lines[j + 1].startsWith(words) && lines[j + 1].trim() && !BULLET.test(lines[j + 1])) j++
+      push('bullet', i, j, { prefix: bullet[0].length, indent, depth, checked: bullet[3] === undefined ? undefined : bullet[3] !== ' ', number: bullet[2] ? Number(bullet[2]) : undefined })
+      i = j + 1
       continue
     }
     if (QUOTE.test(line)) {
@@ -251,6 +276,11 @@ export function parseBlocks(text: string): Placed[] {
   const first = blocks[0], last = blocks[blocks.length - 1]
   if (lead && first.kind === 'paragraph') { first.source = lead + first.source; first.start = 0 }
   if (trail && last.kind === 'paragraph') last.source += trail
+  // So is a list item's new line, not yet written on: its indent alone, at the text's end.
+  if (last.kind === 'bullet') {
+    const words = '\n' + ' '.repeat(itemIndent(last.source.split('\n')[0]))
+    if (text.endsWith(words) && !last.source.endsWith(words)) last.source += words
+  }
   return blocks
 }
 
@@ -784,6 +814,12 @@ function readRuns(block: Block, atoms: readonly AtomSyntax[]): Run[] {
       const next = block.source.indexOf('\n', at)
       return QUOTE.exec(block.source.slice(at, next < 0 ? block.source.length : next))?.[0].length ?? 0
     })
+    return runs
+  }
+  // A list item over several lines: its marker, then its words, each line's indent passed over as a quote's mark is.
+  if (block.kind === 'bullet' && lines.length > 1) {
+    runs.push({ kind: 'syntax', from: 0, to: block.prefix, prefix: true })
+    inline(block.source, block.prefix, block.source.length, 0, runs, atoms, at => /^ */.exec(block.source.slice(at))![0].length)
     return runs
   }
   // A table is read as it is drawn, each cell its own writing, so no mark reaches over a pipe.

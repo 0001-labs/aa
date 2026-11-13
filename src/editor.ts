@@ -8,6 +8,7 @@ import { exportMarkdown, hasCommentSource } from './comments-markdown'
  */
 
 import { EQUATION, blockRuns, codeClosed, fencedAtom, linkAround, readPicture, writeColumns, writeTabs, type Block, type TextColor, type BackgroundColor, type CalloutColor } from './markdown'
+import { lineBreakIn } from './markdown'
 import { fromMarkdown, toMarkdown, replaceRange, setSource, splitAt, liftPrefix, joinWithPrevious, joinWithNext, wrapSelection, colorSelection, backgroundSelection, toggleBox, sliceMarkdown, order, comparePos, select, turnInto, moveBlocks, duplicateBlocks, deleteBlocks, type BlockSelection, type TurnKind, type Pos } from './document'
 import { History, type ChangeKind, type Snapshot } from './history'
 import { isWritten, markOf, wordEdges, wornAt, editBlock, type Carry } from './rich'
@@ -879,7 +880,8 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
       commit(next, pos, pos, 'edit'); return
     }
     if (blocks[selection.focus.block].kind === 'callout' && !soft) { insert(selection, '\n> '); return }
-    if (soft) { insert(selection, '\n'); return }
+    // Shift-Enter breaks the line inside the block, written as the block writes one; a heading holds none.
+    if (soft) { const line = lineBreakIn(blocks[selection.focus.block]); if (line) insert(selection, line); return }
     const [a, b] = order(selection.anchor, selection.focus)
     let current = blocks, pos = a
     if (comparePos(a, b) !== 0) ({ blocks: current, caret: pos } = replaceRange(blocks, a, b, '', atoms))

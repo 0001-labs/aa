@@ -3,7 +3,7 @@ import { loadDragging } from '../src/controls'
 
 beforeAll(() => loadDragging())
 import { createEditor, type Editor, type EditorOptions } from '../src/editor'
-import { HOLD, REST } from '../src/drag'
+import { HOLD } from '../src/drag'
 import { readColumns, parseBlocks, writeColumns } from '../src/markdown'
 
 let editor: Editor | undefined, host: HTMLElement | undefined
@@ -123,6 +123,8 @@ describe('moving blocks without a handle, on the Drag library', () => {
   it('reorders images across columns using the actual pointer gesture', async () => {
     const original = writeColumns(['![Lake](lake.jpg)', '![Cup](cup.jpg)'])
     const e = setup(original)
+    // A column's dragging joins the page's engine once the column stands in the page.
+    await Promise.resolve()
     const row = host!.querySelector<HTMLElement>('.aa-columns')!
     const columns = [...row.children] as HTMLElement[]
     Object.defineProperty(row, 'getBoundingClientRect', { value: () => new DOMRect(0, 0, 400, 100) })
@@ -134,8 +136,9 @@ describe('moving blocks without a handle, on the Drag library', () => {
     pointer('pointerdown', columns[0].querySelector('img')!, 20, { clientX: 100 })
     pointer('pointermove', document, 20, { clientX: 130 })
     expect(columns[0].hasAttribute('data-dragging')).toBe(true)
-    pointer('pointermove', document, 20, { clientX: 395 })
-    pointer('pointerup', document, 20, { clientX: 395 }); await settle()
+    // Onto the middle of the other column's picture: the two trade places.
+    pointer('pointermove', document, 50, { clientX: 395 })
+    pointer('pointerup', document, 50, { clientX: 395 }); await settle()
     expect(readColumns(parseBlocks(e.value)[0].source)).toEqual(['![Cup](cup.jpg)', '![Lake](lake.jpg)'])
     e.undo(); expect(e.value).toBe(original)
   })
@@ -181,48 +184,31 @@ describe('moving blocks without a handle, on the Drag library', () => {
     expect(e.value).toBe('One\n\nTwo')
   })
 
-  it('lifts a block at once when the press first moves up or down, without waiting for the hold', async () => {
+  it('leaves a press that moves up or down to select words, across blocks, as it does along a line', async () => {
     const e = setup('One\n\nTwo\n\nThree')
     pointer('pointerdown', block(0), 10)
     pointer('pointermove', window, 17, { clientX: 11 })
-    expect(lifted()).toEqual([0])
-    pointer('pointermove', window, 115)
-    pointer('pointerup', window, 115)
+    pointer('pointermove', window, 115, { clientX: 11 })
+    expect(lifted()).toEqual([])
+    vi.advanceTimersByTime(HOLD * 2)
+    expect(lifted()).toEqual([])
+    pointer('pointerup', window, 115, { clientX: 11 })
     await settle()
-    expect(e.value).toBe('Two\n\nThree\n\nOne')
+    expect(e.value).toBe('One\n\nTwo\n\nThree')
   })
 
-  it('takes a block in hand when the pointer rests on it, and a press then lifts it whichever way it moves', async () => {
+  it('takes nothing in hand when the pointer rests on a block: a press on it selects words', async () => {
     const e = setup('One\n\nTwo\n\nThree')
     pointer('pointermove', block(0), 10, { buttons: 0 })
-    vi.advanceTimersByTime(REST - 1)
-    expect(block(0).hasAttribute('data-grab')).toBe(false)
-    pointer('pointermove', block(0), 12, { clientX: 13, buttons: 0 })
-    vi.advanceTimersByTime(1)
-    expect(block(0).hasAttribute('data-grab')).toBe(true)
-    const press = pointer('pointerdown', block(0), 12, { clientX: 13 })
-    expect(press.defaultPrevented).toBe(true)
-    expect(block(0).hasAttribute('data-grab')).toBe(false)
+    vi.advanceTimersByTime(HOLD * 2)
+    const press = pointer('pointerdown', block(0), 10, { clientX: 13 })
+    expect(press.defaultPrevented).toBe(false)
     pointer('pointermove', window, 13, { clientX: 40 })
-    expect(lifted()).toEqual([0])
     pointer('pointermove', window, 115, { clientX: 40 })
+    expect(lifted()).toEqual([])
     pointer('pointerup', window, 115, { clientX: 40 })
     await settle()
-    expect(e.value).toBe('Two\n\nThree\n\nOne')
-  })
-
-  it('lets a block in hand go when the pointer moves on, leaves, or the person types', async () => {
-    setup('One\n\nTwo')
-    const rest = (index: number, y: number) => { pointer('pointermove', block(index), y, { buttons: 0 }); vi.advanceTimersByTime(REST) }
-    rest(0, 10)
-    pointer('pointermove', block(0), 10, { clientX: 30, buttons: 0 })
-    expect(block(0).hasAttribute('data-grab')).toBe(false)
-    rest(0, 10)
-    host!.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }))
-    expect(block(0).hasAttribute('data-grab')).toBe(false)
-    rest(1, 50)
-    block(1).dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }))
-    expect(block(1).hasAttribute('data-grab')).toBe(false)
+    expect(e.value).toBe('One\n\nTwo\n\nThree')
   })
 
   it('puts the caret back where the press put it when a lifted block is let go where it began', async () => {
@@ -342,6 +328,47 @@ describe('moving blocks without a handle, on the Drag library', () => {
     expect((document.querySelector('.aa-drop-line') as HTMLElement).hidden).toBe(true)
   })
 
+  describe('between the page and its columns, on one engine', () => {
+    const box = (element: Element, x: number, y: number, w: number, h: number) => Object.defineProperty(element, 'getBoundingClientRect', { configurable: true, value: () => new DOMRect(x, y, w, h) })
+    /** Columns from `top` to `top + 100`: each column 180 wide, 220 apart, its first block 40 high. */
+    function columns(top: number) {
+      const row = host!.querySelector<HTMLElement>('.aa-columns')!
+      box(row, 0, top, 400, 100); box(row.closest('.aa-block')!, 0, top, 400, 100)
+      const cells = [...row.children] as HTMLElement[]
+      cells.forEach((column, index) => { box(column, index * 220, top, 180, 100); box(column.querySelector('.aa-block')!, index * 220, top, 180, 40) })
+      return cells
+    }
+
+    it('carries a block from the page into a column, under its words, as one step to undo', async () => {
+      const original = 'Lead\n\n' + writeColumns(['Left', 'Right'])
+      const e = setup(original)
+      await Promise.resolve()
+      box(host!, 0, 0, 400, 200); box(block(0), 0, 0, 400, 20)
+      columns(40)
+      pointer('pointerdown', block(0), 10, { clientX: 10 })
+      vi.advanceTimersByTime(HOLD)
+      for (const y of [30, 70, 100, 110]) pointer('pointermove', window, y, { clientX: 100 })
+      pointer('pointerup', window, 110, { clientX: 100 }); await settle()
+      expect(parseBlocks(e.value)).toHaveLength(1)
+      expect(readColumns(parseBlocks(e.value)[0].source)).toEqual(['Left\n\nLead', 'Right'])
+      e.undo(); expect(e.value).toBe(original)
+    })
+
+    it('carries a block out of a column onto the page, and columns left with one are its blocks again', async () => {
+      const original = writeColumns(['Left', 'Right']) + '\n\nTail'
+      const e = setup(original)
+      await Promise.resolve()
+      box(host!, 0, 0, 400, 200); box(block(1), 0, 120, 400, 20)
+      const cells = columns(0)
+      pointer('pointerdown', cells[1].querySelector('.aa-block')!, 10, { clientX: 230 })
+      vi.advanceTimersByTime(HOLD)
+      for (const [x, y] of [[230, 60], [200, 120], [100, 160], [100, 170]]) pointer('pointermove', window, y, { clientX: x })
+      pointer('pointerup', window, 170, { clientX: 100 }); await settle()
+      expect(e.value).toBe('Left\n\nTail\n\nRight')
+      e.undo(); expect(e.value).toBe(original)
+    })
+  })
+
   it('moves each block with its own element, so what holds the element follows the block', async () => {
     const e = setup('One\n\nTwo\n\nThree\n\nFour')
     const [one, two, three] = [block(0), block(1), block(2)]
@@ -384,6 +411,8 @@ describe('moving blocks without a handle, on the Drag library', () => {
   it('carries a block in a column to the next column at once, though the press moved along a line', async () => {
     const original = writeColumns(['Words on the left', 'Words on the right'])
     const e = setup(original)
+    // A column's dragging joins the page's engine once the column stands in the page.
+    await Promise.resolve()
     const row = host!.querySelector<HTMLElement>('.aa-columns')!
     const columns = [...row.children] as HTMLElement[]
     Object.defineProperty(row, 'getBoundingClientRect', { value: () => new DOMRect(0, 0, 400, 100) })
@@ -398,10 +427,11 @@ describe('moving blocks without a handle, on the Drag library', () => {
     pointer('pointerdown', words, 20, { clientX: 20 })
     pointer('pointermove', document, 21, { clientX: 60 })
     expect(columns[0].hasAttribute('data-dragging')).toBe(false)
-    // Into the next column: carried, and let go there the two trade places.
+    // Into the next column: carried, and let go on the middle of its block the two trade places.
     pointer('pointermove', document, 21, { clientX: 300 })
     expect(columns[0].hasAttribute('data-dragging')).toBe(true)
-    pointer('pointerup', document, 21, { clientX: 300 }); await settle()
+    pointer('pointermove', document, 50, { clientX: 300 })
+    pointer('pointerup', document, 50, { clientX: 300 }); await settle()
     expect(readColumns(parseBlocks(e.value)[0].source)).toEqual(['Words on the right', 'Words on the left'])
     // The columns traded places as they are: each keeps its element.
     expect([...row.querySelectorAll(':scope > .aa-column')]).toEqual([right, columns[0]])

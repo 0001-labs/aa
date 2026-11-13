@@ -120,16 +120,19 @@ describe('selecting words across blocks with the mouse', () => {
     expect(e.selection()).toEqual({ start: 2, end: 23 })
   })
 
-  it('leaves a press that first moves up or down to lift its block, and draws no selection', () => {
-    const e = setup('One\n\nTwo\n\nThree')
-    pointer('pointerdown', block(0), 10, 10)
-    pointer('pointermove', window, 11, 17)
-    expect(lifted()).toBe(1)
-    pointer('pointermove', window, 11, 115)
-    expect(e.selection()?.start).toBe(e.selection()?.end)
-    pointer('pointerup', window, 11, 115)
+  it('selects words across blocks with a press that first moves down', () => {
+    const e = setup('One one\n\nTwo two\n\nThree three')
+    // Straight down from the first block, without first moving along its line.
+    place()
+    pointer('pointerdown', block(0), 20, 10)
+    block(0).focus()
+    pointer('pointermove', window, 21, 30)
+    pointer('pointermove', window, 21, 50)
+    expect(lifted()).toBe(0)
+    expect(e.selection()?.start).not.toBe(e.selection()?.end)
+    pointer('pointerup', window, 21, 50)
     vi.runAllTimers()
-    expect(e.value).toBe('Two\n\nThree\n\nOne')
+    expect(e.value).toBe('One one\n\nTwo two\n\nThree three')
   })
 
   it('leaves a press that stays in its block to the browser', () => {

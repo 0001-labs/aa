@@ -8,10 +8,9 @@
  * reach it the same way. The caret, typing, IME and spelling stay the
  * browser's: nothing changes while the press stays in its own block.
  *
- * A press that first moves up or down lifts its block (`src/drag.ts`); one
- * that first moves along the line selects words, and goes on selecting when
- * it then moves down into other blocks. A block lifted, the selection is
- * left alone.
+ * A press that moves before its block lifts (`src/drag.ts` lifts a block after
+ * a still press) selects words, whichever way it first moves, and goes on
+ * selecting into other blocks. A block lifted, the selection is left alone.
  */
 import { caretAt } from './placement'
 import { offsetIn, pointAt } from './render'

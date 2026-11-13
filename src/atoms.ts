@@ -51,6 +51,53 @@ export function squareIn(element: HTMLElement): number {
   return width || 20
 }
 
+/** A picture's own shape, height over width, once its image has loaded. */
+const shapeOf = (element: HTMLElement) => { const image = element.querySelector('img'); return image?.naturalWidth ? image.naturalHeight / image.naturalWidth : null }
+
+/**
+ * A picture on the squares: as many whole squares wide as its Markdown asks (else its own size, up to
+ * sixteen) and its place holds, and as many whole squares high as is nearest its own shape, the image
+ * filling that box as `object-fit: cover` fills it. Fitted again whenever its place changes width.
+ */
+export function fitPicture(element: HTMLElement) {
+  const image = element.querySelector('img')
+  if (!image) return
+  const fit = () => {
+    const shape = shapeOf(element)
+    if (!shape || !element.isConnected || element.hasAttribute('data-sizing')) return
+    const unit = squareIn(element)
+    const room = Math.floor(((element.closest('.aa-block') as HTMLElement | null)?.clientWidth ?? element.getBoundingClientRect().width) / unit)
+    const asked = Number(element.dataset.width) || Math.floor(Math.min(16, image.naturalWidth / unit))
+    const across = Math.max(1, Math.min(room || asked, asked))
+    element.style.setProperty('--aa-picture-across', String(across))
+    element.style.setProperty('--aa-picture-down', String(Math.max(1, Math.round(across * shape))))
+    element.setAttribute('data-fitted', '')
+  }
+  image.addEventListener('load', fit)
+  if (image.complete) fit()
+  const block = element.closest('.aa-block') ?? element.parentElement
+  if (block && typeof ResizeObserver !== 'undefined') {
+    const watch = new ResizeObserver(() => { if (!element.isConnected) { watch.disconnect(); return } fit() })
+    watch.observe(block)
+  }
+}
+
+/**
+ * The pictures sized together with this one when its grip is pulled with Shift held: the others of the
+ * same width in squares in its row (beside it in its block, or in the other columns of its columns).
+ */
+function picturesBeside(element: HTMLElement): HTMLElement[] {
+  const width = Math.round(Number(element.style.getPropertyValue('--aa-picture-across')) || Number(element.dataset.width) || 0)
+  if (!width) return []
+  const block = element.closest('.aa-block')
+  const row = element.closest('.aa-columns')
+  const scope = row ?? block
+  if (!scope) return []
+  return Array.from(scope.querySelectorAll<HTMLElement>('.aa-atom[data-atom="image"]')).filter(other => other !== element
+    && Math.round(Number(other.style.getPropertyValue('--aa-picture-across')) || Number(other.dataset.width) || 0) === width
+    && (row ? other.closest('.aa-columns') === row : other.closest('.aa-block') === block))
+}
+
 /**
  * The grip on a picture's end edge: pulled, the picture is a whole number of squares wide, from four
  * to as many as its line holds, and let go, its width is written into its Markdown as one step to undo
@@ -65,7 +112,20 @@ function pictureGrip(element: HTMLElement, alt: string, src: string) {
   grip.setAttribute('aria-label', word('Picture width'))
   grip.contentEditable = 'false'
   const written = () => Number(element.dataset.width) || null
-  const write = (squares: number | null) => element.dispatchEvent(new CustomEvent('aa-atom-source', { bubbles: true, detail: { source: writePicture(alt, src, squares) } }))
+  const write = (target: HTMLElement, squares: number | null) => {
+    const picture = readPicture(target.dataset.source ?? '')
+    target.dispatchEvent(new CustomEvent('aa-atom-source', { bubbles: true, detail: { source: target === element ? writePicture(alt, src, squares) : writePicture(picture.alt, picture.src, squares) } }))
+  }
+  // Shift held over the grip names the pictures that would be sized with this one: the others of its width in its row.
+  let named: HTMLElement[] = []
+  const name = (on: boolean) => {
+    for (const other of named) other.removeAttribute('data-linked')
+    named = on ? picturesBeside(element) : []
+    for (const other of named) other.setAttribute('data-linked', '')
+  }
+  const shift = (event: KeyboardEvent) => { if (event.key === 'Shift' && !element.hasAttribute('data-sizing')) name(event.type === 'keydown') }
+  grip.addEventListener('pointerenter', event => { name(event.shiftKey); document.addEventListener('keydown', shift); document.addEventListener('keyup', shift) })
+  grip.addEventListener('pointerleave', () => { if (element.hasAttribute('data-sizing')) return; name(false); document.removeEventListener('keydown', shift); document.removeEventListener('keyup', shift) })
   grip.addEventListener('pointerdown', event => {
     if (event.button !== 0 || element.closest('.aa-block')?.getAttribute('data-readonly') === 'true') return
     event.preventDefault(); event.stopPropagation()
@@ -73,12 +133,22 @@ function pictureGrip(element: HTMLElement, alt: string, src: string) {
     const start = event.clientX, from = element.getBoundingClientRect().width
     const line = (element.closest('.aa-block') as HTMLElement | null)?.clientWidth ?? from
     const most = Math.max(PICTURE_MIN, Math.floor(line / unit))
-    const before = written()
+    // With Shift, the pictures of the same width in the row go with it, each to the same width.
+    if (event.shiftKey && !named.length) name(true)
+    const together = event.shiftKey ? [element, ...named] : [element]
+    const before = together.map(target => Number(target.dataset.width) || null)
     let squares = Math.round(from / unit)
     grip.setPointerCapture(event.pointerId)
-    element.setAttribute('data-sizing', '')
-    const set = (width: number) => { element.style.setProperty('--aa-picture-width', String(width)); element.dataset.width = String(Math.round(width)) }
-    // The edge follows the pointer exactly; the squares are where it lands.
+    for (const target of together) target.setAttribute('data-sizing', '')
+    // The edge follows the pointer exactly and the height steps by whole squares; the squares are where it lands.
+    const set = (width: number) => {
+      for (const target of together) {
+        target.style.setProperty('--aa-picture-width', String(width)); target.dataset.width = String(Math.round(width))
+        target.style.setProperty('--aa-picture-across', String(width))
+        const shape = shapeOf(target)
+        if (shape) target.style.setProperty('--aa-picture-down', String(Math.max(1, Math.round(width * shape))))
+      }
+    }
     const move = (moved: PointerEvent) => {
       const width = Math.min(most, Math.max(PICTURE_MIN, (from + moved.clientX - start) / unit))
       squares = Math.round(width)
@@ -86,16 +156,16 @@ function pictureGrip(element: HTMLElement, alt: string, src: string) {
     }
     const up = () => {
       grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up)
-      element.removeAttribute('data-sizing')
-      element.setAttribute('data-settling', '')
+      for (const target of together) { target.removeAttribute('data-sizing'); target.setAttribute('data-settling', '') }
       void element.getBoundingClientRect()
       set(squares)
-      if (squares !== before) write(squares)
-      setTimeout(() => element.removeAttribute('data-settling'), 160)
+      together.forEach((target, index) => { if (squares !== before[index]) write(target, squares) })
+      name(false)
+      setTimeout(() => { for (const target of together) target.removeAttribute('data-settling') }, 160)
     }
     grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up)
   })
-  grip.addEventListener('dblclick', event => { event.preventDefault(); event.stopPropagation(); if (written() !== null) write(null) })
+  grip.addEventListener('dblclick', event => { event.preventDefault(); event.stopPropagation(); if (written() !== null) write(element, null) })
   element.append(grip)
 }
 
@@ -107,6 +177,7 @@ export function sizePicture(element: HTMLElement, source: string) {
   const { alt, src, width } = readPicture(source)
   if (width) { element.dataset.width = String(width); element.style.setProperty('--aa-picture-width', String(width)) }
   pictureGrip(element, alt, src)
+  fitPicture(element)
 }
 
 export interface ImageAtomOptions {
