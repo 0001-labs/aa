@@ -62,6 +62,17 @@ try {
       await page.keyboard.press('ArrowUp')
       assert.equal(await focusedBlock(), 'Above the pictures')
       assert.equal(await page.evaluate(() => window.editor.value), textAndImages)
+      const bare = source.replace('Harbour view', '')
+      const screenshot = bare.replace(' "w12"', '#Screenshot%20example.png "w12"')
+      await page.evaluate(value => window.make(value, { menus: true }), `${bare}\n\n${screenshot}`)
+      const secondImage = page.locator('.aa-atom img').nth(1)
+      await secondImage.hover()
+      assert.equal(await page.getByRole('button', { name: 'Add a caption' }).count(), 0)
+      assert.equal(await page.locator('.aa-caption:visible').count(), 0)
+      await secondImage.click({ button: 'right' })
+      await page.getByRole('menuitem', { name: 'Add a caption', exact: true }).click()
+      assert.equal(await page.locator('.aa-caption:visible').textContent(), 'Screenshot example.png')
+      assert.equal(await page.evaluate(() => window.editor.value), `${bare}\n\n${screenshot.replace('![]', '![Screenshot example.png]')}`)
       console.log(`${engine}: default caption, captionless resize, saved alt/width, editable/read-only reload and read-only gestures passed`)
     } finally { await browser.close() }
   }

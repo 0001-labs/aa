@@ -1,3 +1,4 @@
+import { addPictureCaption } from './atoms'
 import type { Editor, EditorOptions } from './editor'
 import { turnInto as turnBlocks, type TurnKind } from './document'
 import { lazy } from './lazy'
@@ -403,12 +404,15 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
     input.addEventListener('change', () => Array.from(input.files ?? []).forEach(file => editor.insertFile(file)), { once: true }); input.click()
   } })
   /** The block's commands, over the block, or at `at` (the toolbar's cell on touch, where the finger is). */
-  const blockMenu = (at?: DOMRect) => {
+  const blockMenu = (at?: DOMRect, picture?: Element) => {
     if (target < 0 || options.menus === false) return
     // The caret's block is the commands' block as it is; selecting it would draw the system's handles on touch. A table is never selected whole.
     const active = editor.activeBlock()
     if (active?.index !== target || (active.block.kind !== 'table' && !coarse())) editor.selectBlocks(target)
+    const caption = (picture ?? host.children[target]?.querySelector('.aa-atom[data-atom="image"]:has(> img):has(> .aa-caption:empty)'))
+      ?.querySelector<HTMLElement>(':scope > .aa-caption:empty')
     const commands: Command[] = [
+      ...(caption ? [{ id: 'add-caption', label: 'Add a caption', icon: 'text', run: () => addPictureCaption(caption) }] : []),
       ...builtin, { id: 'duplicate', label: 'Duplicate', icon: 'duplicate', run: () => editor.blockAction('duplicate') },
       { id: 'delete', label: 'Delete', icon: 'delete', run: () => editor.blockAction('delete') },
       { id: 'up', label: 'Move up', icon: 'up', enabled: e => e.reordering, run: () => editor.blockAction('up') },
@@ -544,7 +548,7 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
     event.preventDefault()
     target = Array.from(host.children).indexOf(block)
     // A Mac's right press selects the word under it: the bar over selected words stays away from the menu.
-    blockMenu(new DOMRect(event.clientX, event.clientY, 0, 0))
+    blockMenu(new DOMRect(event.clientX, event.clientY, 0, 0), element.closest('.aa-atom[data-atom="image"]:has(> img)') ?? undefined)
     clearTimeout(timer); toolbar.hidden = true; dismissedSelection = editor.selection()
   }
   const viewport = (event: Event) => {

@@ -479,12 +479,6 @@ dialog.aa-sheet::backdrop { background: color-mix(in srgb, var(--ds-black, #2a2a
 .aa-caption { display: block; font: inherit; font-size: var(--ds-type-size-small, calc(10px * var(--aa-sf))); color: var(--ds-text-color-muted, inherit); min-height: 1lh; outline: none; cursor: text; -webkit-user-modify: read-write-plaintext-only; }
 .aa-caption:empty::before { content: attr(data-placeholder); color: var(--aa-placeholder, var(--ds-input-placeholder-color, GrayText)); }
 .aa-caption:empty:not([data-open]), .aa-block[data-readonly="true"] .aa-caption:empty { display: none; }
-.aa-add-caption { display: none; position: absolute; inset-inline-start: 0; inset-block-end: 0; border: 0; border-radius: var(--ds-radius, 4px); padding-inline: calc(var(--aa-square) / 4); font: inherit; font-size: var(--ds-type-size-small, calc(10px * var(--aa-sf))); color: inherit; background: var(--ds-paper, Canvas); cursor: pointer; }
-.aa-block:not([data-readonly="true"]) .aa-atom:is(:hover, :focus-within):has(.aa-caption:empty:not([data-open])) .aa-add-caption,
-.aa-block:not([data-readonly="true"]) .aa-add-caption:focus-visible { display: block; }
-@media (hover: none) {
-  .aa-block:not([data-readonly="true"]) .aa-atom:has(.aa-caption:empty:not([data-open])) .aa-add-caption { display: block; }
-}
 .aa-atom[data-atom="equation-block"] { display: block; }
 
 /* A fenced block an atom draws whole, a diagram: the drawing on the paper, not

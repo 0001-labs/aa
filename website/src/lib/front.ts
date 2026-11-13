@@ -8,7 +8,7 @@ const IMAGES = 'https://designsystem1.com/examples/images';
 /** The advanced page: a picture, a callout, a table, boxes, a toggle, pictures in columns to put in order, and a diagram. */
 export const PAGE = `# A week in the north
 
-![A mountain reflected in a still lake](${IMAGES}/lake.jpg)
+![](${IMAGES}/lake.jpg)
 
 > [!tip] How this page works
 > Every piece is a block. Press a picture or a paragraph, hold it still, and carry it somewhere else. Carry a picture to another's side to stand them in columns, and from one column to another's side to put them in order.
