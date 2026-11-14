@@ -10,7 +10,7 @@ System node: `aa` ([map](https://system.0001.dev/system?focus=aa)). Follow the s
 
 - Recorded relationships — dependency: `stack-lit` (Design system 1 controls), `stack-ga` (public website traffic); shared: `ds1` (including its table-of-contents component); local: `editing`; shared: `sharing`, `documentation`.
 - Decisions/exceptions: What it is and Using it in a product below own Markdown storage and optional adapters; uploads, permissions and authenticated transport stay in the consuming product.
-- Website traffic: `public/google-analytics.js` measures page views on aa.0001.dev after opt-in, with advertising disabled. It sends the public page path, UTM campaign fields and the referrer origin. The editor content is outside this integration.
+- Website traffic: `public/google-analytics.js` measures page views on aa.0001.dev with analytics and advertising storage disabled, no banner, and existing opt-outs honored. It sends the public page path, UTM campaign fields and the referrer origin. The editor content is outside this integration.
 - Coverage: relationships select guides, not proof of acceptance. Proposed (`opportunity`) and unknown (`unverified`) relationships stay distinct; verify applicable requirements for the current change.
 
 ## What it is

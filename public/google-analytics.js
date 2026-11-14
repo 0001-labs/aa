@@ -21,7 +21,7 @@
     window.dataLayer ||= [];
     function send() { window.dataLayer.push(arguments); }
     send('consent', 'default', {
-      analytics_storage: 'granted',
+      analytics_storage: 'denied',
       ad_storage: 'denied',
       ad_user_data: 'denied',
       ad_personalization: 'denied',
@@ -37,6 +37,7 @@
 
     const tag = document.createElement('script');
     tag.async = true;
+    tag.referrerPolicy = 'no-referrer';
     tag.src = 'https://www.googletagmanager.com/gtag/js?id=' + id;
     document.head.append(tag);
   }
@@ -46,24 +47,7 @@
       localStorage.setItem(preferenceKey, 'denied');
       return;
     }
-    const choice = localStorage.getItem(preferenceKey);
-    if (choice === 'granted') {
-      measurePage();
-      return;
-    }
-    if (choice === 'denied') return;
-
-    const panel = document.querySelector('#aa-analytics-preference');
-    if (!panel) return;
-    panel.hidden = false;
-    panel.addEventListener('click', (event) => {
-      const choice = event.target.closest('button')?.value;
-      if (choice !== 'granted' && choice !== 'denied') return;
-      panel.hidden = true;
-      try {
-        localStorage.setItem(preferenceKey, choice);
-        if (choice === 'granted') measurePage();
-      } catch { /* Leave analytics off when preferences cannot be stored. */ }
-    });
+    if (localStorage.getItem(preferenceKey) === 'denied') return;
+    measurePage();
   } catch { /* Leave analytics off when preferences cannot be read. */ }
 })();
