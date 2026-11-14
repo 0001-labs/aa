@@ -8,7 +8,7 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 
 /** Playwright is the studio's: taken from the website's dependencies unless PLAYWRIGHT_FROM says otherwise. */
 export function playwright() {
-  const require = createRequire(`${process.env.PLAYWRIGHT_FROM ?? '/Users/joachim/0001/0001/node_modules/.pnpm/playwright@1.62.1/node_modules'}/package.json`)
+  const require = createRequire(`${process.env.PLAYWRIGHT_FROM ?? '/Users/joachim/Library/Mobile Documents/com~apple~CloudDocs/0001/0001/node_modules/.pnpm/playwright@1.62.1/node_modules'}/package.json`)
   return require('playwright')
 }
 
