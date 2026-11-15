@@ -1,7 +1,7 @@
 import { caretAt, sidePlacement } from './placement'
 /**
  * Blocks are moved by hand, with nothing drawn beside them, on Drag's
- * sortable engine (`src/vendor/drag`, copied from /Users/joachim/0001/Drag
+ * sortable engine (`src/vendor/drag`, copied from /Users/joachim/0001/Open source/Drag
  * with Sync 1): the block lifts into an overlay, the blocks it passes step
  * aside by its whole size, and it lands in its place, as Design system 1's
  * sheet rows and Ezo's lists move.
