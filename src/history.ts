@@ -6,6 +6,17 @@ export type Snapshot = { blocks: Block[]; anchor: Pos; focus: Pos }
 /** Letters typed, letters deleted, or anything else, which is always a step of its own. */
 export type ChangeKind = 'type' | 'delete' | 'edit'
 
+let step: object | null = null
+/**
+ * Changes made while `change` runs are one step of undo in each editor they reach, however many
+ * there are: pictures sized together are taken back together, in columns as on the page.
+ */
+export function oneStep(change: () => void) {
+  const outer = step
+  step ??= {}
+  try { change() } finally { step = outer }
+}
+
 /**
  * Undo as a stack of whole documents, which are small. Letters typed one
  * after another within a moment are one step, so undo takes back the word,
@@ -19,6 +30,7 @@ export class History {
   private lastKind: ChangeKind | null = null
   private lastTime = 0
   private lastBlock = -1
+  private lastStep: object | null = null
 
   constructor(initial: Snapshot) { this.past.push(initial) }
 
@@ -28,16 +40,18 @@ export class History {
     this.past = [snapshot]
     this.future = []
     this.lastKind = null
+    this.lastStep = null
   }
 
   record(snapshot: Snapshot, kind: ChangeKind, now = Date.now()) {
-    const joins = kind !== 'edit' && kind === this.lastKind && now - this.lastTime < 700 && snapshot.focus.block === this.lastBlock && !(kind === 'type' && endsWord(snapshot))
+    const joins = (step !== null && step === this.lastStep) || (kind !== 'edit' && kind === this.lastKind && now - this.lastTime < 700 && snapshot.focus.block === this.lastBlock && !(kind === 'type' && endsWord(snapshot)))
     if (joins) this.past[this.past.length - 1] = snapshot
     else this.past.push(snapshot)
     this.future = []
     this.lastKind = kind
     this.lastTime = now
     this.lastBlock = snapshot.focus.block
+    this.lastStep = step
   }
 
   undo(): Snapshot | null {
@@ -45,6 +59,7 @@ export class History {
     const undone = this.past.pop()!
     this.future.push(undone)
     this.lastKind = null
+    this.lastStep = null
     const caret = changeEnd(this.current.blocks, undone.blocks)
     return caret ? { ...this.current, anchor: caret, focus: caret } : this.current
   }
@@ -54,6 +69,7 @@ export class History {
     if (!next) return null
     this.past.push(next)
     this.lastKind = null
+    this.lastStep = null
     return next
   }
 }

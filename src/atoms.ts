@@ -1,5 +1,6 @@
 /** What Aa draws as one thing out of the box: pictures, and people tagged by name. */
 import { IMAGE, readPicture, writePicture, type AtomSyntax } from './markdown'
+import { oneStep } from './history'
 import { word } from './words'
 
 /**
@@ -83,18 +84,21 @@ export function fitPicture(element: HTMLElement) {
 }
 
 /**
- * The pictures sized together with this one when its grip is pulled with Shift held: the others of the
- * same width in squares in its row (beside it in its block, or in the other columns of its columns).
+ * The pictures sized together with this one when its grip is pulled with Shift held: the others of a
+ * like width in its row (beside it in its block, or in the other columns of its columns), within a
+ * quarter of its squares and never fewer than two, so twelve takes eleven and fourteen but not sixteen.
  */
 function picturesBeside(element: HTMLElement): HTMLElement[] {
-  const width = Math.round(Number(element.style.getPropertyValue('--aa-picture-across')) || Number(element.dataset.width) || 0)
+  const across = (picture: HTMLElement) => Math.round(Number(picture.style.getPropertyValue('--aa-picture-across')) || Number(picture.dataset.width) || 0)
+  const width = across(element)
   if (!width) return []
+  const near = Math.max(2, Math.round(width / 4))
   const block = element.closest('.aa-block')
   const row = element.closest('.aa-columns')
   const scope = row ?? block
   if (!scope) return []
   return Array.from(scope.querySelectorAll<HTMLElement>('.aa-atom[data-atom="image"]')).filter(other => other !== element
-    && Math.round(Number(other.style.getPropertyValue('--aa-picture-across')) || Number(other.dataset.width) || 0) === width
+    && across(other) > 0 && Math.abs(across(other) - width) <= near
     && (row ? other.closest('.aa-columns') === row : other.closest('.aa-block') === block))
 }
 
@@ -116,38 +120,46 @@ function pictureGrip(element: HTMLElement, alt: string, src: string) {
     const picture = readPicture(target.dataset.source ?? '')
     target.dispatchEvent(new CustomEvent('aa-atom-source', { bubbles: true, detail: { source: target === element ? writePicture(alt, src, squares) : writePicture(picture.alt, picture.src, squares) } }))
   }
-  // Shift held over the grip names the pictures that would be sized with this one: the others of its width in its row.
+  // Shift held over the grip names the pictures that would be sized with this one: the others of a like width in its row.
   let named: HTMLElement[] = []
   const name = (on: boolean) => {
     for (const other of named) other.removeAttribute('data-linked')
     named = on ? picturesBeside(element) : []
     for (const other of named) other.setAttribute('data-linked', '')
   }
-  const shift = (event: KeyboardEvent) => { if (event.key === 'Shift' && !element.hasAttribute('data-sizing')) name(event.type === 'keydown') }
+  // Listened for only while the pointer is over the grip: a grip left without its leave being told (redrawn, or a pointer that jumped) lets go at the next key.
+  const leave = () => { name(false); document.removeEventListener('keydown', shift); document.removeEventListener('keyup', shift) }
+  const shift = (event: KeyboardEvent) => {
+    if (element.hasAttribute('data-sizing')) return
+    if (!grip.isConnected || !grip.matches(':hover')) { leave(); return }
+    if (event.key === 'Shift') name(event.type === 'keydown')
+  }
   grip.addEventListener('pointerenter', event => { name(event.shiftKey); document.addEventListener('keydown', shift); document.addEventListener('keyup', shift) })
-  grip.addEventListener('pointerleave', () => { if (element.hasAttribute('data-sizing')) return; name(false); document.removeEventListener('keydown', shift); document.removeEventListener('keyup', shift) })
+  grip.addEventListener('pointerleave', () => { if (!element.hasAttribute('data-sizing')) leave() })
   grip.addEventListener('pointerdown', event => {
     if (event.button !== 0 || element.closest('.aa-block')?.getAttribute('data-readonly') === 'true') return
     event.preventDefault(); event.stopPropagation()
     const unit = squareIn(element)
     const start = event.clientX, from = element.getBoundingClientRect().width
-    const line = (element.closest('.aa-block') as HTMLElement | null)?.clientWidth ?? from
-    const most = Math.max(PICTURE_MIN, Math.floor(line / unit))
-    // With Shift, the pictures of the same width in the row go with it, each to the same width.
+    const room = (target: HTMLElement) => Math.max(PICTURE_MIN, Math.floor(((target.closest('.aa-block') as HTMLElement | null)?.clientWidth ?? from) / unit))
+    const most = room(element)
+    // With Shift, the pictures of a like width in the row go with it, each to the same width as far as its own place holds.
     if (event.shiftKey && !named.length) name(true)
     const together = event.shiftKey ? [element, ...named] : [element]
     const before = together.map(target => Number(target.dataset.width) || null)
+    const rooms = together.map(room)
     let squares = Math.round(from / unit)
     grip.setPointerCapture(event.pointerId)
     for (const target of together) target.setAttribute('data-sizing', '')
     // The edge follows the pointer exactly and the height steps by whole squares; the squares are where it lands.
-    const set = (width: number) => {
-      for (const target of together) {
+    const set = (wanted: number) => {
+      together.forEach((target, index) => {
+        const width = Math.min(wanted, rooms[index])
         target.style.setProperty('--aa-picture-width', String(width)); target.dataset.width = String(Math.round(width))
         target.style.setProperty('--aa-picture-across', String(width))
         const shape = shapeOf(target)
         if (shape) target.style.setProperty('--aa-picture-down', String(Math.max(1, Math.round(width * shape))))
-      }
+      })
     }
     const move = (moved: PointerEvent) => {
       const width = Math.min(most, Math.max(PICTURE_MIN, (from + moved.clientX - start) / unit))
@@ -159,7 +171,8 @@ function pictureGrip(element: HTMLElement, alt: string, src: string) {
       for (const target of together) { target.removeAttribute('data-sizing'); target.setAttribute('data-settling', '') }
       void element.getBoundingClientRect()
       set(squares)
-      together.forEach((target, index) => { if (squares !== before[index]) write(target, squares) })
+      // Every picture written at once is one step to undo, wherever its words are kept.
+      oneStep(() => together.forEach((target, index) => { const width = Math.min(squares, rooms[index]); if (width !== before[index]) write(target, width) }))
       name(false)
       setTimeout(() => { for (const target of together) target.removeAttribute('data-settling') }, 160)
     }
