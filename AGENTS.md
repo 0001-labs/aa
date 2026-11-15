@@ -70,8 +70,6 @@ Toolbar, slash menu, block selection, block dragging with no handle on Drag's so
 - `vp run build` — type declarations and `dist/aa.js`
 - `vp run check` — type check
 - `vp test` — the tests, among them `tests/sturdiness.test.ts`: thousands of seeded random edits against a model of its own, every letter with the marks it should wear
-- `vp run test:browser` — `tests/browser/sturdy.mjs`, real keys in headless Chromium and WebKit on the built library: nothing shows as syntax, the words and marks are as expected, the document reopens the same and undo goes all the way back. Build first. Add a case for any edit that once went wrong
-- `vp run bench` — `tests/browser/bench.mjs`, main-thread time per key from Chromium's own counters at 200, 2,000 and 10,000 blocks and on a 200 kB paragraph. Build first
 
 ## Product expansions
 
