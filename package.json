@@ -28,6 +28,7 @@
       "import": "./dist/aa.js"
     },
     "./aa.css": "./src/aa.css",
+    "./fonts/*": "./src/fonts/*",
     "./react": {
       "types": "./dist/react.d.ts",
       "import": "./dist/react.js"
