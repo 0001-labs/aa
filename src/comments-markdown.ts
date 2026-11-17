@@ -1,4 +1,3 @@
-/** Portable comment source. No DOM, filesystem, or authenticated identity. */
 import { readYaml, writeYaml } from './comment-yaml'
 import { codeCandidate, isCodeOf } from './vendor/idv1/shapes'
 import { mapRange, textChange } from './comments'
@@ -43,7 +42,6 @@ function validate(value: unknown): SourceThread[] {
   return value.threads as SourceThread[]
 }
 
-/** Code fences and code spans are examples, never executable comment syntax. */
 function scan(source: string) {
   const fences: (Span & { info: string; body: string; closed: boolean })[] = []
   const protectedSpans: Span[] = []
@@ -76,7 +74,6 @@ function scan(source: string) {
   return { fences, protectedAt }
 }
 
-/** Only real top-level metadata opts into source mode, never a fenced documentation example. */
 export function hasCommentSource(source: string): boolean {
   return /aa-comments/.test(source) && scan(source).fences.some(f => /^aa-comments(?:\s|$)/.test(f.info))
 }
@@ -92,7 +89,6 @@ export function readCommentSource(source: string): CommentDocument {
     if (!f.closed || source.slice(f.to).trim()) { diagnostics.push('The aa-comments block must be closed and last.'); continue }
     try {
       if (f.body.length > 2_000_000) throw Error('Comment metadata exceeds 2 MB.')
-      // YAML's core schema excludes implicit timestamp conversion. No custom tags or aliases.
       threads = validate(readYaml(f.body))
       const before = source.slice(0, f.from)
       const separator = before.endsWith('\r\n\r\n') ? 4 : before.endsWith('\n\n') ? 2 : 0
@@ -121,7 +117,6 @@ export function readCommentSource(source: string): CommentDocument {
   return { markdown, threads, anchors, diagnostics, spans }
 }
 
-/** Source offsets remain the public editor contract. Projection excludes comment data. */
 export function commentTextOffset(doc: CommentDocument, at: number): number {
   return at - doc.spans.reduce((n, s) => n + Math.max(0, Math.min(at, s.to) - s.from), 0)
 }
@@ -148,7 +143,6 @@ export function writeCommentSource(doc: Pick<CommentDocument, 'markdown' | 'thre
   return `${text}\n\n${fence}aa-comments v1\n${body}${fence}`
 }
 
-/** Fail closed on unreadable metadata instead of leaking it into a download. */
 export function exportMarkdown(source: string): string {
   const doc = readCommentSource(source)
   if (doc.diagnostics.length) throw Error(`Cannot export Markdown: ${doc.diagnostics.join(' ')}`)
@@ -175,7 +169,6 @@ export type CommentAction =
   | { type: 'remove'; thread: string }
   | { type: 'react'; comment: string; emoji: string }
 
-/** Local attribution only. A server must authenticate and authorize the operation. */
 export function changeCommentSource(source: string, author: string, action: CommentAction, now = new Date().toISOString()): string {
   if (!account(author)) throw Error('Author must be an IDv1 account code.')
   if (!date(now)) throw Error('Invalid UTC timestamp.')
@@ -189,7 +182,6 @@ export function changeCommentSource(source: string, author: string, action: Comm
   if (action.type === 'add') {
     const { from, to } = action
     if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to <= from || to > doc.markdown.length) throw Error('Invalid comment range.')
-    // Anchors cannot survive inside code or nested writing surfaces in v1.
     const { protectedAt } = scan(doc.markdown)
     const nestedAt = (at: number) => {
       const prefix = doc.markdown.slice(0, at)

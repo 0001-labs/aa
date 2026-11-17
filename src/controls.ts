@@ -9,10 +9,7 @@ import { BACKGROUND_COLORS, CALLOUT_COLORS, TEXT_COLORS, type CalloutColor } fro
 import { REACTION_EMOJIS } from './comments'
 import { initTooltips } from './ds1/0-face/tooltips'
 import { word } from './words'
-/** A button on the bar over selected words; `shortcut` is named in its tooltip (⌘B). */
 export type ToolbarAction = { id: string; label: string; icon: string; shortcut?: string; run(editor: Editor): void }
-/** `ink`: one of the text colours its row's mark is drawn in. */
-/** `swatch`: a callout fill its row's mark is drawn as, a filled square. */
 export type Command = ToolbarAction & { keywords?: string; ink?: string; swatch?: CalloutColor; enabled?(editor: Editor): boolean; preview?(element: HTMLElement, context: { input: 'pointer' | 'keyboard' }): void | (() => void) }
 export const kinds: { kind: TurnKind; label: string; icon: string }[] = [
   { kind: 'paragraph', label: 'Text', icon: 'text' }, { kind: 'h1', label: 'Heading 1', icon: 'h1' },
@@ -24,13 +21,11 @@ export const kinds: { kind: TurnKind; label: string; icon: string }[] = [
   { kind: 'toggle-h1', label: 'Toggle heading 1', icon: 'h1' }, { kind: 'toggle-h2', label: 'Toggle heading 2', icon: 'h2' }, { kind: 'toggle-h3', label: 'Toggle heading 3', icon: 'h3' },
   { kind: 'table', label: 'Table', icon: 'table' }, { kind: 'equation', label: 'Equation', icon: 'equation' },
 ]
-/** The Markdown that writes a kind, shown at its row's end in a sheet. */
 const keys: Partial<Record<TurnKind, string>> = { h1: '#', h2: '##', h3: '###', todo: '[ ]', bullet: '-', numbered: '1.', quote: '>', code: '```', divider: '---', callout: '> [!', table: '|', equation: '$$' }
 export function button(english: string, icon: string, action: (event: MouseEvent) => void, text = false, shortcut?: string): HTMLButtonElement {
   const label = word(english)
   const node = document.createElement('button')
   node.type = 'button'; node.setAttribute('aria-label', label)
-  // An icon alone is named by Design system 1's tooltip, with its shortcut; a row with words needs none.
   if (!text) node.dataset.tooltip = shortcut ? `${label} ${shortcut}` : label
   node.append(iconElement(icon))
   if (text) { const name = document.createElement('span'); name.textContent = label; node.append(name) }
@@ -41,11 +36,7 @@ export function button(english: string, icon: string, action: (event: MouseEvent
 export class AaToolbarElement extends (typeof HTMLElement === 'undefined' ? class {} as typeof HTMLElement : HTMLElement) {
   editor: Editor | null = null
   actions: readonly ToolbarAction[] = []
-  /** A second row under the cells: the field that asks AI about the selected words. */
   below: HTMLElement | null = null
-  // Drawn as Design system 1's context bar (ds1/context.css), each cell an icon
-  // one square. A formatting bar that leaves the caret in the writing is a
-  // toolbar, not a menu: it opens without the focus, and Tab reaches its buttons.
   connectedCallback() { this.classList.add('ds-context', 'ds-context--bar'); this.setAttribute('role', 'toolbar'); this.setAttribute('aria-label', word('Text formatting')); this.refresh() }
   refresh() {
     this.replaceChildren(...this.actions.map(action => {
@@ -53,14 +44,12 @@ export class AaToolbarElement extends (typeof HTMLElement === 'undefined' ? clas
       node.classList.add('note-menu-row', 'ds-context__item--icon'); node.dataset.action = action.id
       return node
     }))
-    // A last row short of five is finished with blank cells, never with something that looks pressable.
     if (!isCoarse(this.ownerDocument.defaultView!)) for (let index = this.actions.length; index % 5; index++) {
       const spacer = document.createElement('span'); spacer.className = 'aa-toolbar-spacer'; spacer.setAttribute('aria-hidden', 'true'); this.append(spacer)
     }
     if (this.below) this.append(this.below)
   }
 }
-/** A cell of a small menu: a press leaves the caret where it is. */
 export function menuCell(document: Document, label: string, text: string, run: () => void): HTMLButtonElement {
   const cell = document.createElement('button')
   cell.type = 'button'; cell.setAttribute('role', 'menuitem'); cell.textContent = text; cell.setAttribute('aria-label', label)
@@ -70,11 +59,6 @@ export function menuCell(document: Document, label: string, text: string, run: (
 }
 export function defineAaToolbar() { if (!customElements.get('aa-toolbar')) customElements.define('aa-toolbar', AaToolbarElement) }
 
-/**
- * A command that starts a block an atom draws (a diagram): in place of an
- * empty block, or after the one the caret is in, the caret on its first line
- * of words so they show for writing.
- */
 export function inserting(atom: NonNullable<EditorOptions['atoms']>[number]): Command | null {
   const insert = atom.insert
   if (!insert) return null
@@ -89,35 +73,25 @@ export function inserting(atom: NonNullable<EditorOptions['atoms']>[number]): Co
   } }
 }
 
-/** A new block of a kind: in place of the empty paragraph the caret is in, or after the block it is in, written as the kind writes an empty block. */
 export function insertBlock(editor: Editor, kind: TurnKind) {
   const block = editor.activeBlock()
   if (!block || (block.block.kind === 'paragraph' && !block.block.source.trim())) { editor.turnInto(kind); return }
   const made = turnBlocks([{ kind: 'paragraph', source: '', prefix: 0 }], { anchor: 0, focus: 0 }, kind)
   const source = made.blocks.map(each => each.source).join('\n\n')
   if (source) { editor.replace(block.end, block.end, `\n\n${source}`); editor.selectRange(block.end + 2 + made.caret.offset); return }
-  // An empty paragraph has no Markdown of its own to insert: Enter at the block's end starts one, as the key does.
   editor.selectRange(block.end)
   editor.element.children[block.index]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
 }
 
-/** The part of the page in view: the visual viewport, which a phone's keyboard shortens and a pinch moves, or the window. */
 function viewportOf(window: Window) {
   const view = window.visualViewport
   return { top: view?.offsetTop ?? 0, left: view?.offsetLeft ?? 0, width: view?.width ?? window.innerWidth, height: view?.height ?? window.innerHeight }
 }
-/** Whether the page is worked by touch: a phone or a tablet, with no fine pointer. */
 export const isCoarse = (window: Window) => !!window.matchMedia?.('(pointer: coarse)').matches
-/** The editor's scale, read as its stylesheet reads it: Design system 1's --ds-sf, or the page's --sf. */
 function scaleOf(host: HTMLElement): number {
   const style = getComputedStyle(host)
   return parseFloat(style.getPropertyValue('--ds-sf')) || parseFloat(style.getPropertyValue('--sf')) || 1
 }
-/**
- * Stands a bar across the foot of what is in view: above a phone's keyboard,
- * and clear of the home indicator (aa.css gives a docked bar --aa-safe-bottom)
- * when no keyboard is up. As wide as the view, so it is whole under a pinch.
- */
 function dock(bar: HTMLElement, selection?: Pick<DOMRect, 'top' | 'bottom'> | null) {
   const window = bar.ownerDocument.defaultView!
   const view = viewportOf(window)
@@ -127,14 +101,10 @@ function dock(bar: HTMLElement, selection?: Pick<DOMRect, 'top' | 'bottom'> | nu
   const inset = view.height >= window.innerHeight - 1 ? parseFloat(getComputedStyle(bar).getPropertyValue('--aa-safe-bottom')) || 0 : 0
   const height = bar.getBoundingClientRect().height
   let top = view.top + view.height - height - inset
-  // A short keyboard viewport can leave the selected line beneath the dock.
-  // Keep the controls against that line when they fit above it, without moving
-  // the document, changing the selection or stealing the editor's focus.
   if (selection && selection.bottom > top && selection.top < top + height && selection.top - height >= view.top) top = selection.top - height
   bar.style.top = `${top}px`
 }
 
-/** Sit directly against the selection, independent of how many rows the bar contains. */
 export function selectionToolbarPosition(rect: Pick<DOMRect, 'left' | 'top' | 'width' | 'bottom'>, box: Pick<DOMRect, 'width' | 'height'>, view: { left: number; top: number; width: number; height: number }, _scale: number) {
   const gap = 0, above = rect.top - box.height
   return { left: Math.max(view.left, Math.min(rect.left + (rect.width - box.width) / 2, view.left + view.width - box.width)), top: Math.max(view.top, Math.min(above >= view.top ? above : rect.bottom + gap, view.top + view.height - box.height)) }
@@ -153,18 +123,13 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
   const visible = () => viewportOf(window), coarse = () => isCoarse(window)
   const toolbar = document.adoptNode(globalThis.document.createElement('aa-toolbar')) as AaToolbarElement
   toolbar.className = 'aa-controls aa-toolbar'; toolbar.hidden = true; toolbar.editor = editor
-  // A lower row's tooltip stands over the whole bar, never over the row above it.
   toolbar.dataset.tooltipOver = ''
   let saved: { start: number; end: number } | null = null
   let dismissedSelection: { start: number; end: number } | null = null
   const restore = () => { if (saved) editor.selectRange(saved.start, saved.end) }
-  // On touch the kinds are a sheet from the foot of the screen (sheet.ts), a row each with the Markdown that writes it.
   const kindRows = (run: (kind: TurnKind) => void) => kinds.map(kind => ({ id: kind.kind, label: kind.label, icon: kind.icon, key: keys[kind.kind], run: () => { restore(); run(kind.kind) } }))
   const sheet = (title: string, groups: SheetGroup[]) => { toolbar.hidden = true; openSheet({ title, groups, root: overlayRoot, nonModal: options.nonModalSheets, onClose: chosen => { if (!chosen) { const end = saved?.end ?? editor.selection()?.end; saved = null; if (end !== undefined) { dismissedSelection = { start: end, end }; editor.selectRange(end) } toolbar.hidden = true } } }) }
   const insertKind = (kind: TurnKind) => insertBlock(editor, kind)
-  // Over selected words, with a pointer, the bar is as simple as it can be, a grid five squares wide as Notion's:
-  // the colour and the marks, then Comment. The kinds, what the product inserts and a picture are the slash
-  // menu's; touch, with no keys for them, keeps them on its bar with the rest.
   const mark = (id: 'bold' | 'italic' | 'underline' | 'strike' | 'code' | 'link' | 'equation', label: string, shortcut?: string): ToolbarAction =>
     ({ id, icon: id, label, shortcut, run: () => { restore(); editor.format(id) } })
   const colors: Command[] = [{ id: 'color-default', label: 'Default', icon: 'color', run: () => editor.color(null) },
@@ -177,19 +142,14 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
     { id: 'background', icon: 'background', label: 'Background colour', run: () => { restore(); open(backgrounds, (toolbar.querySelector('[data-action="background"]') ?? toolbar).getBoundingClientRect()) } },
     mark('bold', 'Bold', '⌘B'), mark('italic', 'Italic', '⌘I'), mark('underline', 'Underline', '⌘U'), mark('strike', 'Strikethrough', '⌘⇧S'),
     mark('link', 'Link', '⌘K'), mark('code', 'Code', '⌘E'), mark('equation', 'Equation'),
-    // Comment on the selected words, where the product keeps comments.
     ...(options.comments ? [{ id: 'comment', icon: 'comment', label: 'Comment', shortcut: '⌘⇧M', run: () => { restore(); editor.comments?.start() } }] : []),
     ...(Array.isArray(options.toolbar) ? options.toolbar : []).map(action => ({ ...action, run: () => { restore(); action.run(editor) } })),
   ]
   const turn: ToolbarAction = { id: 'turn', icon: 'text', label: 'Turn into', run: () => {
     restore(); if (editor.activeBlock()) sheet('Turn into', [{ rows: kindRows(kind => editor.turnInto(kind)) }])
   } }
-  // On touch the bar is a panel of three rows across the screen: the marks, the blocks, then Ask. Code, Equation,
-  // a diagram and a picture are left to the plus's sheet, so each row is six cells.
   const phoneMarks = ['color', 'bold', 'italic', 'underline', 'strike', 'link']
   if (coarse()) toolbar.actions = toolbar.actions.filter(action => phoneMarks.includes(action.id))
-  // Under the cells, where the product answers prompts, a row asks AI about the selected words, as Notion's bar does.
-  // Its placeholder is Ask in every language, never translated; the screen reader's name still is.
   if (options.prompt) {
     const ask = document.createElement('form')
     ask.className = 'aa-toolbar-ask'
@@ -218,9 +178,6 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
     })
     toolbar.below = ask
   }
-  // Touch has no ⌘/ and keeps its long press for selecting words: the block
-  // commands, moving a block among them, are a button above the keyboard.
-  // The second row opens with a plus, Insert block: the kinds, then what the product inserts (a diagram, a picture, its own commands).
   if (coarse()) toolbar.actions = [
     ...toolbar.actions,
     { id: 'insert', label: 'Insert block', icon: 'plus', run: () => { restore(); sheet('Insert block', [
@@ -235,14 +192,11 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
     ...(Array.isArray(options.toolbar) ? options.toolbar : []).map(action => ({ ...action, run: () => { restore(); action.run(editor) } })),
   ]
   toolbar.refresh()
-  // Floating controls must stay within a native modal's interactive subtree.
-  // Outside a dialog they continue to use the document's viewport layer.
   const overlayRoot = host.closest('dialog') ?? host.ownerDocument.body
   if (options.toolbar) overlayRoot.append(toolbar)
 
   const menu = document.createElement('div')
   menu.className = 'aa-controls aa-menu'; menu.hidden = true; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', word('Block commands'))
-  // The commands scroll within the menu; Close stands under them, as Notion's menu has it.
   const list = document.createElement('div'); list.className = 'aa-menu-list'; list.setAttribute('role', 'none')
   const closeRow = button('Close', 'close', () => close(), true)
   closeRow.classList.add('note-menu-row'); closeRow.dataset.command = 'close'; closeRow.setAttribute('role', 'menuitem'); closeRow.tabIndex = -1
@@ -288,7 +242,6 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
     linkTarget = (event as CustomEvent).detail
     if (!linkTarget || editor.readOnly) return
     linkUrl.value = linkTarget.url; linkBar.hidden = false; toolbar.hidden = true
-    // On touch the field takes the toolbar's place above the keyboard; with a pointer it stands at the editor's top.
     if (coarse()) dock(linkBar)
     else {
       delete linkBar.dataset.docked; linkBar.style.width = ''
@@ -310,10 +263,6 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
   linkBar.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); finishLink() } })
   host.addEventListener('aa-link-request', requestLink, { signal })
 
-  // ----- a callout's icon -----
-  // A press on a box's icon square (editor.ts) opens the choice right under it: the
-  // sixteen emojis Aa knows, eight a row in the Context face as a comment's reactions
-  // are, and No icon; a press gives one and the choice goes.
   let iconPicker: HTMLElement | null = null
   const hideIconPicker = () => { iconPicker?.remove(); iconPicker = null }
   const openIconPicker = (index: number, at: DOMRect) => {
@@ -342,14 +291,10 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
   let timer: ReturnType<typeof setTimeout> | undefined
   let disposed = false
   const moveMenu = (rect: DOMRect) => {
-    // The menu is drawn before it is placed, so its height is its own: its rows up to its sixteen squares.
     const size = 20 * scaleOf(host), view = visible()
-    // Four squares wide (aa.css), placed by its own size: its commands up to eight squares, and Close.
     const box = menu.getBoundingClientRect(), height = box.height || (Math.min(choices.length, 8) + 1) * size
-    // Words fade over the last square only where they are cut (aa.css).
     for (const words of Array.from(list.querySelectorAll<HTMLElement>('button > span:not(.aa-icon)'))) words.toggleAttribute('data-cut', words.scrollWidth > words.clientWidth + 1)
     menu.style.left = `${Math.max(view.left, Math.min(rect.left, view.left + view.width - box.width))}px`
-    // Under the block, or over it when the keyboard or the foot of the window leaves no room under it.
     const under = rect.bottom, over = rect.top - height
     const room = under + height <= view.top + view.height
     menu.style.top = `${room || over < view.top ? Math.max(view.top, Math.min(under, view.top + view.height - height)) : over}px`
@@ -361,7 +306,6 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
     const query = slash
     close()
     editor.transaction(() => { if (query) editor.replace(query.from, query.to, ''); command.run(editor) })
-    // On touch a block left selected would wear the system's handles: the caret goes to the end of what the command made.
     if (coarse()) { const range = editor.selection(); if (range && range.start !== range.end) editor.selectRange(range.end) }
     if (command.id.startsWith('color-')) { toolbar.hidden = false; positionToolbar() }
     else dismissToolbar()
@@ -389,7 +333,6 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
     if (!choices.length) { const empty = document.createElement('span'); empty.className = 'aa-menu-empty'; empty.textContent = word('No matching commands'); list.append(empty) }
     menu.replaceChildren(list, closeRow)
     showPreview()
-    // The row the arrows reach is scrolled into the list's view.
     const current = list.children[active] as HTMLElement | undefined
     if (current && typeof current.scrollIntoView === 'function') current.scrollIntoView({ block: 'nearest' })
   }
@@ -403,10 +346,8 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
     const input = document.createElement('input'); input.type = 'file'; input.multiple = true
     input.addEventListener('change', () => Array.from(input.files ?? []).forEach(file => editor.insertFile(file)), { once: true }); input.click()
   } })
-  /** The block's commands, over the block, or at `at` (the toolbar's cell on touch, where the finger is). */
   const blockMenu = (at?: DOMRect, picture?: Element) => {
     if (target < 0 || options.menus === false) return
-    // The caret's block is the commands' block as it is; selecting it would draw the system's handles on touch. A table is never selected whole.
     const active = editor.activeBlock()
     if (active?.index !== target || (active.block.kind !== 'table' && !coarse())) editor.selectBlocks(target)
     const caption = (picture ?? host.children[target]?.querySelector('.aa-atom[data-atom="image"]:has(> img):has(> .aa-caption:empty)'))
@@ -420,7 +361,6 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
       { id: 'indent', label: 'Indent', icon: 'indent', run: () => editor.indent(1), enabled: e => e.activeBlock()?.block.kind === 'bullet' },
       { id: 'outdent', label: 'Outdent', icon: 'outdent', run: () => editor.indent(-1), enabled: e => e.activeBlock()?.block.kind === 'bullet' },
       ...(['bold-header', 'add-row', 'delete-row', 'add-column', 'delete-column'] as const).map(action => ({ id: action, label: action.replace('-', ' ').replace(/^./, letter => letter.toUpperCase()), icon: 'table', enabled: (e: Editor) => e.activeBlock()?.block.kind === 'table', run: () => editor.table(action) })),
-      // A callout's fill, one of Notion's: each row's mark a square of the colour; grey is the default.
       ...CALLOUT_COLORS.map(color => ({ id: `fill-${color}`, label: `${color === 'gray' ? 'Grey' : color[0].toUpperCase() + color.slice(1)} fill`, icon: 'color', swatch: color, keywords: 'callout colour background', enabled: (e: Editor) => e.activeBlock()?.block.kind === 'callout', run: () => editor.callout({ color }, target) })),
       ...(options.blockCommands ?? []),
     ]
@@ -447,8 +387,6 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
     if (coarse()) { if (toolbar.below && toolbar.lastElementChild !== toolbar.below) toolbar.append(toolbar.below); dock(toolbar, saved ? editor.rangeOf(saved.start, saved.end)?.getBoundingClientRect() : null) }
     else {
       delete toolbar.dataset.docked; toolbar.style.width = ''
-      // Over the selected words, measured from where they are in the Markdown: with the focus in the bar's own
-      // field the page's selection is the field's, and a pinch-zoomed page pans as it is typed in.
       const words = saved ? editor.rangeOf(saved.start, saved.end) : null
       const fragments = Array.from(words?.getClientRects?.() ?? []).filter(rect => rect.width > 0 && rect.height > 0)
       const first = fragments[0], line = first ? fragments.filter(rect => Math.abs(rect.top - first.top) < 2) : []
@@ -460,13 +398,11 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
         if (belowSelection && toolbar.firstElementChild !== toolbar.below) toolbar.prepend(toolbar.below)
         else if (!belowSelection && toolbar.lastElementChild !== toolbar.below) toolbar.append(toolbar.below)
       }
-      // On whole pixels, so the icons' fine lines stay sharp and every cell measures alike.
       toolbar.style.left = `${Math.round(position.left)}px`; toolbar.style.top = `${Math.round(position.top)}px`
     }
   }
   const selectionChanged = () => {
     clearTimeout(timer)
-    // The keys in the bar's own field: the words stay selected for it, the bar stays.
     if (toolbar.contains(document.activeElement)) return
     const selection = editor.selection()
     if (selection && selection.start === dismissedSelection?.start && selection.end === dismissedSelection?.end) { toolbar.hidden = true; return }
@@ -536,18 +472,12 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
     }
   }
   const changed = () => { updateCommands(); refreshFind(); if (editor.readOnly) { toolbar.hidden = true; linkBar.hidden = true; linkTarget = null } }
-  /**
-   * A right press in the writing opens Aa's own block menu, never the browser's.
-   * Fields inside the editor, a read-only page, touch (where a long press selects)
-   * and Shift keep the browser's: Shift is the way to its spelling suggestions.
-   */
   const contextMenu = (event: MouseEvent) => {
     const element = event.target as HTMLElement
     const block = element.closest('.aa-block')
     if (!block || block.parentElement !== host || editor.readOnly || options.menus === false || event.shiftKey || coarse() || element.closest('input, textarea, .aa-caption, [data-aa-interactive]')) return
     event.preventDefault()
     target = Array.from(host.children).indexOf(block)
-    // A Mac's right press selects the word under it: the bar over selected words stays away from the menu.
     blockMenu(new DOMRect(event.clientX, event.clientY, 0, 0), element.closest('.aa-atom[data-atom="image"]:has(> img)') ?? undefined)
     clearTimeout(timer); toolbar.hidden = true; dismissedSelection = editor.selection()
   }
@@ -565,7 +495,6 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
   const freshSelection = () => { dismissedSelection = null }
   host.addEventListener('pointerdown', freshSelection, { signal })
   host.addEventListener('aa-dismiss', dismissControls, { signal })
-  // A block moved by hand stays selected for the keys, but its words were not chosen: the bar for them stays away.
   host.addEventListener('aa-moved', dismissToolbar, { signal })
   document.addEventListener('keydown', escapeControls, { capture: true, signal })
   host.addEventListener('aa-selectionchange', selectionChanged, { signal })
@@ -577,7 +506,6 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
   window.addEventListener('scroll', viewport, { capture: true, signal })
   window.visualViewport?.addEventListener('resize', viewport, { signal })
   window.visualViewport?.addEventListener('scroll', viewport, { signal })
-  // Blocks move by hand on an engine of its own: it arrives once the page is idle, or sooner if a pointer, a focus or a file reaches writing that can change.
   let stopDragging = () => {}
   const reached = ['pointerover', 'focusin', 'dragenter', 'touchstart'] as const
   const startDragging = () => {

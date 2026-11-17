@@ -2,18 +2,12 @@
 import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
 
-// Aa's documentation, drawn as Design system 1's is: the features down the left in groups, each
-// page a feature with the editor itself to try, and the Markdown it stores beside it.
-// Built into dist/, then copied into ../site (`vp run site:build`); the front page is the editor itself.
 export default defineConfig({
   site: "https://aa.0001.dev",
-  // Design system 1's root stylesheet and faces, copied with Sync 1 into the package's public/ds1.
   publicDir: "../public",
-  // The front page is the editor itself, the playground; the old address goes to it.
   redirects: { "/playground/": "/" },
   devToolbar: { enabled: false },
   vite: {
-    // The examples run the editor from its own source, in ../src.
     server: { port: 5196, fs: { allow: [".."] } },
   },
   integrations: [
@@ -22,9 +16,7 @@ export default defineConfig({
       description: "Aa, a text editor for apps: formatted text, stored as Markdown, drawn as Design system 1's prose.",
       pagefind: false,
       expressiveCode: {
-        // Long lines wrap: nothing in the docs scrolls inside itself.
         defaultProps: { wrap: true },
-        // Code frames draw themselves: keep Design system 1's prose sheet out of them.
         plugins: [
           {
             name: "Not prose",
@@ -48,7 +40,6 @@ export default defineConfig({
       },
       customCss: ["./src/styles/custom.css"],
       sidebar: [
-        // The editor itself first, on the front page.
         { label: "Editor", link: "/" },
         {
           label: "Start here",

@@ -5,7 +5,6 @@ import { parseBlocks } from '../src/markdown'
 let editor: Editor | undefined, host: HTMLElement | undefined
 afterEach(() => { editor?.destroy(); host?.remove(); editor = undefined; host = undefined })
 
-/** Shift-Enter at the end of a block's words, as a person presses it. */
 function breakAt(source: string): string {
   host = document.createElement('div'); document.body.append(host)
   editor = createEditor(host, { value: source })

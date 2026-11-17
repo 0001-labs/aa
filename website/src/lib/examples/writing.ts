@@ -1,11 +1,9 @@
 import type { ExampleSpec } from '../example';
 
-// The Writing pages' examples. Pictures are Design system 1's example photographs, from its own site.
 const LAKE = 'https://designsystem1.com/examples/images/lake.jpg';
 const CUP = 'https://designsystem1.com/examples/images/cup.jpg';
 
 export default {
-  // Formatting
   formatting: {
     title: 'Words formatted as you write',
     hint: 'Select words for the toolbar, or press ⌘B, ⌘I, ⌘U, ⌘E or ⌘⇧S.',
@@ -22,7 +20,6 @@ export default {
     markdown: 'Words in <span color="gray">grey</span>, <span color="red">red</span>, <span color="orange">orange</span>, <span color="green">green</span>, <span color="blue">blue</span> and <span color="purple">purple</span>.',
   },
 
-  // Links
   links: {
     title: 'A link, and addresses linked by themselves',
     hint: 'Put the caret in the link and press ⌘K to change its address. Select words and paste an address to link them.',
@@ -36,7 +33,6 @@ export default {
     toolbar: false,
   },
 
-  // Headings and paragraphs
   headings: {
     title: 'Headings over paragraphs',
     hint: 'Backspace at the start of a heading makes it a paragraph. Type ## and a space at the start of a paragraph to make it a heading.',
@@ -62,7 +58,6 @@ River Lane 4
 An address on three lines is still one paragraph.`,
   },
 
-  // Lists and boxes
   'lists-bullets': {
     title: 'Bullets',
     hint: 'Type - and a space at the start of a block for a bullet. Enter on an empty bullet ends the list.',
@@ -95,7 +90,6 @@ An address on three lines is still one paragraph.`,
   - [ ] The documentation`,
   },
 
-  // Quotes and code
   quotes: {
     title: 'A quote',
     hint: 'Type > and a space at the start of a block. Enter goes on quoting; Enter on an empty line ends the quote.',
@@ -120,7 +114,6 @@ editor.focus()
 The second part starts below the line.`,
   },
 
-  // Callouts and toggles
   callouts: {
     title: 'Callouts',
     hint: 'Enter starts a new line of the body. Press the icon for another, and ⌘/ for the fills.',
@@ -198,7 +191,6 @@ Sign the book by the door.`,
     markdown: '<table_of_contents/>\n\nA new section',
   },
 
-  // Tables
   'tables-basic': {
     title: 'A table',
     hint: 'Tab moves to the next cell and Enter leaves the table. ⌘/ has Add row and Add column.',
@@ -217,7 +209,6 @@ Sign the book by the door.`,
 | Both | 7.75 |`,
   },
 
-  // Columns
   'columns-text': {
     title: 'Two columns',
     hint: 'Each column is written where it stands, with Enter, the slash menu and the keys, as a page of its own.',
@@ -240,7 +231,6 @@ The draft, with the changes in.
 ![A ceramic cup on a white table](${CUP})`,
   },
 
-  // Equations
   'equations-inline': {
     title: 'Equations in a line',
     hint: 'Put the caret in an equation to edit its TeX. Select words and press Equation on the toolbar to make one.',
@@ -256,7 +246,6 @@ $$
 $$`,
   },
 
-  // Pictures and media
   'media-picture': {
     title: 'A picture and its caption',
     hint: 'Write under a picture to change its caption. The second has none yet.',

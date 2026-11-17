@@ -1,7 +1,3 @@
-/**
- * Blocks that hold writing of their own, columns and tabs: each column or tab
- * page is an editor of its own, made by `nested` so it has the page's atoms.
- */
 import type { Editor } from './editor'
 import { iconElement } from './icons'
 import { parseBlocks, readColumns, readTabs, serialize, writeColumns, writeTabs, type Tab } from './markdown'
@@ -10,13 +6,6 @@ import { word } from './words'
 type Nested = (host: HTMLElement, value: string, onChange: (value: string) => void) => Editor
 
 export function createNesting(nested: Nested, state: () => { readOnly: boolean; placing: boolean }) {
-  /**
-   * Columns (`<columns>` around a `<column>` each) side by side, each column
-   * an editor of its own on the same atoms, so it is written where it stands
-   * as any block is. A change in a column hands the whole block back in
-   * `aa-atom-change`, one step of undo; the drawing keeps the new source, so
-   * the columns and the caret in them stay as they are.
-   */
   const columnEditors = new Set<Editor>()
   function drawColumns(element: HTMLElement, source: string) {
     element.classList.add('aa-columns')
@@ -36,30 +25,22 @@ export function createNesting(nested: Nested, state: () => { readOnly: boolean; 
         const column = document.createElement('div')
         column.className = 'aa-column'
         element.append(column)
-        // Files are the page's: they land on its line beside the columns, from where they are carried in.
-        // A column writes to wherever it stands now: columns trade places as they are, editors and all.
         let editor: Editor | undefined
         editor = nested(column, value, next => { const at = editor ? editors.indexOf(editor) : index; values[at < 0 ? index : at] = next; changed() })
         columnEditors.add(editor)
         return editor
       })
     }
-    // A block carried out of its column, let go on another column: alone in its own, the two trade places.
-    // Let go in a gap or past either end: it stands there as a column of its own, and the column it left goes
-    // when nothing is left in it. Pictures are put in order sideways.
     const carry = (event: Event) => {
       const { from, slot, swap } = (event as CustomEvent<{ from: number; slot?: number; swap?: number }>).detail
       const columns = Array.from(element.querySelectorAll(':scope > .aa-column'))
       const origin = columns.indexOf((event.target as HTMLElement).closest('.aa-column') as Element)
       if (origin < 0 || !state().placing || state().readOnly) return
       event.stopPropagation()
-      // Let go on another column, a block alone in its own trades places with it.
       if (swap !== undefined) {
         if (swap === origin || values[swap] === undefined || parseBlocks(values[origin]).length !== 1) return
         const next = [...values]; [next[origin], next[swap]] = [next[swap], next[origin]]
         values = next
-        // The two columns trade places as they are, so the carried block lands in its own element and the
-        // other one slides across into the place it left, rather than every column being drawn again.
         const carried = columns[origin] as HTMLElement, other = columns[swap] as HTMLElement, was = other.getBoundingClientRect()
         const mark = document.createComment('')
         carried.replaceWith(mark); other.replaceWith(carried); mark.replaceWith(other)
@@ -72,7 +53,6 @@ export function createNesting(nested: Nested, state: () => { readOnly: boolean; 
       const blocks = parseBlocks(values[origin]), block = blocks[from]
       if (!block || slot === undefined) return
       const rest = serialize(blocks.filter((_, index) => index !== from))
-      // The place among the other columns, its own left out when nothing else is in it.
       const next = rest.trim() ? values.map((value, index) => (index === origin ? rest : value)) : values.filter((_, index) => index !== origin)
       next.splice(Math.max(0, Math.min(slot, next.length)), 0, block.source)
       values = next
@@ -83,14 +63,6 @@ export function createNesting(nested: Nested, state: () => { readOnly: boolean; 
     build()
     return () => { element.removeEventListener('aa-column-carry', carry); editors.forEach(editor => { columnEditors.delete(editor); editor.destroy() }) }
   }
-  /**
-   * Tabs (`<tabs>` around a `<tab name="…">` each): a row of Design system 1's
-   * text tabs over the open tab's page, an editor of its own on the same atoms,
-   * so it is written where it stands. A press on the open tab's name writes it
-   * anew in its place; the plus at the row's end adds a tab; Delete on a tab
-   * takes it away, its words with it. Each change hands the whole block back in
-   * `aa-atom-change`, one step of undo, and the drawing keeps the open tab.
-   */
   function drawTabs(element: HTMLElement, source: string) {
     element.classList.add('aa-tabs')
     element.setAttribute('data-aa-interactive', '')
@@ -150,13 +122,6 @@ export function createNesting(nested: Nested, state: () => { readOnly: boolean; 
         row.append(add)
       }
     }
-    /**
-     * The open tab's name written anew where it stands: Enter keeps it, Escape
-     * leaves it as it was. The words themselves are edited, not a field laid
-     * over them, so nothing moves: a browser sets an input's letters a pixel
-     * away from the same letters in the page. A button can hold no caret, so a
-     * plain element stands in its place for as long as the name is written.
-     */
     const rename = (index: number, button: HTMLButtonElement) => {
       const words = button.querySelector<HTMLElement>('.aa-tab-name')
       if (!words) return
@@ -178,7 +143,6 @@ export function createNesting(nested: Nested, state: () => { readOnly: boolean; 
         buildRow()
         row.querySelector<HTMLButtonElement>(`[data-tab="${index}"]`)?.focus({ preventScroll: true })
       }
-      // What is written here is the row's, and goes no further than the name.
       for (const type of ['beforeinput', 'input', 'paste', 'cut', 'copy', 'pointerdown', 'click']) words.addEventListener(type, event => event.stopPropagation())
       words.addEventListener('keydown', event => {
         event.stopPropagation()
@@ -201,7 +165,6 @@ export function createNesting(nested: Nested, state: () => { readOnly: boolean; 
       if (focus) row.querySelector<HTMLButtonElement>(`[data-tab="${current}"]`)?.focus({ preventScroll: true })
     }
     const build = () => show(current)
-    // The row's keys: arrows step along the tabs, Enter or F2 names the open one, Delete takes it away.
     row.addEventListener('keydown', event => {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>('.aa-tab[data-tab]')
       if (!button || !row.contains(button)) return

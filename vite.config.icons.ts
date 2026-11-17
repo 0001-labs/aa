@@ -1,7 +1,6 @@
 import { defineConfig } from "vite-plus";
 import { resolve } from "path";
 
-// Design system 1's other icons, on their own: aa.js imports this the first time a page asks for one.
 export default defineConfig({
   build: {
     copyPublicDir: false,

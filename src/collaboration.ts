@@ -3,7 +3,6 @@ import type { Editor } from './editor'
 import { textChange } from './comments'
 
 export type PeerSelection = { id: string; label: string; anchor: Uint8Array; focus: Uint8Array }
-/** Convex supplies one atomic initialization, a reactive state query, and an append mutation. */
 export type CollaborationTransport = {
   initialize(markdown: string): Promise<Uint8Array>
   subscribe(receive: (state: Uint8Array) => void): () => void
@@ -17,7 +16,6 @@ export type CollaborationOptions = { id: string; label?: string; onError?(error:
 export type Collaboration = { ready: Promise<void>; flush(): Promise<void>; retry(): Promise<void>; destroy(): void; readonly pending: number }
 const LOCAL = Symbol('local'), REMOTE = Symbol('remote')
 
-/** The smallest source replacement needed to mirror a Markdown edit into Y.Text: the diff comments follow too. */
 export { textChange }
 
 export function connectCollaboration(editor: Editor, transport: CollaborationTransport, options: CollaborationOptions): Collaboration {
@@ -29,7 +27,6 @@ export function connectCollaboration(editor: Editor, transport: CollaborationTra
   editor.readOnly = true
   const fail = (error: unknown) => options.onError?.(error)
   const persist = () => { try { transport.savePending?.(updates) } catch (error) { fail(error) } }
-  /** The shared text put in the editor, after `change`, with the selection staying on the same words. */
   const showText = (change?: () => void) => {
     const selection = editor.selection()
     const anchor = selection ? Y.createRelativePositionFromTypeIndex(text, Math.min(selection.start, text.length)) : null
@@ -70,7 +67,6 @@ export function connectCollaboration(editor: Editor, transport: CollaborationTra
   const local = (event: Event) => {
     if (applying || !initialized || stopped) return
     const change = textChange(text.toString(), editor.value)
-    // A correction is a step of its own to undo, apart from the typing around it.
     const correction = (event as CustomEvent<{ correction?: boolean } | null>).detail?.correction
     if (correction) undo.stopCapturing()
     doc.transact(() => { if (change.end > change.start) text.delete(change.start, change.end - change.start); if (change.text) text.insert(change.start, change.text) }, LOCAL)

@@ -4,14 +4,6 @@ import { blockRuns, linkAround, parseBlocks, serialize, type Block } from '../sr
 import { addressFold } from '../src/render'
 import { colorSelection, fromMarkdown, joinWithPrevious, replaceRange, sliceMarkdown, splitAt, wrapSelection, type Pos } from '../src/document'
 
-/**
- * Whatever is done to a document, nothing shows as syntax and no word loses a
- * mark nobody took off it. The document here is letters and spaces, so any
- * other character on the screen is syntax; and a model of its own, every letter
- * with the marks it should wear, says what the words must be, with no help from
- * the code under test. Seeded: a failure reads the same every run.
- */
-/** `fresh` letters were just typed: what they first wear is the editor's to choose; from then on they are held to it. */
 type Letter = { char: string; marks: Set<string>; fresh?: boolean }
 type Model = Letter[][]
 
@@ -39,7 +31,6 @@ const runMarks = (run: ReturnType<typeof blockRuns>[number]) => {
   return marks
 }
 
-/** What a block shows: each letter on the screen with what it wears. */
 function shows(block: Block): Letter[] {
   const letters: Letter[] = []
   for (const run of blockRuns(block)) {
@@ -50,7 +41,6 @@ function shows(block: Block): Letter[] {
   return letters
 }
 
-/** A source offset for a place in a block's letters. */
 function sourceAt(block: Block, letter: number, bias: 'start' | 'end'): number {
   let seen = 0
   const runs = blockRuns(block).filter(run => run.kind === 'text')
@@ -82,7 +72,6 @@ const startModel = (take: (below: number) => number): { text: string; model: Mod
 function check(blocks: Block[], model: Model, trail: string[]) {
   const context = () => `\n${trail.join('\n')}\nstored ${JSON.stringify(serialize(blocks))}`
   const seen = blocks.map(shows)
-  // A block of spaces alone reads as an empty one, as Markdown has it, or keeps them inside a tag: either is nothing to see.
   model.forEach((letters, index) => { if (letters.every(letter => letter.char === ' ') && (seen[index] ?? []).every(letter => letter.char === ' ')) model[index] = seen[index] ?? [] })
   const words = (letters: Letter[]) => letters.every(l => l.char === ' ') ? '' : letters.map(l => l.char).join('')
   expect(seen.map(words), `words${context()}`).toEqual(model.map(words))
@@ -91,7 +80,6 @@ function check(blocks: Block[], model: Model, trail: string[]) {
     if (letter.char === ' ') return
     expect([...letter.marks].sort(), `marks of letter ${i} of block ${b}${context()}`).toEqual([...model[b][i].marks].sort())
   }))
-  // Reopened, it reads the same: nothing depends on how it got there.
   const reopened = parseBlocks(serialize(blocks)).map(({ start: _start, ...block }) => shows(block))
   expect(reopened.map(words).filter(Boolean), `reopened${context()}`).toEqual(seen.map(words).filter(Boolean))
 }
@@ -103,14 +91,12 @@ function act(blocks: Block[], model: Model, take: (below: number) => number, tra
   const length = (index: number) => model[index].length
   const fromLetter = take(length(first) + 1)
   const toLetter = first === last ? fromLetter + take(length(last) - fromLetter + 1) : take(length(last) + 1)
-  // With nothing selected the caret stands as the browser stands it: against the letter before it, inside its marks.
   const from: Pos = { block: first, offset: sourceAt(blocks[first], fromLetter, first === last && fromLetter === toLetter ? 'end' : 'start') }
   const to: Pos = { block: last, offset: sourceAt(blocks[last], toLetter, 'end') }
   const op = take(OPS)
   const said = (name: string) => trail.push(`${name} ${first}:${fromLetter} to ${last}:${toLetter} of ${JSON.stringify(serialize(blocks))}`)
   const inRange = (index: number, letter: number) => (index > first || letter >= fromLetter) && (index < last || letter < toLetter)
   if (op === 0 || op === 1) {
-    // Delete, or type over, what is selected.
     const typed = op === 1 ? 'zy' : ''
     if (fromLetter === toLetter && first === last && !typed) return blocks
     said(typed ? 'type over' : 'delete')
@@ -120,12 +106,10 @@ function act(blocks: Block[], model: Model, take: (below: number) => number, tra
     return replaceRange(blocks, from, to, typed).blocks
   }
   if (op === 2) {
-    // Enter at a place: both sides keep what they wear.
     if (!fromLetter || fromLetter === length(first)) return blocks
     said('enter')
     const here = { block: first, offset: from.offset }
     const head = model[first].slice(0, fromLetter), tail = model[first].slice(fromLetter)
-    // A line starting with a space is read without it, as it is in a paragraph's next block.
     model.splice(first, 1, head, tail)
     const next = splitAt(blocks, here).blocks
     if (next.length !== blocks.length + 1) { model.splice(first, 2, [...head, ...tail]); return blocks }

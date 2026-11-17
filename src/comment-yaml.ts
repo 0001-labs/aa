@@ -1,21 +1,9 @@
-/**
- * The YAML of an `aa-comments` block, read and written without a YAML library,
- * which would be the largest thing in the editor for a block few documents have.
- * It covers block mappings and sequences, plain, quoted, literal and folded
- * scalars, comments and one-line flow collections: all a person or the writer
- * below would put there, and all a full YAML writer ever did. What it does not
- * cover it refuses, as a document with anchors, aliases or tags always was, so
- * the block stays in the text untouched. It must agree with a real YAML parser
- * or refuse, never differ: `tests/comment-yaml.test.ts` holds it to that.
- */
-
 const refuse = (line: number, why: string): never => { throw Error(`Invalid comment YAML (line ${line + 1}: ${why}).`) }
 
 const NULL = /^(?:~|[Nn]ull|NULL)?$/
 const BOOL = /^(?:[Tt]rue|TRUE|[Ff]alse|FALSE)$/
 const NUMBER = /^(?:[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?|0o[0-7]+|0x[0-9a-fA-F]+|[-+]?\.(?:inf|Inf|INF)|\.nan|\.NaN|\.NAN)$/
 
-/** A plain scalar as the core schema reads it. Only a string can pass validation, but the others must not read as strings. */
 function typed(text: string): unknown {
   if (NULL.test(text)) return null
   if (BOOL.test(text)) return /^[tT]/.test(text)
@@ -26,7 +14,6 @@ function typed(text: string): unknown {
 const ESCAPES: Record<string, string> = { 0: '\0', a: '\x07', b: '\b', t: '\t', '\t': '\t', n: '\n', v: '\v', f: '\f', r: '\r', e: '\x1b', ' ': ' ', '"': '"', '/': '/', '\\': '\\', N: '\u0085', _: '\u00a0', L: '\u2028', P: '\u2029' }
 const WIDTHS: Record<string, number> = { x: 2, u: 4, U: 8 }
 
-/** A quoted scalar at the start of `text`: its value and where it ends. */
 function quoted(text: string, at: number, line: number): { value: string; end: number } {
   const quote = text[at]
   let value = '', i = at + 1
@@ -51,24 +38,19 @@ function quoted(text: string, at: number, line: number): { value: string; end: n
   return refuse(line, 'quote not closed on its line')
 }
 
-/** What may stand after a value on its line: nothing, or a comment. */
 function ends(text: string, at: number, line: number) {
   const rest = text.slice(at)
   if (/[^ \t]/.test(rest) && !/^[ \t]+#/.test(rest)) refuse(line, 'text after a value')
 }
 
-/** Whether a line is only a comment or blank. */
 const empty = (text: string) => /^[ \t]*(?:#.*)?$/.test(text)
 
-/** Without the spaces and tabs at its ends: YAML's own white space, never a no-break space, which is a letter to it. */
 const spaced = (text: string) => text.replace(/^[ \t]+|[ \t]+$/g, '')
 
-/** A document's own marker, which ends anything at the start of a line. */
 const MARKER = /^(?:---|\.\.\.)(?:[ \t]|$)/
 
 const PLAIN_START = /^[^ \t\-?:,[\]{}#&*!|>'"%@`]|^[-?:][^ \t,[\]{}]/
 
-/** The value in a mapping's `key: value`, with a plain key or a quoted one; null where the line is no such thing. */
 function keyOf(text: string, line: number): { key: string; rest: string } | null {
   if (text[0] === '"' || text[0] === "'") {
     const { value, end } = quoted(text, 0, line)
@@ -120,17 +102,14 @@ function flow(text: string, at: number, line: number, depth: number): { value: u
   return { value: isList ? list : map, end: i + 1 }
 }
 
-/** A key that names a real property of the object, `__proto__` included. */
 function put(map: Record<string, unknown>, key: string, value: unknown) {
   Object.defineProperty(map, key, { value, enumerable: true, writable: true, configurable: true })
 }
 
-/** Read the YAML in a block. Throws on anything it does not read exactly as YAML does. */
 export function readYaml(text: string): unknown {
   const lines = text.split(/\r\n|\n/)
   if (lines[lines.length - 1] === '') lines.pop()
   let at = 0, begun = false
-  /** The next line that says anything, its indent counted; tabs cannot indent. */
   const next = (): { indent: number; text: string } | null => {
     for (; at < lines.length; at++) {
       if (empty(lines[at])) {
@@ -161,7 +140,6 @@ export function readYaml(text: string): unknown {
         if (own <= parent && parent >= 0) break
         if (line[own] === '\t' && own === 0) refuse(i, 'a tab in the indent')
         indent = own
-        // Blank lines before the first line of words are longer than it: a real parser objects.
         for (const earlier of lines.slice(at + 1, i)) if (earlier.length > indent) refuse(i, 'indent')
         taken.length = 0
         for (let blank = at + 1; blank < i; blank++) taken.push('')
@@ -176,7 +154,6 @@ export function readYaml(text: string): unknown {
     let body: string
     if (style === '|') body = words.join('\n')
     else {
-      // Folded: a line break between two lines of words is a space, and blank lines are line breaks. A more-indented line keeps its own, which is left to a real parser.
       if (words.some(line => /^[ \t]/.test(line))) refuse(at, 'a more-indented folded line')
       body = ''
       for (let i = 0; i < words.length; i++) {
@@ -191,7 +168,6 @@ export function readYaml(text: string): unknown {
     return `${body}\n`
   }
 
-  /** A value that starts on a key's or dash's line: `parent` is that key's or dash's indent. */
   const inline = (text: string, parent: number): unknown => {
     const line = at
     const head = /^([|>])([-+]?)([1-9]?)([-+]?)(.*)$/.exec(text)
@@ -235,7 +211,6 @@ export function readYaml(text: string): unknown {
       }
       const offset = line.text.length - content.length + indent
       if (content === '-' || content.startsWith('- ') || keyOf(content, at)) {
-        // `- id: x`: the rest of the line is the first line of what the item holds.
         lines[at] = ' '.repeat(offset) + content
         out.push(collection(offset, depth + 1))
       } else out.push(inline(content, indent))
@@ -284,13 +259,10 @@ export function readYaml(text: string): unknown {
 const PLAIN = /^[^\s\-?:,[\]{}#&*!|>'"%@`=~][^\t\n\r]*$/u
 const UNPRINTABLE = /[^\t\n\x20-\x7e\u0085\u00a0-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]/u
 
-/** Whether a string can stand as it is, read back as the same string. */
 const plain = (text: string) => PLAIN.test(text) && !/\s$|: |:$| #/.test(text) && typed(text) === text && !UNPRINTABLE.test(text)
 
-/** A string on a line of its own or as a block of lines, `indent` being where the block's words stand. */
 function scalar(text: string, indent: number): string {
   if (plain(text)) return text
-  // Lines read best as lines; a line of nothing but spaces, or anything unprintable, is safest quoted.
   if (text.includes('\n') && !text.startsWith('\n') && !UNPRINTABLE.test(text) && !text.includes('\r') && !text.includes('\u0085') && !/\n[ \t]+(?:\n|$)|^[ \t]+\n/.test(text)) {
     const trailing = /\n*$/.exec(text)![0].length
     const chomp = trailing === 0 ? '-' : trailing === 1 ? '' : '+'
@@ -302,7 +274,6 @@ function scalar(text: string, indent: number): string {
   return JSON.stringify(text)
 }
 
-/** Write plain data as YAML, as a full writer sets it out: no aliases, no line folded. */
 export function writeYaml(value: unknown): string {
   const entry = (key: string, item: unknown, indent: number): string => {
     const pad = ' '.repeat(indent), name = plain(key) ? key : JSON.stringify(key)

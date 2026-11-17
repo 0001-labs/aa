@@ -1,4 +1,3 @@
-/** Markdown stays lossless; only web, email and telephone destinations become links. */
 export function navigationUrl(value: string): string | null {
   if (/[\u0000-\u001f\u007f]/.test(value)) return null
   try {

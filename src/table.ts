@@ -1,7 +1,6 @@
 import type { Block } from './markdown'
 
 export type Cell = { text: string; from: number; to: number }
-/** Cells keep offsets into the original Markdown, including escaped pipes. */
 export function tableRows(source: string): Cell[][] {
   let base = 0
   return source.split('\n').flatMap((line, index) => {
@@ -21,8 +20,6 @@ export function tableRows(source: string): Cell[][] {
       const start = boundaries[i - 1] + 1, end = boundaries[i]
       if ((i === 1 || i === boundaries.length - 1) && !line.slice(start, end).trim()) continue
       const raw = line.slice(start, end)
-      // One space is delimiter padding; additional spaces belong to the cell.
-      // Trimming them all moves a typing caret into the next cell after Space.
       const from = start + (raw.match(/^[ \t]?/)?.[0].length ?? 0)
       const to = Math.max(from, end - (raw.match(/[ \t]?$/)?.[0].length ?? 0))
       cells.push({ text: line.slice(from, to), from: offset + from, to: offset + to })
@@ -30,12 +27,9 @@ export function tableRows(source: string): Cell[][] {
     return [cells]
   })
 }
-/** Whether a range stands inside one cell. */
-/** The cell a place in a table's source stands in. */
 export const cellAt = (source: string, offset: number) => tableRows(source).flat().find(cell => offset >= cell.from && offset <= cell.to)
 
 export const inOneCell = (source: string, from: number, to: number) => tableRows(source).flat().some(cell => from >= cell.from && to <= cell.to)
-/** A column's alignment, from the delimiter row: `:---` start, `:---:` centre, `---:` end. */
 export type Alignment = 'start' | 'center' | 'end' | null
 export function tableAlignments(source: string): Alignment[] {
   const line = source.split('\n')[1] ?? ''
@@ -44,12 +38,6 @@ export function tableAlignments(source: string): Alignment[] {
     return start && end ? 'center' : end ? 'end' : start ? 'start' : null
   })
 }
-/**
- * A column's width in squares: its dashes in the delimiter row, counted. Every
- * Markdown reader lets them run to any length and pandoc reads them as relative
- * widths, so the width travels with the table. Three, the least there can be, is
- * no width of its own.
- */
 export function tableWidths(source: string): (number | null)[] {
   const line = source.split('\n')[1] ?? ''
   return line.replace(/^\s*\|/, '').replace(/\|\s*$/, '').split('|').map(cell => {
@@ -61,7 +49,6 @@ const delimiterOf = (alignment: Alignment | undefined, width: number | null | un
   const dashes = '-'.repeat(Math.max(3, width ?? 3))
   return alignment === 'center' ? `:${dashes}:` : alignment === 'end' ? `${dashes}:` : alignment === 'start' ? `:${dashes}` : dashes
 }
-/** A table's source with its columns set to these widths, nothing else changed. */
 export function setTableWidths(source: string, widths: readonly (number | null)[]): string {
   const lines = source.split('\n'), alignments = tableAlignments(source)
   lines[1] = `| ${widths.map((width, index) => delimiterOf(alignments[index], width)).join(' | ')} |`
@@ -86,7 +73,6 @@ export function editTable(block: Block, action: TableAction, row: number, column
   if (action === 'add-row') rows.splice(row + 1, 0, Array(width).fill(''))
   if (action === 'delete-row' && row > 0 && rows.length > 1) rows.splice(row, 1)
   if (action === 'bold-header') {
-    // Bold unless every word in the row already is: the header is as bold as its Markdown says.
     const bold = /^\*\*(.+)\*\*$/
     const written = rows[0].filter(cell => cell.trim())
     const all = written.length > 0 && written.every(cell => bold.test(cell))

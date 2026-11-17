@@ -168,12 +168,10 @@ describe('controls, decorations and media', () => {
     expect(toolbar.hidden).toBe(false)
     expect(toolbar.hasAttribute('data-docked')).toBe(true)
     expect(toolbar.querySelector('[aria-label="Add a block"]')).toBeNull()
-    // Touch reaches the block commands, moving blocks among them, from the toolbar.
     ;(toolbar.querySelector('[aria-label="Block commands"]') as HTMLButtonElement).click()
     const menu = document.querySelector('.aa-menu') as HTMLElement
     expect(menu.hidden).toBe(false)
     expect(menu.querySelector('[data-command="up"]')).not.toBeNull()
-    // The caret stays in its block, which the commands act on: a block selected on touch would wear the system's handles.
     expect(host!.children[0].hasAttribute('data-selected')).toBe(false)
   })
 
@@ -185,7 +183,6 @@ describe('controls, decorations and media', () => {
     host!.dispatchEvent(new Event('aa-selectionchange'))
     vi.advanceTimersByTime(140)
     const toolbar = document.querySelector('.aa-toolbar') as HTMLElement
-    // Three rows: the marks, the blocks, then Ask; Code, Equation and the inserts are the plus's sheet.
     expect([...toolbar.querySelectorAll('button')].map(button => button.dataset.action))
       .toEqual(['color', 'bold', 'italic', 'underline', 'strike', 'link', 'insert', 'turn', 'block', 'indent', 'outdent'])
     ;(toolbar.querySelector('[data-action="insert"]') as HTMLButtonElement).click()
@@ -329,7 +326,6 @@ it('peer carets at empty and final offsets do not change the source', () => {
   const ed = setup('Words')
   ed.decorate([{ from: 5, to: 5, className: 'aa-peer-selection', label: 'Peer' }])
   expect(host!.querySelector('.aa-peer-caret')?.getAttribute('data-label')).toBe('Peer')
-  // The caret wears the person's initial, drawn over it as an avatar, never as text in the line.
   expect(host!.querySelector('.aa-peer-caret')?.getAttribute('data-initial')).toBe('P')
   expect(readBlock(host!.firstElementChild as HTMLElement)).toBe('Words')
   ed.value = ''; ed.decorate([{ from: 0, to: 0, className: 'aa-peer-selection', label: 'Peer' }])
@@ -338,7 +334,6 @@ it('peer carets at empty and final offsets do not change the source', () => {
 })
 
 it('preserves options assigned before the custom element is registered', () => {
-  // On touch the bar carries Comment where the product keeps comments.
   vi.stubGlobal('matchMedia', () => ({ matches: true }))
   const node = document.createElement('aa-editor') as AaEditorElement
   node.options = { toolbar: true, comments: { subscribe: () => () => {}, me: () => null } as never }

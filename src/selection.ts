@@ -1,8 +1,6 @@
-/** Paint the native selection without adding nodes to the editable document. */
 export type SelectionRect = { left: number; top: number; right: number; bottom: number }
 type Point = { x: number; y: number }
 
-/** Merge inline fragments, join wrapped lines, and round the outside and inside turns. */
 export function selectionPath(rects: readonly SelectionRect[], lineHeight: number, radius: number): string | null {
   const rows: (SelectionRect & { fragments: SelectionRect[] })[] = []
   for (const rect of [...rects].filter(r => r.right > r.left && r.bottom > r.top).sort((a, b) => a.top - b.top || a.left - b.left)) {
@@ -13,8 +11,6 @@ export function selectionPath(rects: readonly SelectionRect[], lineHeight: numbe
     row.top = Math.min(row.top, rect.top); row.bottom = Math.max(row.bottom, rect.bottom)
   }
   for (const row of rows) {
-    // Test after collecting all fragments: a smaller inline font may bridge
-    // two fragments that were encountered earlier at a different top edge.
     let right = row.left
     for (const fragment of row.fragments.sort((a, b) => a.left - b.left)) {
       if (fragment.left > right + 1) return null
@@ -60,7 +56,6 @@ function roundedPolygon(input: Point[], radius: number): string {
 }
 
 export function paintSelection(host: HTMLElement): () => void {
-  // The host's own document and window: an editor in a frame (Team CMS's page editor) selects there, not in the page that made it.
   const doc = host.ownerDocument, view = doc.defaultView ?? window
   let frame = 0, stopped = false, composing = false
   const painted = new Set<HTMLElement>()
@@ -89,7 +84,6 @@ export function paintSelection(host: HTMLElement): () => void {
       if (selected.compareBoundaryPoints(Range.END_TO_END, range) < 0) range.setEnd(selected.endContainer, selected.endOffset)
       if (range.collapsed || typeof range.getClientRects !== 'function') continue
       const box = block.getBoundingClientRect(), style = view.getComputedStyle(block)
-      // Keep vertical writing and transformed/zoomed surfaces native.
       if (style.writingMode && style.writingMode !== 'horizontal-tb' || Math.abs(box.width - block.offsetWidth) > 1) continue
       const line = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.2
       const rects = Array.from(range.getClientRects()).filter(r => r.width > 0 && r.height > 0).map(r => ({ left: r.left - box.left + block.scrollLeft - block.clientLeft, right: r.right - box.left + block.scrollLeft - block.clientLeft, top: r.top - box.top + block.scrollTop - block.clientTop, bottom: r.bottom - box.top + block.scrollTop - block.clientTop }))
@@ -132,7 +126,6 @@ export function paintSelection(host: HTMLElement): () => void {
   }
 }
 
-/** `schedule` called whenever what is drawn over `host` may have moved; what it returns stops that. */
 export function watchLayout(view: Window, host: Element, schedule: () => void): () => void {
   const listening = new AbortController(), { signal } = listening
   const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule)

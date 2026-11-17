@@ -21,7 +21,6 @@ describe('tabs', () => {
     expect(readTabs(blocks[1].source)).toEqual([{ name: 'Indgang og reception', content: '## Entrance\nA red carpet.' }, { name: 'Scene', icon: '🎤', content: '- one\n- two' }])
     expect(writeTabs(readTabs(source))).toBe(source)
     expect(serialize(blocks)).toBe(`Before\n\n${source}\n\nAfter`)
-    // A name with quotes or angle brackets is kept; tabs indented by tabs read without them.
     expect(readTabs(writeTabs([{ name: 'Say "hi" <now> & go', content: '' }]))).toEqual([{ name: 'Say "hi" <now> & go', content: '' }])
     expect(readTabs('<tabs>\n\t<tab name="A">\n\t\tTabbed\n\t</tab>\n</tabs>')).toEqual([{ name: 'A', content: 'Tabbed' }])
     expect(readTabs('<tabs>\n</tabs>')).toEqual([{ name: '', content: '' }])
@@ -50,7 +49,6 @@ describe('tabs', () => {
     drawn.dispatchEvent(new CustomEvent('aa-atom-change', { bubbles: true, detail: { source: writeTabs([{ name: 'Indgang og reception', content: '## Entrance\nA red carpet, edited.' }, { name: 'Scene', icon: '🎤', content: '- one\n- two' }]) } }))
     expect(e.value).toContain('A red carpet, edited.')
     expect(onChange).toHaveBeenCalled()
-    // The open tab pressed again takes its name: Enter keeps it.
     tabs()[0].click()
     const field = row().querySelector<HTMLElement>('.aa-tab-name[contenteditable]')!
     expect(field.textContent).toBe('Indgang og reception')
@@ -58,12 +56,10 @@ describe('tabs', () => {
     field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
     expect(e.value).toContain('<tab name="Entrance">')
     expect(tabs()[0].textContent).toBe('Entrance')
-    // The plus adds a tab after the last, open and ready to name; Escape keeps the name it was given.
     row().querySelector<HTMLButtonElement>('.aa-tab-add')!.click()
     expect(readTabs(parseBlocks(e.value)[0].source).map(tab => tab.name)).toEqual(['Entrance', 'Scene', 'Tab 3'])
     row().querySelector<HTMLElement>('.aa-tab-name[contenteditable]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
     expect(tabs()[2].getAttribute('aria-selected')).toBe('true')
-    // Delete on a tab takes it away, its words with it; the last tab stays.
     tabs()[2].dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true }))
     expect(readTabs(parseBlocks(e.value)[0].source).map(tab => tab.name)).toEqual(['Entrance', 'Scene'])
     tabs()[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true }))

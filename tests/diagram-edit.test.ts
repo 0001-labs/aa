@@ -96,7 +96,6 @@ describe('a diagram written back from its drawing', () => {
   it('sizes a box or a stack in whole items, and a post-it in whole columns, writing nothing for the size it has unwritten', () => {
     const diagram = layoutDiagram(SOURCE)
     expect(resizeGroup(SOURCE, diagram, 0, 8).split('\n')[2]).toBe('[Idea] @ 0 3 w8')
-    // Pulled most of the way to the next item, it takes it; a little way, it stays.
     expect(resizeGroup(SOURCE, diagram, 1, 10.5).split('\n')[4]).toBe('Work @ 6 3 w12 pink')
     expect(resizeGroup(SOURCE, diagram, 1, 5)).toBe(SOURCE)
     const wide = '[Wide] @ 0 0 w8'
@@ -104,7 +103,6 @@ describe('a diagram written back from its drawing', () => {
     const note = '{Ship} @ 0 0 pink'
     expect(resizeGroup(note, layoutDiagram(note), 0, 7)).toBe('{Ship} @ 0 0 w8 pink')
     expect(resizeGroup('{Old} @ 0 0 h8', layoutDiagram('{Old} @ 0 0 h8'), 0, 12)).toBe('{Old} @ 0 0')
-    // Months, grids and charts have the size their brackets say.
     const month = 'Oct (2026-10) @ 0 0'
     expect(resizeGroup(month, layoutDiagram(month), 0, 12)).toBe(month)
   })
@@ -114,7 +112,6 @@ describe('a diagram written back from its drawing', () => {
     expect(joinKind(SOURCE, diagram, { join: 0 }, '--').split('\n')[8]).toBe('Idea -- Work')
     expect(joinKind(SOURCE, diagram, { join: 2 }, '--').split('\n')[9]).toBe('Idea -> Plan -- Build')
     expect(joinKind(SOURCE, diagram, { join: 0 }, '->')).toBe(SOURCE)
-    // An arrow pointing back stays as it points.
     const back = '[A]\n[B] @ 0 3\nA <- B'
     expect(joinKind(back, layoutDiagram(back), { join: 0 }, '->')).toBe(back)
     expect(joinKind(back, layoutDiagram(back), { join: 0 }, '--')).toBe('[A]\n[B] @ 0 3\nA -- B')

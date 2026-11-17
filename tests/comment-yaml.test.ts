@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vite-plus/test'
 import { parseDocument, stringify } from 'yaml'
 import { readYaml, writeYaml } from '../src/comment-yaml'
 
-/** The real parser, as `readCommentSource` called it before: the judge. Throws where it would have refused. */
 function judge(text: string): unknown {
   const doc = parseDocument(text, { schema: 'core', uniqueKeys: true })
   if (doc.errors.length || doc.warnings.length) throw Error('refused')
@@ -89,7 +88,7 @@ describe('comment YAML', () => {
       try { mine = readYaml(text); read = true } catch { refused++ }
       if (!read) continue
       let real: unknown, accepted = false
-      try { real = judge(text); accepted = true } catch { /* the judge refused what was read */ }
+      try { real = judge(text); accepted = true } catch {}
       expect(accepted, `read what YAML refuses, seed ${seed}:\n${text}`).toBe(true)
       expect(mine, `differs from YAML, seed ${seed}:\n${text}`).toEqual(real)
       agreed++

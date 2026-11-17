@@ -16,7 +16,7 @@
     try {
       const url = new URL(document.referrer);
       if (url.protocol === 'https:' || url.protocol === 'http:') referrer = url.origin + '/';
-    } catch { /* The visit has no valid referrer. */ }
+    } catch {}
 
     window.dataLayer ||= [];
     function send() { window.dataLayer.push(arguments); }
@@ -49,5 +49,5 @@
     }
     if (localStorage.getItem(preferenceKey) === 'denied') return;
     measurePage();
-  } catch { /* Leave analytics off when preferences cannot be read. */ }
+  } catch {}
 })();

@@ -2,8 +2,6 @@ import { mutation, query } from './_generated/server'
 import { v, ConvexError } from 'convex/values'
 import * as Y from 'yjs'
 
-// This component API is called only from the parent app's authenticated wrappers.
-// The parent checks read/write access to the note before invoking any operation.
 const LIMIT = 512 * 1024
 function keyOf(key: string) { if (!key || key.length > 200) throw new ConvexError('Invalid document key'); return key }
 function bytes(update: Uint8Array): ArrayBuffer { return new Uint8Array(update).buffer }
@@ -44,7 +42,6 @@ export const append = mutation({
       const state = bytes(Y.encodeStateAsUpdate(doc))
       if (state.byteLength > LIMIT) throw new ConvexError('Document is too large')
       await ctx.db.patch(document._id, { state })
-      // The parent can store these words on its note in this same transaction.
       return markdown
     } finally { doc.destroy() }
   },

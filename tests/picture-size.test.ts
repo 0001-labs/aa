@@ -9,7 +9,6 @@ describe('a picture\'s width', () => {
     expect(writePicture('A lake', 'lake.jpg', null)).toBe('![A lake](lake.jpg)')
     expect(readPicture('![A lake](lake.jpg "w12")')).toEqual({ alt: 'A lake', src: 'lake.jpg', width: 12 })
     expect(readPicture('![A lake](lake.jpg)')).toEqual({ alt: 'A lake', src: 'lake.jpg', width: null })
-    // One picture, drawn whole, with or without a width.
     expect(blockRuns(parseBlocks('![A lake](lake.jpg "w12")')[0]).filter(run => run.kind === 'atom').map(run => run.atom)).toEqual(['image'])
   })
 

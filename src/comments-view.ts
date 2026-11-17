@@ -1,16 +1,3 @@
-/**
- * Comments drawn: the commented words marked in the text (a decoration layer
- * of their own, `comments`), and the threads on Design system 1's squares, in
- * a popover at the range or in a panel the product gives. One square a row,
- * the words on the sixteen; a 16px round avatar with the person's initial in
- * their colour; the name in the medium weight, the time relative and muted;
- * the body on 20px lines indented one square. The composer is one square high
- * and grows as a reply is written: Enter sends, Shift-Enter breaks a line,
- * and `@` opens the people menu in the Context face. Everything stands over
- * the page, as Aa's other floating pieces do, and moves by transform and
- * opacity alone.
- */
-
 import { menuCell } from './controls'
 import { watchLayout } from './selection'
 import { anchorThreads, applyEdit, countThreads, initialOf, mapRange, mentionQuery, mentionsIn, movedThreads, personColour, REACTION_EMOJIS, relativeTime, relocate, sortThreads, textChange, threadsAt, type AnchoredThread, type Comment, type CommentMove, type CommentPerson, type CommentRange, type CommentStore, type CommentThread } from './comments'
@@ -22,33 +9,24 @@ import { aaLanguage, word } from './words'
 
 export type CommentsViewOptions = {
   store: CommentStore
-  /** The Markdown now. */
   value: () => string
-  /** The selection as offsets into the Markdown; null when it is not in the editor. */
   selection: () => { start: number; end: number } | null
-  /** Draw these on the `comments` layer. */
   decorate: (ranges: readonly Decoration[]) => void
   selectRange: (start: number, end?: number) => void
   readOnly: () => boolean
-  /** Answers AI, where the product does: Space in an empty comment field asks about the commented words. */
   prompt?: Prompter
   root?: Element
 }
 
 export type CommentsView = {
-  /** Open a thread: in the popover at its words, or expanded in the panel. */
   open(threadId: string): void
-  /** Start a thread on the selected words; false with nothing selected or nobody to write as. */
   start(): boolean
-  /** Put the popover away, or fold the panel's open thread; true when something was open. */
   close(): boolean
-  /** The text changed: the anchors follow it. */
   changed(): void
   readonly threads: readonly AnchoredThread[]
   destroy(): void
 }
 
-/** How long moved anchors wait before they are given to the store, so a sentence typed is one move. */
 const MOVE_DELAY = 800
 
 const iconButton = (english: string, name: string, action: () => void): HTMLButtonElement => {
@@ -67,7 +45,6 @@ const textButton = (label: string, action: () => void, className = ''): HTMLButt
   return node
 }
 
-/** A person's mark: Design system 1's avatar, round and one control high, filled with their colour, the initial dark on it. */
 export const avatar = (person: CommentPerson): HTMLSpanElement => {
   const mark = document.createElement('span')
   mark.className = 'aa-avatar ds-avatar'
@@ -88,10 +65,8 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
   let placed: AnchoredThread[] = []
   let lastValue = options.value()
   let openId: string | null = null
-  /** A thread the caret left after Escape closed it: not opened again until the caret has been outside it. */
   let dismissed: string | null = null
   let draft: CommentRange | null = null
-  /** A thread just added, to open once the store gives it back. */
   let awaiting: CommentRange | null = null
   let destroyed = false
   let frame = 0
@@ -101,23 +76,18 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
   let menu: HTMLElement | null = null
   const errors = new Map<string, string>()
   const busy = new Set<string>()
-  /** Composers keep their words while the threads are drawn again. */
   const drafts = new Map<string, string>()
   let editing: string | null = null
   let confirming: string | null = null
-  /** Which threads a panel shows and marks: the open ones, or the resolved. */
   let filter: 'open' | 'resolved' = 'open'
   const shown = (thread: AnchoredThread) => panel && filter === 'resolved' ? !!thread.resolvedAt : !thread.resolvedAt
 
   const canWrite = () => !!store.me && !options.readOnly()
   const openThread = () => placed.find(thread => thread.id === openId) ?? null
 
-  // ----- the marks -----
-
   const decorate = () => {
     const ranges: Decoration[] = []
     for (const thread of placed) {
-      // Over a popover the open threads are marked; a panel marks the threads of its chosen tab.
       if (thread.orphaned || !shown(thread)) continue
       const classes = ['aa-comment', thread.id === openId ? 'aa-comment--open' : '', thread.unread ? 'aa-comment--unread' : '', thread.resolvedAt ? 'aa-comment--resolved' : ''].filter(Boolean).join(' ')
       ranges.push({ from: thread.from, to: thread.to, className: classes, attributes: { 'data-comment': thread.id } })
@@ -126,10 +96,7 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     options.decorate(ranges)
   }
 
-  /** The boxes of a thread's words on screen. */
   const rectsOf = (id: string): DOMRect[] => Array.from(host.querySelectorAll<HTMLElement>('[data-comment]')).filter(span => (span.getAttribute('data-comment') ?? '').split(' ').includes(id)).flatMap(span => Array.from(span.getClientRects()))
-
-  // ----- the store -----
 
   const queueMoves = (moves: readonly CommentMove[]) => {
     if (!store.move || !moves.length) return
@@ -138,7 +105,6 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     moveTimer = setTimeout(() => {
       const sending = [...pendingMoves.values()]
       pendingMoves = new Map()
-      // What the store is told is what it has, so the same move is not sent twice.
       stored = stored.map(thread => { const move = sending.find(each => each.id === thread.id); return move ? { ...thread, ...move } : thread })
       void Promise.resolve(store.move!(sending)).catch(() => {})
     }, MOVE_DELAY)
@@ -159,15 +125,12 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     render()
   }
 
-  // ----- the text -----
-
   const changed = () => {
     if (destroyed) return
     const value = options.value()
     if (value === lastValue) return
     const edit = textChange(lastValue, value)
     lastValue = value
-    // An orphaned thread's words may be back (undone, or the whole document come from outside): it is looked for again where the store has it.
     placed = applyEdit(placed, edit, value).map(thread => {
       if (!thread.orphaned) return thread
       const kept = stored.find(each => each.id === thread.id)
@@ -179,8 +142,6 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     decorate()
     render()
   }
-
-  // ----- the caret -----
 
   const moved = () => {
     if (destroyed) return
@@ -204,8 +165,6 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
   host.addEventListener('aa-selectionchange', onSelectionChange, { signal })
   host.addEventListener('aa-change', changed, { signal })
   host.addEventListener('click', onPress, { signal })
-
-  // ----- opening and closing -----
 
   const open = (id: string) => {
     const thread = placed.find(each => each.id === id)
@@ -254,8 +213,6 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     return true
   }
 
-  // ----- writing -----
-
   const refused = (key: string, error: unknown) => {
     errors.set(key, error instanceof Error && error.message ? error.message : word('Not saved'))
     render()
@@ -275,13 +232,10 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     if (key === 'draft') {
       if (!draft) return
       const range = draft
-      // The thread may come back from the store before `add` answers: it is awaited from now.
       awaiting = range
       void write(key, () => store.add(range, words, mentions), () => { drafts.delete('draft'); draft = null; decorate(); render() }).then(() => { if (errors.has('draft')) awaiting = null })
     } else void write(key, () => store.reply(key, words, mentions), () => { drafts.delete(key); render() })
   }
-
-  // ----- the people menu -----
 
   const hideMenu = () => { menu?.remove(); menu = null }
   let menuChoices: CommentPerson[] = []
@@ -344,7 +298,6 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
       paintMenu(); placeMenu()
     }).catch(() => hideMenu())
   }
-  /** The menu's keys come before the composer's: Enter chooses rather than sending. */
   const menuKeys = (event: KeyboardEvent): boolean => {
     if (!menu) return false
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); menuActive = (menuActive + (event.key === 'ArrowDown' ? 1 : menuChoices.length - 1)) % Math.max(1, menuChoices.length); paintMenu(); return true }
@@ -353,9 +306,6 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     return false
   }
 
-  // ----- drawing -----
-
-  /** A text with the people it names set in their colour, as Link's mentions are. */
   const mentionPieces = (text: string, mentioned: readonly CommentPerson[]): (string | HTMLElement)[] => {
     const names = mentioned.filter(person => person.name.trim()).sort((a, b) => b.name.length - a.name.length)
     const pattern = names.length ? new RegExp(names.map(person => `@${person.name.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).join('|'), 'g') : null
@@ -381,17 +331,14 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     form.setAttribute('aria-label', placeholder)
     if (store.me) form.append(avatar(store.me))
     const field = doc.createElement('textarea')
-    // Space in the empty field speaks the reply where the browser can listen; elsewhere it asks AI about the commented words, where the product answers.
     const speaks = canDictate()
     const lower = `${placeholder.charAt(0).toLowerCase()}${placeholder.slice(1)}`
     const offered = speaks ? word('Press space to speak, or {action}', { action: lower }) : options.prompt ? word('Press space for AI, or {action}', { action: lower }) : placeholder
     field.rows = 1; field.placeholder = offered; field.setAttribute('aria-label', placeholder)
     field.value = drafts.get(key) ?? ''
-    // A textarea's words are all one colour: the people named are drawn in theirs on a copy of the words behind it, the field's own letters clear over them.
     const wrap = el('span', 'aa-composer-field')
     const backdrop = el('span', 'aa-composer-backdrop'); backdrop.setAttribute('aria-hidden', 'true')
     wrap.append(backdrop, field)
-    // Listening, the caret is the prompt's breathing dot after the words heard, drawn on the same copy.
     let dot: HTMLElement | null = null
     const paint = () => {
       const named = field.value.includes('@') ? mentionsIn(field.value, [...people.values()]) : []
@@ -400,7 +347,6 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
         dot.toggleAttribute('data-after', !!field.value)
         const waiting = field.value ? [] : [Object.assign(doc.createElement('span'), { className: 'aa-composer-listening', textContent: word('Listening…') })]
         backdrop.replaceChildren(...mentionPieces(field.value, named), dot, ...waiting)
-      // A line break at the end takes room only with something after it.
       } else if (named.length) backdrop.replaceChildren(...mentionPieces(field.value, named), '\u200b')
       else backdrop.replaceChildren()
     }
@@ -415,7 +361,6 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
       const quote = key === 'draft' ? draft?.quote ?? '' : thread?.quote ?? ''
       const sofar = thread ? thread.comments.map(comment => `${comment.author.name}: ${comment.body}`).join('\n\n') : ''
       const { signal } = asking
-      // While AI thinks, the field gives way to Thinking…, glistening as the prompt does: a textarea's own letters cannot.
       const thinking = Object.assign(doc.createElement('span'), { className: 'aa-composer-thinking', textContent: word('Thinking…') })
       thinking.setAttribute('data-aa-glisten', ''); thinking.setAttribute('role', 'status')
       wrap.before(thinking); wrap.hidden = true; field.readOnly = true
@@ -427,7 +372,6 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
       } catch (error) { if (!signal.aborted) refused(key, error) }
       finally { thinking.remove(); wrap.hidden = false; field.readOnly = false; stopAsking(); paint(); grow(field); field.focus() }
     }
-    // Listening, the words heard go into the field as they come, after what was there; any key but Enter and Escape stops it and types on.
     let speaking: { stop(): void; abort(): void } | null = null
     const listen = () => {
       const before = field.value
@@ -456,7 +400,6 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
         if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); speaking.abort(); send(key, field.value); return }
         speaking.stop()
       }
-      // Backspace just after a person named, or the space after them, takes the whole name, as one thing.
       if (event.key === 'Backspace' && !event.isComposing && field.selectionStart === field.selectionEnd) {
         const caret = field.selectionStart ?? 0, before = field.value.slice(0, caret)
         const person = mentionsIn(field.value, [...people.values()]).find(each => before.endsWith(`@${each.name.trim()}`) || before.endsWith(`@${each.name.trim()} `))
@@ -479,13 +422,11 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
       if (event.key === 'Escape') { event.preventDefault(); close() }
     })
     field.addEventListener('blur', () => setTimeout(() => { if (menuField === field && !menu?.contains(doc.activeElement)) hideMenu() }, 120))
-    // A short arrow up, so the send reads as a press and not as a way up the page.
     const post = iconButton(key === 'draft' ? 'Comment' : 'Reply', 'send', () => send(key, field.value))
     post.classList.add('aa-composer-send')
     post.disabled = busy.has(key)
     form.append(wrap, post)
     form.addEventListener('submit', event => { event.preventDefault(); send(key, field.value) })
-    // The field takes its height from its words once it stands on the page.
     view.requestAnimationFrame(() => grow(field))
     return form
   }
@@ -518,11 +459,9 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
       view.requestAnimationFrame(() => grow(field))
     } else {
       const body = el('p', 'aa-comment-body')
-      // The people named are set in their colour, as Link's mentions are.
       body.append(...mentionPieces(comment.body, comment.mentions ?? []))
       row.append(body)
     }
-    // The reactions it has, each a chip with its count (pressed where the person reading gave it), and one more to give.
     const canReact = !!store.react && canWrite() && !thread.resolvedAt
     if (comment.reactions?.length || canReact) {
       const line = el('div', 'aa-comment-reactions')
@@ -549,11 +488,8 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     return row
   }
 
-  // ----- the reactions on offer -----
-
   let picker: HTMLElement | null = null
   const hidePicker = () => { picker?.remove(); picker = null }
-  /** The sixteen, in the Context face beside the button when there is room and inside its panel or popover, eight a row; a press gives one and the picker goes. */
   const openPicker = (button: HTMLElement, commentId: string) => {
     hidePicker()
     picker = doc.createElement('div')
@@ -564,7 +500,6 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     root.append(picker)
     const rect = button.getBoundingClientRect(), square = 20 * (parseFloat(getComputedStyle(host).getPropertyValue('--aa-sf')) || 1)
     const width = 8 * square, height = 2 * square, gap = 4 * square / 20
-    // Prefer beside the plus within its panel; fall back vertically when neither side fits.
     const frame = button.closest('.aa-comments')?.getBoundingClientRect()
     const from = Math.max(0, frame?.left ?? 0), to = Math.min(view.innerWidth, frame?.right ?? view.innerWidth)
     const beside = rect.right + gap + width <= to ? rect.right + gap : rect.left - gap - width >= from ? rect.left - gap - width : null
@@ -573,7 +508,6 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     picker.querySelector<HTMLButtonElement>('button')?.focus()
   }
 
-  /** A popover's thread carries a title once it is long: three comments or more, about ten lines of them (a line about forty letters, a popover's width), so a small one stays as it is. */
   const long = (thread: AnchoredThread) => thread.comments.length >= 3 && thread.comments.reduce((lines, comment) => lines + 1 + Math.ceil(comment.body.length / 40), 0) >= 10
   const threadElement = (thread: AnchoredThread, expanded: boolean): HTMLElement => {
     const article = el('article', 'aa-thread')
@@ -585,7 +519,6 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     const head = doc.createElement(panel ? 'button' : 'div')
     head.className = 'aa-thread-head'
     if (head instanceof HTMLButtonElement) { head.type = 'button'; head.setAttribute('aria-expanded', String(expanded)); head.addEventListener('click', () => { if (expanded) { openId = null; decorate(); render() } else { open(thread.id); options.selectRange(thread.from, thread.to) } }) }
-    // The words themselves are right over a popover, so it names them only in a panel, or when they are gone.
     const named = !!panel || thread.orphaned
     if (named) {
       const quote = el('span', 'aa-thread-quote')
@@ -597,7 +530,6 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     article.append(head)
     if (!expanded) return article
     const actions = el('div', 'aa-thread-actions')
-    // With more open threads in the text, a popover steps to the one before and the one after, in the order of the words.
     const openOnes = sortThreads(placed).filter(each => !each.orphaned && !each.resolvedAt)
     const at = openOnes.findIndex(each => each.id === thread.id)
     if (!panel && openOnes.length > 1 && at >= 0) {
@@ -614,12 +546,10 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
         actions.append(remove)
       }
     }
-    // A popover's long thread is named by its count, for an overview, a gap under it before the first comment.
     if (!named && long(thread)) {
       head.append(Object.assign(doc.createElement('span'), { className: 'aa-thread-title', textContent: `${thread.comments.length} comments` }))
       article.toggleAttribute('data-titled', true)
     }
-    // The thread's own row, above its comments: the controls on the sixteen at its end.
     head.append(actions)
     for (const comment of thread.comments) article.append(commentRow(thread, comment))
     const error = errors.get(`resolve:${thread.id}`) ?? errors.get(`remove:${thread.id}`) ?? errors.get(thread.id)
@@ -642,7 +572,7 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
       const quote = el('span', 'aa-thread-quote'); quote.textContent = draft!.quote.replace(/\s+/g, ' ')
       head.append(quote)
       article.append(head, field)
-    } else article.append(field) // The selected words stand right over it: one row; a press outside or Escape puts it away.
+    } else article.append(field)
     const error = errors.get('draft')
     if (error) { const line = doc.createElement('p'); line.className = 'aa-comments-error'; line.setAttribute('role', 'alert'); line.textContent = error; article.append(line) }
     return article
@@ -656,12 +586,10 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     popover.setAttribute('role', panel ? 'region' : 'dialog')
     popover.setAttribute('aria-label', word('Comments'))
     popover.addEventListener('keydown', event => { if (event.key === 'Escape' && !menu && !picker && !editing) { event.preventDefault(); close() } })
-    // A press inside is its own: the editor's selection is left alone.
     if (!panel) root.append(popover)
     return popover
   }
 
-  /** What is drawn: in a panel every thread, open ones first; in a popover the open thread or the draft alone. */
   const render = () => {
     if (destroyed) return
     const tree = popover?.getRootNode() as Document | ShadowRoot | undefined
@@ -671,7 +599,6 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     if (panel) {
       const element = ensurePopover()
       const counts = countThreads(placed)
-      // Design system 1's text tabs: the words alone, 4px between tabs, the chosen one in the ink; each state seen on its own.
       const tabs = el('div', 'aa-comments-tabs')
       tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', word('Comments'))
       for (const [key, label, count] of [['open', 'Open', counts.open], ['resolved', 'Resolved', counts.resolved]] as const) {
@@ -696,14 +623,12 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
       element.replaceChildren(draft ? draftElement() : threadElement(thread!, true))
       place()
     }
-    // The composer or field that had the keys keeps them.
     if (focusedKey) {
       const again = popover?.querySelector<HTMLTextAreaElement>(focusedField?.edit ? `[data-edit="${focusedField.edit}"]` : `[data-thread="${focusedKey}"] .aa-composer textarea`)
-      if (again && focusedField) { again.focus({ preventScroll: true }); try { again.setSelectionRange(focusedField.start, focusedField.end) } catch { /* a field without a selection */ } }
+      if (again && focusedField) { again.focus({ preventScroll: true }); try { again.setSelectionRange(focusedField.start, focusedField.end) } catch {} }
     }
   }
 
-  /** The popover half a square under the words, its start at theirs, kept in the window; over them when there is no room under. */
   const place = () => {
     frame = 0
     if (!popover || panel) return
@@ -722,11 +647,8 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
   }
   const schedule = () => { if (!frame && popover && !panel) frame = view.requestAnimationFrame(place) }
   const stopWatching = watchLayout(view, host, schedule)
-  /** A press anywhere but the popover, the menu or the commented words puts the popover away. */
   const outside = (event: Event) => {
     if (!popover || panel || !(event.target instanceof Node)) return
-    // Document listeners see a shadow host as target. The composed path still
-    // identifies presses inside a popup mounted in that host's shadow root.
     const inside = (element: HTMLElement | null) => !!element && event.composedPath().some(node => node instanceof Node && element.contains(node))
     if (picker && !inside(picker)) hidePicker()
     const onWords = event.composedPath().some(node => node instanceof Element && node.hasAttribute('data-comment') && host.contains(node))
@@ -735,7 +657,6 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
   }
   doc.addEventListener('pointerdown', outside, { capture: true, signal })
 
-  // The threads come with the first `receive`; the text is marked then.
   const stop = store.subscribe(receive)
 
   return {

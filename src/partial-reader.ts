@@ -1,4 +1,3 @@
-/** Small read-only entry for public guides. No editor, menus, app actions or data access. */
 import { BUTTON_PARTIAL, readButtonPartial, paintButton } from './button-partial'
 import './vendor/ds1/2-core/ds-button'
 import { configureI18n } from './vendor/ds1/0-face/i18n'
@@ -7,7 +6,6 @@ export { BUTTON_STATES, readButtonPartial, writeButtonPartial, type ButtonState,
 
 configureI18n({ autoLoad: false, persist: false, langTarget: false })
 
-/** Replace known partials in marked prose, keeping unknown notation and code as text. */
 export function renderPartials(root: HTMLElement): void {
   const doc = root.ownerDocument, walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   const nodes: Text[] = []

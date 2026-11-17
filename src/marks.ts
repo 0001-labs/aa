@@ -1,35 +1,13 @@
-/**
- * What an AI answer changed, marked so it can be seen and taken back: a
- * small blue dot after a block it changed, or a soft blue hold round a run of
- * blocks it rewrote or wrote. Hovered or focused, the dot grows into a
- * Revert button (Design system 1's button, in Sharp blue), which puts that
- * change back as it was, the answer's other changes left as they are.
- *
- * The marks stand over the page, as Aa's other floating pieces do, so the
- * blocks and how they read back are untouched; they follow the page as it
- * scrolls and the writing as it moves. A mark goes when its blocks change by
- * hand (they are then other blocks), when it is reverted, or when the marks
- * are put away. They grow and fade by transform and opacity alone, and with
- * less motion asked for they only appear.
- */
-
 import type { Block } from './markdown'
 import { watchLayout } from './selection'
 import { word } from './words'
 
-/**
- * One change an answer made: the blocks it put in, the blocks they took the
- * place of, and where in each block put in its words are new (in the block's
- * own offsets); `box` when only a box was ticked or unticked.
- */
 export type AiChange = { blocks: Block[]; before: Block[]; words: [number, number][][]; box?: boolean }
 
-/** The words of `after` that are not in `before`, as ranges into `after`: whole words, the space between two changed words with them. */
 export function changedWords(before: string, after: string): [number, number][] {
   const split = (text: string) => text.match(/\s+|[^\s]+/g) ?? []
   const a = split(before), b = split(after)
   if (a.length * b.length > 60000) return after.trim() ? [[0, after.length]] : []
-  // The longest run the two share, word by word; what is left of `after` is new.
   const table = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1))
   for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) table[i][j] = a[i] === b[j] ? table[i + 1][j + 1] + 1 : Math.max(table[i + 1][j], table[i][j + 1])
   const fresh = new Array<boolean>(b.length).fill(false)
@@ -45,7 +23,6 @@ export function changedWords(before: string, after: string): [number, number][] 
     const start = at
     at += token.length
     if (!fresh[index] || !token.trim()) return
-    // A changed word right after another, a space between them, joins its run.
     const joins = ranges.length && (fresh[index - 1] || (index > 1 && !b[index - 1].trim() && fresh[index - 2]))
     if (joins) ranges[ranges.length - 1][1] = at
     else ranges.push([start, at])
@@ -53,7 +30,6 @@ export function changedWords(before: string, after: string): [number, number][] 
   return ranges
 }
 
-/** Whether two blocks differ only in their box being ticked or unticked. */
 export function onlyBox(before: string, after: string): boolean {
   const box = /^(\s*[-*+][ \t]+)\[([ xX])\]/
   const a = box.exec(before), b = box.exec(after)
@@ -61,24 +37,17 @@ export function onlyBox(before: string, after: string): boolean {
 }
 
 export type Marks = {
-  /** Mark these changes, in place of any marked before. */
   set(changes: AiChange[]): void
-  /** Put the marks away, the blue fading back into the ink. */
   clear(): void
-  /** Whether anything is marked. */
   readonly size: number
-  /** Draw the marks where their blocks stand now; a mark whose blocks are gone goes. */
   draw(): void
   destroy(): void
 }
 
 export type MarksOptions = {
-  /** The blocks as they are now, and the element each is drawn in. */
   blocks: () => readonly Block[]
   elements: () => readonly HTMLElement[]
-  /** Put a change back; false when it can no longer be. */
   revert: (change: AiChange) => boolean
-  /** The changes still marked, each time they are drawn, so their words can be coloured. */
   shown?: (changes: readonly AiChange[]) => void
   root?: Element
 }
@@ -97,7 +66,6 @@ export function createMarks(host: HTMLElement, options: MarksOptions): Marks {
     changes = showing()
     options.shown?.(changes)
     const elements = options.elements(), blocks = options.blocks()
-    // A ticked or unticked box wears the blue too.
     const boxes = new Set(changes.filter(change => change.box).flatMap(change => change.blocks.map(block => elements[blocks.indexOf(block)])))
     for (const element of boxed) if (!boxes.has(element)) element.removeAttribute('data-ai-box')
     for (const element of boxes) element?.setAttribute('data-ai-box', '')
@@ -121,11 +89,9 @@ export function createMarks(host: HTMLElement, options: MarksOptions): Marks {
       if (section) {
         const hold = doc.createElement('div')
         hold.className = 'aa-ai-hold'
-        // A little past the blocks all round, so the hold takes them rather than touching them.
         Object.assign(hold.style, { left: `${left - 4}px`, top: `${top - 4}px`, width: `${right - left + 8}px`, height: `${bottom - top + 8}px` })
         mark.append(hold)
       }
-      // The dot stands after the words' end, or at a section's top end.
       const end = section ? { x: right, y: top + 10 } : textEnd(elements[blocks.indexOf(change.blocks[0])]) ?? { x: right, y: top + 10 }
       const control = doc.createElement('button')
       control.type = 'button'
@@ -135,7 +101,6 @@ export function createMarks(host: HTMLElement, options: MarksOptions): Marks {
       control.style.left = `${end.x}px`
       control.style.top = `${end.y}px`
       control.append(Object.assign(doc.createElement('span'), { className: 'aa-ai-dot' }), Object.assign(doc.createElement('span'), { className: 'aa-ai-label', textContent: word('Revert') }))
-      // A press on it is its own: the caret and the focus stay in the writing.
       control.addEventListener('pointerdown', event => { event.preventDefault(); event.stopPropagation() })
       control.addEventListener('click', event => {
         event.preventDefault(); event.stopPropagation()
@@ -151,7 +116,6 @@ export function createMarks(host: HTMLElement, options: MarksOptions): Marks {
 
   const schedule = () => { if (!frame) frame = view.requestAnimationFrame(draw) }
 
-  /** The blue fades back into the ink, then the marks go. */
   const clear = () => {
     if (!changes.length) return
     host.setAttribute('data-ai-fading', '')
@@ -174,7 +138,6 @@ export function createMarks(host: HTMLElement, options: MarksOptions): Marks {
   }
 }
 
-/** Where a block's words end on screen: after its last character, on its last line. */
 function textEnd(element: HTMLElement | undefined): { x: number; y: number } | null {
   if (!element) return null
   const walker = element.ownerDocument.createTreeWalker(element, NodeFilter.SHOW_TEXT)

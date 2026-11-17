@@ -17,11 +17,9 @@ describe('Aa brings its own styles', () => {
     const two = createPlainEditor(second, { value: 'Words' })
     expect(sheets(document.head)).toHaveLength(1)
     const style = sheets(document.head)[0]
-    // First, so the product's own rules come after it.
     expect(document.head.firstElementChild).toBe(style)
     expect(style.textContent).toContain('.aa-syntax')
     expect(style.textContent).toContain('Aa Mono')
-    // The Design system 1 sheets aa.css imports are in it, not left as imports.
     expect(style.textContent).not.toContain('@import')
     expect(style.textContent).toContain('.ds-context--bar')
     one.destroy(); two.destroy(); product.remove()

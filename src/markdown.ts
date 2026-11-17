@@ -1,38 +1,23 @@
-/**
- * Aa's Markdown. What people write is Markdown, and this is how it is read:
- * block by block, then run by run within a block, with every character kept,
- * so what is drawn on the screen reads straight back into the text.
- */
 import { tableRows } from './table'
 
 export type BlockKind = 'paragraph' | 'heading' | 'bullet' | 'quote' | 'code' | 'divider' | 'callout' | 'table' | 'equation' | 'columns' | 'tabs' | 'toc'
 
 export type Block = {
   kind: BlockKind
-  /** The block's whole Markdown, prefixes and fences included. */
   source: string
-  /** How many characters the block's prefix takes on its first line: `## `, `- [ ] `, `> `, the opening fence. */
   prefix: number
-  /** A heading's level, 1 to 6. */
   level?: number
-  /** A bullet's box: unset for a plain bullet. */
   checked?: boolean
-  /** A numbered bullet's number. */
   number?: number
   depth?: number
   indent?: number
-  /** A callout's type word (`note`, `tip`, `warning`); '' when it has none. */
   callout?: string
-  /** A callout's icon: an emoji, or a picture's address. */
   icon?: string
-  /** A callout's fill, one of `CALLOUT_COLORS`. */
   color?: CalloutColor
-  /** A callout drawn as Notion's box: one with an icon, a colour, or no type word. A type word alone is a Markdown alert, a hairline and the type's icon. */
   box?: boolean
   folded?: boolean
 }
 
-/** A block with where its source started in the text it was read from. */
 export type Placed = Block & { start: number }
 
 export const HEADING = /^ {0,3}(#{1,6})[ \t]+/
@@ -41,19 +26,11 @@ export const QUOTE = /^ {0,3}>[ \t]?/
 export const FENCE = /^ {0,3}(`{3,}|~{3,})/
 export const DIVIDER = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/
 
-/** The fills a callout's box can wear, Notion's names: grey when none is written; `white` is the paper in a hairline frame. */
 export const CALLOUT_COLORS = ['gray', 'brown', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'red', 'white'] as const
 export type CalloutColor = (typeof CALLOUT_COLORS)[number]
-/** What a callout's brackets say: `[!note]`, `[!💡]`, `[!💡 yellow]`, `[!https://… blue]`, `[!]`; a minus after them folds it. */
 export type CalloutHead = { kind: string; icon?: string; color?: CalloutColor; folded: boolean }
 export const CALLOUT = /^>\s*\[!([^\]\n]*)\](-)?[ \t]*/
 
-/**
- * A callout's first line read: the words in its brackets are its type (a word
- * in letters), its icon (an emoji, or a picture's address) and its colour (one
- * of `CALLOUT_COLORS`), any of them in any order; `length` is how far the
- * prefix reaches, its space included. Null for a line that is not a callout's.
- */
 export function readCallout(line: string): (CalloutHead & { length: number }) | null {
   const match = CALLOUT.exec(line)
   if (!match) return null
@@ -67,12 +44,10 @@ export function readCallout(line: string): (CalloutHead & { length: number }) | 
   return { kind, icon, color, folded: !!match[2], length: match[0].length }
 }
 
-/** A callout's brackets written: `> [!💡 yellow]`, `> [!note]-`, `> [!]`. */
 export function writeCallout(head: CalloutHead): string {
   return `> [!${[head.kind, head.icon, head.color].filter(Boolean).join(' ')}]${head.folded ? '-' : ''}`
 }
 
-/** Whether a callout read as `head` is drawn as Notion's box rather than a Markdown alert. */
 export function calloutIsBox(head: { kind: string; icon?: string; color?: string }): boolean {
   return head.icon !== undefined || head.color !== undefined || !head.kind
 }
@@ -82,17 +57,11 @@ const COLUMNS_CLOSE = /^\s*<\/columns>\s*$/
 const COLUMN_OPEN = /^\s*<column>\s*$/
 const COLUMN_CLOSE = /^\s*<\/column>\s*$/
 
-/**
- * Columns, written as Notion writes them in Markdown: `<columns>` around a
- * `<column>` for each, every column Markdown of its own. A column's lines may
- * be indented by tabs, as Notion indents them; they are read without.
- */
 export function readColumns(source: string): string[] {
   const columns = readSections(source, [COLUMNS_OPEN, COLUMNS_CLOSE], COLUMN_OPEN, COLUMN_CLOSE).map(section => section.text)
   return columns.length ? columns : ['', '']
 }
 
-/** The parts between a section's opening and closing lines, written inside tags that are not read, tab-indented or not. */
 function readSections(source: string, around: readonly RegExp[], open: RegExp, close: RegExp): { open: RegExpExecArray; text: string }[] {
   const sections: { open: RegExpExecArray; lines: string[] }[] = []
   let current: string[] | null = null
@@ -106,7 +75,6 @@ function readSections(source: string, around: readonly RegExp[], open: RegExp, c
   return sections.map(section => ({ open: section.open, text: section.lines.join('\n').replace(/^\n+|\n+$/g, '') }))
 }
 
-/** Columns written back as one block. */
 export function writeColumns(columns: readonly string[]): string {
   return ['<columns>', ...columns.flatMap(column => ['<column>', ...(column ? [column] : []), '</column>']), '</columns>'].join('\n')
 }
@@ -118,17 +86,11 @@ const TABS_CLOSE = /^\s*<\/tabs>\s*$/
 const TAB_OPEN = /^\s*<tab\b([^>]*)>\s*$/
 const TAB_CLOSE = /^\s*<\/tab>\s*$/
 
-/** One tab of a tabs block: its name, an icon (an emoji, or a picture's address) and its Markdown. */
 export type Tab = { name: string; icon?: string; content: string }
 
 const unescapeAttribute = (value: string) => value.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
 const escapeAttribute = (value: string) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, ' ')
 
-/**
- * Tabs, written as columns are: `<tabs>` around a `<tab name="…">` for each,
- * every tab Markdown of its own; `icon="💡"` gives a tab an icon. A tab's lines
- * may be indented by tabs; they are read without.
- */
 export function readTabs(source: string): Tab[] {
   const tabs = readSections(source, [TABS_OPEN, TABS_CLOSE], TAB_OPEN, TAB_CLOSE).map(({ open, text }) => {
     const attributes: Record<string, string> = {}
@@ -138,17 +100,10 @@ export function readTabs(source: string): Tab[] {
   return tabs.length ? tabs : [{ name: '', content: '' }]
 }
 
-/** Tabs written back as one block. */
 export function writeTabs(tabs: readonly Tab[]): string {
   return ['<tabs>', ...tabs.flatMap(tab => [`<tab name="${escapeAttribute(tab.name)}"${tab.icon ? ` icon="${escapeAttribute(tab.icon)}"` : ''}>`, ...(tab.content ? [tab.content] : []), '</tab>']), '</tabs>'].join('\n')
 }
 
-/**
- * The block at `from` put at a side of the one at `to`, as Notion places a
- * picture beside another: the two become columns, or it is one more column of
- * columns already there. The change is the text from `start` to `end`
- * rewritten; null where it cannot (the same block, or columns carried).
- */
 export function besideChange(text: string, from: number, to: number, at: 'start' | 'end'): { start: number; end: number; text: string } | null {
   const placed = parseBlocks(text)
   const carried = placed[from], target = placed[to]
@@ -168,18 +123,12 @@ function closesFence(line: string, fence: string): boolean {
   return !!close && close[1][0] === fence[0] && close[1].length >= fence.length && !line.slice(close[0].length).trim()
 }
 
-/** Where a list item's words start: its indent, its marker and the space after it. A line indented as far goes on with it. */
 function itemIndent(line: string): number {
   const bullet = BULLET.exec(line)
   if (!bullet) return 0
   return /^ */.exec(line)![0].length + (bullet[1] ? 1 : bullet[2].length + 1) + 1
 }
 
-/**
- * What a line break inside a block writes (Shift-Enter): a bare break in a paragraph or code, the quote mark
- * in a quote or callout, the item's indent in a list item; null where the block cannot hold one (a heading,
- * a table's cell, a divider).
- */
 export function lineBreakIn(block: Block): string | null {
   switch (block.kind) {
     case 'paragraph': case 'code': return '\n'
@@ -189,12 +138,10 @@ export function lineBreakIn(block: Block): string | null {
   }
 }
 
-/** A line that goes on with the paragraph before it rather than starting something of its own. */
 function continues(line: string): boolean {
   return !!line.trim() && !FENCE.test(line) && !DIVIDER.test(line) && !HEADING.test(line) && !BULLET.test(line) && !QUOTE.test(line) && !COLUMNS_OPEN.test(line) && !TABS_OPEN.test(line) && !TOC.test(line)
 }
 
-/** Read a text into its blocks. A text with nothing in it is one empty paragraph. */
 export function parseBlocks(text: string): Placed[] {
   const lines = text.replace(/\r\n?/g, '\n').split('\n')
   const starts: number[] = []
@@ -205,7 +152,6 @@ export function parseBlocks(text: string): Placed[] {
     blocks.push({ kind, source: lines.slice(from, to + 1).join('\n'), prefix: 0, ...extra, start: starts[from] })
   }
   let i = 0
-  /** A block that runs from the line it opens on to the line that closes it, or to the end. */
   const fenced = (kind: BlockKind, closes: (line: string) => boolean) => {
     let j = i + 1
     while (j < lines.length && !closes(lines[j])) j++
@@ -243,7 +189,6 @@ export function parseBlocks(text: string): Placed[] {
           depth = sibling?.depth ?? 1
         }
       } else if (indent) depth = Math.floor(indent / (bullet[2] ? 3 : 2))
-      // Lines indented to the item's words go on with it: a line break inside the item (Shift-Enter).
       const words = ' '.repeat(itemIndent(line))
       let j = i
       while (j + 1 < lines.length && lines[j + 1].startsWith(words) && lines[j + 1].trim() && !BULLET.test(lines[j + 1])) j++
@@ -268,15 +213,11 @@ export function parseBlocks(text: string): Placed[] {
     i = j + 1
   }
   if (!blocks.length) blocks.push({ kind: 'paragraph', source: '', prefix: 0, start: 0 })
-  // Line breaks at the text's own edges are kept by the paragraph there,
-  // so a break typed at the end of a block gives it an empty line to write
-  // on rather than vanishing. A whole document is trimmed of them first.
   const lead = /^\n+/.exec(text)?.[0] ?? ''
   const trail = text.length > lead.length ? (/\n+$/.exec(text)?.[0] ?? '') : ''
   const first = blocks[0], last = blocks[blocks.length - 1]
   if (lead && first.kind === 'paragraph') { first.source = lead + first.source; first.start = 0 }
   if (trail && last.kind === 'paragraph') last.source += trail
-  // So is a list item's new line, not yet written on: its indent alone, at the text's end.
   if (last.kind === 'bullet') {
     const words = '\n' + ' '.repeat(itemIndent(last.source.split('\n')[0]))
     if (text.endsWith(words) && !last.source.endsWith(words)) last.source += words
@@ -284,7 +225,6 @@ export function parseBlocks(text: string): Placed[] {
   return blocks
 }
 
-/** Write blocks back as one text: a blank line between blocks, none between two bullets, so a list stays a list. */
 export function serialize(blocks: readonly Block[]): string {
   let out = ''
   blocks.forEach((block, index) => {
@@ -294,7 +234,6 @@ export function serialize(blocks: readonly Block[]): string {
   return out
 }
 
-/** Whether a code block has its closing fence. */
 export function codeClosed(block: Block): boolean {
   const lines = block.source.split('\n')
   return lines.length > 1 && closesFence(lines[lines.length - 1], FENCE.exec(lines[0])![1])
@@ -309,58 +248,34 @@ export type Run = {
   bold?: true
   italic?: true
   strike?: true
-  /** `<u>words</u>`: Markdown has no underline, so it is written as HTML, as GitHub and Notion read it. */
   underline?: true
   code?: true
   highlight?: true
-  /** `<span color="red">words</span>`, Notion's way of writing a text colour: one of `TEXT_COLORS`. */
   color?: string
-  /** `<span color="red_background">words</span>`, Notion's way of writing a colour behind words: one of `BACKGROUND_COLORS`. */
   background?: string
   href?: string
-  /** A link's title, shown when the pointer rests on it. */
   title?: string
-  /** A link's `(address "title")` as written, where `(href)` would not say the same. */
   linkSource?: string
-  /**
-   * Syntax belongs to a mark: the range of the whole mark, delimiters
-   * included, shown together while the caret is in it. Prefix syntax has no
-   * group: it shows while its block is being edited.
-   */
   group?: [number, number]
   prefix?: true
-  /** An atom's kind: the run is drawn as one thing, never letter by letter. */
   atom?: string
-  /** A bare address drawn as a link: `href` set with no brackets of its own in the text. */
   autolink?: true
-  /** The backslash of an escaped character (`\\*`): hidden, and what it escapes reads as itself. */
   escape?: true
-  /** A tag with no partner: hidden, as a tag is, but no pair for an edit to keep. */
   lone?: true
 }
 
-/**
- * A piece of writing drawn as one thing rather than as its letters: a
- * picture, a reference, a link shown as a title. The text stays what it
- * was written as; only the drawing changes, and the caret steps over it whole.
- */
 export type AtomSyntax = {
   name: string
-  /** How many characters an atom of this kind takes at `at` in a line, or 0 when none starts there. */
   match(line: string, at: number): number
-  /** A fenced code block in this language is drawn whole as this atom, fences and all: `diagram` for ```diagram. */
   fence?: string
 }
 
-/** The atom a closed code block is drawn as, by its fence's language, if any is given one. */
 export function fencedAtom<T extends AtomSyntax>(block: Block, atoms: readonly T[]): T | undefined {
   if (block.kind !== 'code' || !codeClosed(block)) return undefined
-  // The language is the info string's first word; what follows it (a diagram's `wrap`) is the atom's.
   const language = block.source.slice(0, block.prefix).replace(/^ {0,3}(`{3,}|~{3,})/, '').trim().toLowerCase().split(/\s+/)[0]
   return language ? atoms.find(atom => atom.fence?.toLowerCase() === language) : undefined
 }
 
-/** An atom found by a pattern, optionally only where `accept` agrees. */
 export function atomPattern(name: string, pattern: RegExp, accept?: (match: RegExpExecArray) => boolean): AtomSyntax {
   const sticky = new RegExp(pattern.source, pattern.flags.replace(/[gy]/g, '') + 'y')
   return {
@@ -373,71 +288,47 @@ export function atomPattern(name: string, pattern: RegExp, accept?: (match: RegE
   }
 }
 
-/** A Markdown picture, `![name](address)`. */
-/**
- * A picture, `![caption](address)`, with its width in squares as the image's title where it has one,
- * `![caption](address "w12")`: a title every Markdown reader takes, so the picture reads anywhere.
- */
 export const IMAGE = atomPattern('image', /!\[[^\]\n]*\]\([^\s()]+(?: "w\d+")?\)/)
 
-/** A picture's source read: its caption, address and width in squares (none where it has no width of its own). */
 export function readPicture(source: string): { alt: string; src: string; width: number | null } {
   const [, alt = '', src = '', width] = /^!\[([^\]]*)\]\(([^\s)]*)(?: "w(\d+)")?\)$/.exec(source) ?? []
   return { alt, src, width: width ? Number(width) : null }
 }
 
-/** A picture's source written: its width in squares as the title, or none. */
 export function writePicture(alt: string, src: string, width: number | null): string {
   return `![${alt}](${src}${width ? ` "w${width}"` : ''})`
 }
 export const EQUATION = atomPattern('equation', /\$(?!\$)(?:\\.|[^$\n])+\$/)
 
-/** The atoms an editor reads unless it is given others. */
 export const DEFAULT_ATOMS: readonly AtomSyntax[] = [IMAGE, EQUATION]
 
 type Marks = Pick<Run, 'bold' | 'italic' | 'strike' | 'underline' | 'code' | 'href' | 'title' | 'linkSource' | 'highlight' | 'color' | 'background' | 'autolink'>
 
-/** The colours words can be written in, by Notion's names for them. */
 export const TEXT_COLORS = ['gray', 'red', 'orange', 'green', 'blue', 'purple'] as const
 export type TextColor = (typeof TEXT_COLORS)[number]
-/** The colours behind words. Yellow is the highlight, written `==words==`; the others as Notion writes them. */
 export const BACKGROUND_COLORS = ['gray', 'yellow', 'orange', 'green', 'blue', 'purple', 'red'] as const
 export type BackgroundColor = (typeof BACKGROUND_COLORS)[number]
 const BACKGROUND = /_background$/
-/**
- * The tags that open an underline or a colour, at a place in a line. Any
- * colour's name is read, so Notion's others come in as tags and never as words;
- * one Aa has no ink for keeps the text's own.
- */
 const TAG = /<u>|<span color="([a-z_]+)">/y
 
-/**
- * A link as CommonMark writes one: `[words](address)`, `[words](<an address> "title")`.
- * The address may hold a pair of brackets, and the title may be in `"`, `'` or `()`.
- */
 const LINK_SOURCE = String.raw`\[((?:\\.|[^[\]\\])*)\]\(\s*(<(?:\\.|[^<>\\\n])*>|(?:\\.|[^\s()\\]|\((?:\\.|[^\s()\\])*\))*)(?:\s+("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^()\\])*\)))?\s*\)`
 const LINK = new RegExp(LINK_SOURCE, 'y')
-/** What a title holds when it says nothing: Trello writes `""` with an invisible letter in it. */
 const EMPTY_TITLE = /^[\s\u200b-\u200d\u2060\ufeff]*$/u
 const AUTOLINK = /(?:https?:\/\/|www\.)[^\s<>()]*[^\s<>().,;:!?'"]/g
-/** Characters a backslash can make plain, CommonMark's ASCII punctuation. */
 const ESCAPABLE = /[!-/:-@[-`{-~]/
 const plain = (value: string) => value.replace(/\\([!-/:-@[-`{-~])/g, '$1')
 
 type LinkParts = { words: string; href: string; title?: string; linkSource?: string; close: number; end: number }
 
-/** A written link's parts, from the regular expression's match at `at`. */
 function linkParts(found: RegExpExecArray, at: number): LinkParts {
   const [whole, words, address, written] = found
   const title = written ? plain(written.slice(1, -1)) : ''
   const said = !EMPTY_TITLE.test(title)
   const href = plain(address.replace(/^<([^]*)>$/, '$1'))
-  // A title that says nothing is not kept, and an address with nothing unusual needs no writing of its own.
   const tail = `(${address}${said ? ` ${written}` : ''})`
   return { words, href, close: at + 1 + words.length, end: at + whole.length, ...(said ? { title } : {}), ...(tail === `(${href})` ? {} : { linkSource: tail }) }
 }
 
-/** The link the range `from`..`to` of a block's source lies in, written or a bare address. */
 export function linkAround(source: string, from: number, to: number): { from: number; to: number; words: string; href: string } | null {
   for (const found of source.matchAll(new RegExp(LINK_SOURCE, 'g'))) {
     const at = found.index!
@@ -455,27 +346,18 @@ export function linkAround(source: string, from: number, to: number): { from: nu
 const isWord = (char: string | undefined) => !!char && (/[A-Za-z0-9]/.test(char) || char > '\u007f' && /[\p{L}\p{N}]/u.test(char))
 const isSpace = (char: string | undefined) => !char || /\s/.test(char)
 
-/** What a delimiter's character marks, with how many of it make the mark. */
 const EMPHASIS: Record<string, { one?: 'bold' | 'italic'; two: 'bold' | 'strike' | 'highlight' }> = {
   '*': { one: 'italic', two: 'bold' }, _: { one: 'italic', two: 'bold' }, '~': { two: 'strike' }, '=': { two: 'highlight' },
 }
 
-/** A row of one delimiter's character, and how the letters round it let it be used. */
 type Delimiters = {
   at: number
   length: number
   char: string
-  /** Characters not yet used, left of them the closers' and right of them the openers'. */
   left: number
   right: number
   opens: boolean
   closes: boolean
-  /**
-   * Only an edit could have left these: a double mark standing apart from its
-   * words (`** words**`, `**words **`). Markdown does not read them, but a
-   * pair of them with the other side sound is plainly a mark, not two sets of
-   * stars, so it is drawn as one and the document heals on its next edit.
-   */
   looseOpen: boolean
   looseClose: boolean
   used: { at: number; length: number; mark: 'bold' | 'italic' | 'strike' | 'highlight'; opening: boolean; group: [number, number] }[]
@@ -491,10 +373,8 @@ type Token =
   | ({ type: 'link'; at: number; group: [number, number] } & Omit<LinkParts, 'words'>)
   | { type: 'link-end'; at: number; end: number; group: [number, number] }
 
-/** How many characters a line's own prefix takes at a place: a quote's `> ` on each of its lines. */
 type LinePrefix = (at: number) => number
 
-/** Read a stretch of writing into what marks it, leaving the words between as they are. */
 function scan(text: string, start: number, end: number, atoms: readonly AtomSyntax[], linePrefix?: LinePrefix): Token[] {
   const tokens: Token[] = []
   let i = start
@@ -591,7 +471,6 @@ function scan(text: string, start: number, end: number, atoms: readonly AtomSynt
         const atLineStart = i === lineStart || text[i - 1] === '\n' || previous?.type === 'break' && previous.at + 1 + previous.prefix === i
         const before = i === start ? undefined : atLineStart ? '\n' : text[i - 1]
         const after = i + r < limit ? text[i + r] : undefined
-        // A closing mark left alone on the next line, by selecting a whole line in an earlier version: the mark is still meant.
         const lineClose = atLineStart && i > start && !isSpace(text[text.lastIndexOf('\n', i - 1) - 1]) && (!after || after === '\n')
         const opens = !isSpace(after) && !(char === '_' && isWord(before))
         const closes = (!isSpace(before) || lineClose) && !(char === '_' && isWord(after))
@@ -606,13 +485,6 @@ function scan(text: string, start: number, end: number, atoms: readonly AtomSynt
   return tokens
 }
 
-/**
- * Pair the delimiters as Markdown does: each closer takes the nearest opener of
- * its character, from the inside out, so `*a **b** c*` and `***both***` nest and
- * `**a***b*` closes one and opens the next. Unlike Markdown, a pair may cross
- * another (`**a *b** c*`): the marks are drawn independently, so nothing an
- * earlier version wrote shows as stars.
- */
 function pairDelimiters(tokens: Token[]) {
   const runs = tokens.flatMap(token => token.type === 'delimiters' ? [token.run] : [])
   const free = (run: Delimiters) => run.length - run.left - run.right
@@ -624,11 +496,7 @@ function pairDelimiters(tokens: Token[]) {
       for (let o = c - 1; o >= 0; o--) {
         const opener = runs[o]
         if (opener.char !== closer.char || !free(opener) || !(opener.opens || opener.looseOpen)) continue
-        // Two loose ends make no mark: `2 ** 8 and 3 ** 4`.
         if (!opener.opens && !closer.closes) continue
-        // Markdown's rule of three, on what is left of each row: one that could open or
-        // close does not close one whose length would make three, so `*a**b***` keeps its
-        // bold whole. Two even rows are two marks touching (`**a****b**`), an earlier version's.
         const either = opener.opens && opener.closes || closer.opens && closer.closes
         const a = free(opener), b = free(closer)
         if (either && (a + b) % 3 === 0 && (a % 3 || b % 3) && (a % 2 || b % 2)) continue
@@ -651,7 +519,6 @@ function pairDelimiters(tokens: Token[]) {
   }
 }
 
-/** Pair the tags: each closes the nearest open tag of its kind; one left open reads on to the stretch's end. */
 function pairTags(tokens: Token[]) {
   const open: Record<'underline' | 'color', Extract<Token, { type: 'tag' }>[]> = { underline: [], color: [] }
   for (const token of tokens) {
@@ -680,12 +547,6 @@ function pushText(text: string, from: number, to: number, base: number, marks: M
   if (last < slice.length) out.push({ kind: 'text', from: base + from + last, to: base + to, ...marks })
 }
 
-/**
- * The runs of inline writing between `start` and `end`, offsets made absolute
- * with `base`. Three passes: what is marked is found, its pairs are matched,
- * and a sweep over the words wears whichever marks are open at each. Marks are
- * intervals, not a tree, so a pair that crosses another draws as written.
- */
 function inline(text: string, start: number, end: number, base: number, out: Run[], atoms: readonly AtomSyntax[], linePrefix?: LinePrefix) {
   const tokens = scan(text, start, end, atoms, linePrefix)
   pairDelimiters(tokens)
@@ -770,14 +631,11 @@ function inline(text: string, start: number, end: number, base: number, out: Run
   flush(end)
 }
 
-/** Every run of a block, in order, covering its source from end to end. */
 export function blockRuns(block: Block, atoms: readonly AtomSyntax[] = DEFAULT_ATOMS): readonly Run[] {
-  // A key asks several times over, for drawing, marks and edges. Blocks are replaced, never changed, so each is read once.
   let read = readBlocks.get(block)
   if (!read) readBlocks.set(block, read = new WeakMap())
   let runs = read.get(atoms)
   if (!runs) {
-    // An edit makes the same block twice over, once to check and once to keep: the second is the first's words.
     const same = latest && latest.atoms === atoms && latest.source === block.source && latest.kind === block.kind && latest.prefix === block.prefix
     runs = same ? latest!.runs : readRuns(block, atoms)
     read.set(atoms, runs)
@@ -793,16 +651,11 @@ function readRuns(block: Block, atoms: readonly AtomSyntax[]): Run[] {
   const lines = block.source.split('\n')
   const closed = block.kind === 'code' && codeClosed(block)
   if (block.kind === 'equation') return [{ kind: 'atom', atom: 'equation-block', from: 0, to: block.source.length, group: [0, block.source.length] }]
-  // Columns are drawn whole, each column written where it stands; their tags are never shown.
   if (block.kind === 'columns') return [{ kind: 'atom', atom: 'columns', from: 0, to: block.source.length }]
-  // Tabs too: the open tab written where it stands, the others kept; their tags are never shown.
   if (block.kind === 'toc') return [{ kind: 'atom', atom: 'toc', from: 0, to: block.source.length }]
   if (block.kind === 'tabs') return [{ kind: 'atom', atom: 'tabs', from: 0, to: block.source.length }]
   const fenced = fencedAtom(block, atoms)
   if (fenced) return [{ kind: 'atom', atom: fenced.name, from: 0, to: block.source.length, group: [0, block.source.length] }]
-  // Marks read across soft breaks, in a quote or callout as in a paragraph: the
-  // prefix on each line is passed over, so a colour or bold written over two
-  // lines is one mark. Fenced code keeps its line-by-line reading below.
   if (block.kind === 'paragraph') {
     inline(block.source, 0, block.source.length, 0, runs, atoms)
     return runs
@@ -816,13 +669,11 @@ function readRuns(block: Block, atoms: readonly AtomSyntax[]): Run[] {
     })
     return runs
   }
-  // A list item over several lines: its marker, then its words, each line's indent passed over as a quote's mark is.
   if (block.kind === 'bullet' && lines.length > 1) {
     runs.push({ kind: 'syntax', from: 0, to: block.prefix, prefix: true })
     inline(block.source, block.prefix, block.source.length, 0, runs, atoms, at => /^ */.exec(block.source.slice(at))![0].length)
     return runs
   }
-  // A table is read as it is drawn, each cell its own writing, so no mark reaches over a pipe.
   if (block.kind === 'table') {
     let at = 0
     for (const cell of tableRows(block.source).flat()) {

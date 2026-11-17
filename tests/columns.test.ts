@@ -11,7 +11,6 @@ describe('columns', () => {
     expect(readColumns(blocks[1].source)).toEqual(['## Left\nFirst words.', '- one\n- two'])
     expect(writeColumns(readColumns(source))).toBe(source)
     expect(serialize(blocks)).toBe(`Before\n\n${source}\n\nAfter`)
-    // A column indented by tabs, as Notion indents them, reads without them.
     expect(readColumns('<columns>\n\t<column>\n\t\tTabbed\n\t</column>\n</columns>')).toEqual(['Tabbed'])
   })
 
@@ -29,7 +28,6 @@ describe('columns', () => {
     const columns = [...drawn.querySelectorAll<HTMLElement>(':scope > .aa-column')]
     expect(columns).toHaveLength(2)
     expect(columns[0].textContent).toContain('First words.')
-    // A column's own editor changes; the document takes the columns again as one block.
     drawn.dispatchEvent(new CustomEvent('aa-atom-change', { bubbles: true, detail: { source: writeColumns(['## Left\nFirst words, edited.', '- one\n- two']) } }))
     expect(editor.value).toContain('First words, edited.')
     expect(onChange).toHaveBeenCalled()
@@ -45,13 +43,11 @@ describe('columns', () => {
     const column = before.querySelector<HTMLElement>('.aa-column .aa-block')!
     column.focus()
     expect(document.activeElement).toBe(column)
-    // The column's editor hands the block back, as it does after each keystroke: the atom and the focus in it stay.
     before.dataset.source = writeColumns(['Left words!', 'Right'])
     before.dispatchEvent(new CustomEvent('aa-atom-change', { bubbles: true, detail: { source: before.dataset.source } }))
     expect(editor.value).toBe(writeColumns(['Left words!', 'Right']))
     expect(host.querySelector('.aa-atom.aa-columns')).toBe(before)
     expect(document.activeElement).toBe(column)
-    // Typed in, the same: the atom is the one drawn first.
     const block = before.querySelector<HTMLElement>('.aa-column .aa-block')!
     block.firstChild!.textContent = 'Left words!!'
     block.dispatchEvent(new InputEvent('input', { bubbles: true }))
@@ -71,7 +67,6 @@ describe('columns', () => {
     first.dispatchEvent(new CustomEvent('aa-column-carry', { bubbles: true, detail: { from: 0, slot: 1 } }))
     expect(readColumns(parseBlocks(editor.value)[0].source)).toEqual(['![A cup](cup.jpg)', '![A lake](lake.jpg)'])
     expect(drawn.querySelectorAll(':scope > .aa-column')).toHaveLength(2)
-    // One step to undo.
     editor.undo()
     expect(editor.value).toBe(pictures)
     editor.destroy()

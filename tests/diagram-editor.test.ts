@@ -11,7 +11,6 @@ function setup(value: string, options = {}) {
   return editor
 }
 const blockElements = () => Array.from(host!.children) as HTMLElement[]
-/** The drawing a block holds, on its board. */
 const drawingIn = (element: Element) => element.querySelector<AaDiagramBoardElement>('aa-diagram-board')?.querySelector('aa-diagram') as AaDiagramElement | null
 afterEach(() => { editor?.destroy(); host?.remove(); editor = undefined; host = undefined; document.querySelectorAll('aa-toolbar').forEach(node => node.remove()); window.getSelection()?.removeAllRanges() })
 
@@ -24,7 +23,6 @@ describe('a diagram in the editor', () => {
     expect(block.hasAttribute('data-drawn')).toBe(true)
     expect(block.dataset.fence).toBe('diagram')
     expect(drawingIn(block)?.source).toBe('[A]\n[B] @ 0 3\nA -> B')
-    // The drawing stays in the page, so a product's own rules for its element reach it.
     expect(drawingIn(block)?.parentElement?.localName).toBe('aa-diagram-board')
     expect(readBlock(block)).toBe('```diagram\n[A]\n[B] @ 0 3\nA -> B\n```')
     expect(e.value).toBe(SOURCE)
@@ -68,7 +66,6 @@ describe('a diagram in the editor', () => {
 })
 
 describe('starting a diagram', () => {
-  // On touch Diagram is in the plus's Insert block sheet; with a pointer it is the slash menu's.
   beforeEach(() => vi.stubGlobal('matchMedia', () => ({ matches: true })))
   afterEach(() => vi.unstubAllGlobals())
   const press = (label: string) => {
@@ -109,10 +106,8 @@ describe('starting a diagram', () => {
 describe('drawing on a diagram\'s board', () => {
   const board = () => host!.querySelector<AaDiagramBoardElement>('aa-diagram-board')!
   const part = <T extends Element>(selector: string) => board().shadowRoot!.querySelector<T>(selector)!
-  // A square is twenty pixels and the paper starts at the page's corner here, so a square's middle is at 20n + 10.
   const pointer = (type: string, x: number, y: number, target: Element = part('.paper')) => target.dispatchEvent(new PointerEvent(type, { clientX: x * 20 + 10, clientY: y * 20 + 10, pointerId: 1, pointerType: 'mouse', button: 0, bubbles: true, composed: true, cancelable: true }))
   const press = (x: number, y: number) => { pointer('pointerdown', x, y); pointer('pointerup', x, y) }
-  /** A press carried from one square to another; the click a drop swallows is over once the task is. */
   const drag = async (from: [number, number], to: [number, number], target?: Element) => {
     pointer('pointerdown', ...from, target)
     pointer('pointermove', ...to)
@@ -128,15 +123,12 @@ describe('drawing on a diagram\'s board', () => {
     await drawingIn(blockElements()[1])!.updateComplete
     pointer('pointerdown', 1, 0)
     pointer('pointermove', 5.25, 0.25)
-    // Carried, the box follows the pointer by transform alone, and its ring stands where it will land.
-    // The drawing is laid out as it will land, lines and all, so the box stands that much nearer the pointer.
     await drawingIn(blockElements()[1])!.updateComplete
     const box = drawingIn(blockElements()[1])!.shadowRoot!.querySelector<HTMLElement>('.box')!
     expect(box.style.transform).toBe('translate(5px, 5px)')
     expect(box.hasAttribute('data-carried')).toBe(true)
     expect(part<HTMLElement>('.ring').style.getPropertyValue('--x')).toBe('4')
     pointer('pointerup', 5.25, 0.25)
-    // It settles onto its squares, then is written there.
     expect(box.style.transform).toBe('translate(0px, 0px)')
     expect(box.hasAttribute('data-carried')).toBe(false)
     expect(e.value).toBe(SOURCE)
@@ -158,7 +150,6 @@ describe('drawing on a diagram\'s board', () => {
     field.value = 'Bee'
     key('Enter', {}, field)
     expect(e.value).toContain('[Bee] @ 0 3')
-    // A click on an empty square writes nothing.
     press(10, 10)
     expect(part<HTMLInputElement>('.rename').hidden).toBe(true)
   })
@@ -166,7 +157,6 @@ describe('drawing on a diagram\'s board', () => {
   it('puts a box carried out of the tools where it is let go, and names it there', async () => {
     const e = setup(SOURCE)
     press(8, 8)
-    // Let go over the paper: it is twenty squares by ten here.
     part<HTMLElement>('.paper').getBoundingClientRect = () => DOMRect.fromRect({ x: 0, y: 0, width: 400, height: 200 })
     await drag([0, -2], [10, 6], tool('Item'))
     expect(e.value).toContain('[B] @ 0 3\n[Item] @ 9 6\nA -> B')
@@ -177,7 +167,6 @@ describe('drawing on a diagram\'s board', () => {
     field.value = 'Ship'
     key('Enter', {}, field)
     expect(e.value).toContain('[Ship] @ 9 6')
-    // One step names it, one put it there.
     e.undo()
     expect(e.value).toContain('[Item] @ 9 6')
     e.undo()
@@ -220,7 +209,6 @@ describe('drawing on a diagram\'s board', () => {
   it('colours what is chosen, and takes a group away with its lines', () => {
     const e = setup(SOURCE)
     press(1, 3)
-    // One colour tool opens the colours; choosing one closes them.
     expect(part<HTMLElement>('.colors').hidden).toBe(true)
     tool('Colour').click()
     expect(part<HTMLElement>('.colors').hidden).toBe(false)
@@ -238,7 +226,6 @@ describe('drawing on a diagram\'s board', () => {
     const e = setup(three)
     e.selectRange(three.indexOf('[B]'))
     expect(document.activeElement).toBe(board())
-    // Tab chooses each in turn: the groups as written, then the lines.
     key('Tab'); key('Tab'); key('Tab'); key('Tab')
     key('Delete')
     expect(e.value).toBe(three.replace('\nA -> B', ''))
@@ -252,14 +239,12 @@ describe('drawing on a diagram\'s board', () => {
     expect(e.value).toContain('\n[A] @ 4 1 w8\n')
     e.undo(); e.undo(); e.undo()
     expect(e.value).toBe(three)
-    // L joins what is chosen to the one Tab reaches, Enter draws it.
     key('Escape')
     key('Tab')
     key('l')
     key('Tab'); key('Tab')
     key('Enter')
     expect(e.value).toContain('A -> B\nA -- C\n```')
-    // Enter names what is chosen.
     key('Tab', { shiftKey: true })
     key('Tab', { shiftKey: true })
     key('Enter')
@@ -270,7 +255,6 @@ describe('drawing on a diagram\'s board', () => {
     key('Enter', {}, field)
     expect(e.value).toContain('[Sea] @ 8 0\nA -> B\nA -- Sea')
     await nextTask()
-    // I adds an item on a free square, named at once.
     key('Escape'); key('i')
     expect(e.value).toContain('[Item] @ 0 5')
   })
@@ -320,7 +304,6 @@ describe('a diagram just started', () => {
     ;(document.querySelector('dialog.aa-sheet[open] [data-command="insert-diagram"]') as HTMLButtonElement).click()
     const board = host!.querySelector<AaDiagramBoardElement>('aa-diagram-board')!
     expect(board.hasAttribute('data-active')).toBe(true)
-    // Box, post-it, line, arrow, the colour and delete; the colours themselves are in the colour's menu.
     expect([...board.shadowRoot!.querySelectorAll('.tools button')].map(button => button.getAttribute('aria-label'))).toEqual(['Item (I)', 'Note (N)', 'Line (L)', 'Arrow (A)', 'Colour', 'Fit the width', 'Delete'])
     expect(board.shadowRoot!.querySelectorAll('.colors button').length).toBe(8)
     expect(e.value).toBe(DIAGRAM_START)

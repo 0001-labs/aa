@@ -59,7 +59,6 @@ describe('blockRuns', () => {
     const marked = (source: string) => runs(source).map(run => `${run.kind}:${source.slice(run.from, run.to)}${run.underline ? '/u' : ''}${run.color ? `/${run.color}` : ''}${run.bold ? '/b' : ''}`)
     expect(marked('a <u>b</u>')).toEqual(['text:a ', 'syntax:<u>', 'text:b/u', 'syntax:</u>'])
     expect(marked('<span color="red">**r**</span>')).toEqual(['syntax:<span color="red">', 'syntax:**', 'text:r/red/b', 'syntax:**', 'syntax:</span>'])
-    // A tag is never words: a colour Aa has no ink for reads as the text's own, and one left open reads on to the block's end.
     expect(marked('<span color="teal">t</span>')).toEqual(['syntax:<span color="teal">', 'text:t/teal', 'syntax:</span>'])
     expect(marked('<u>open')).toEqual(['syntax:<u>', 'text:open/u'])
     expect(marked('stray</span> end')).toEqual(['text:stray', 'syntax:</span>', 'text: end'])

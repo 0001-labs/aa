@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createEditor, type Editor } from '../src/editor'
 import { pointAt } from '../src/render'
 
-// happy-dom lays nothing out, so each block is given a line, 20px high and 40px below the one before.
 let editor: Editor, host: HTMLElement
 const blocks = () => Array.from(host.querySelectorAll<HTMLElement>(':scope > .aa-block'))
 function setup(value: string, height: number) {
@@ -40,7 +39,6 @@ describe('the caret stays in view', () => {
     caretAtEnd(2)
     enter()
     expect(blocks()).toHaveLength(4)
-    // The new block stands at 120–140 in a window 100 high.
     expect(scrollBy).toHaveBeenCalledTimes(1)
     expect(scrollBy).toHaveBeenCalledWith({ top: 40, left: 0, behavior: 'instant' })
   })

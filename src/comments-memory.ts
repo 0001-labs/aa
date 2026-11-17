@@ -1,15 +1,7 @@
-/**
- * A comment store that keeps its threads in memory: the playground's, and a
- * product's tests'. It does what a product's backend does, in one tab: ids,
- * times, who may delete, what is unread, the people to mention.
- */
-
 import { REACTION_EMOJIS, type Comment, type CommentMove, type CommentPerson, type CommentRange, type CommentStore, type CommentThread } from './comments'
 
 export type MemoryCommentStore = CommentStore & {
-  /** The threads as they are kept. */
   readonly threads: readonly CommentThread[]
-  /** A thread put in from outside, as another person's comment would arrive. */
   put(thread: CommentThread): void
 }
 
@@ -18,7 +10,6 @@ export type MemoryCommentStoreOptions = {
   people?: readonly CommentPerson[]
   threads?: readonly CommentThread[]
   panel?: HTMLElement
-  /** Milliseconds each write takes, as a server's would. */
   delay?: number
   now?: () => number
 }
@@ -31,7 +22,6 @@ export function memoryCommentStore(options: MemoryCommentStoreOptions = {}): Mem
   const id = (prefix: string) => `${prefix}${(++counter).toString(36)}${now().toString(36).slice(-3)}`
   const me = options.me
   const seen = new Map<string, number>()
-  /** Who gave which emoji to which comment, in the order given. */
   const reactions = new Map<string, { emoji: string; person: CommentPerson }[]>()
   const withReactions = (comment: Comment): Comment => {
     const given = reactions.get(comment.id) ?? []

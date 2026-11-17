@@ -1,4 +1,3 @@
-/** Aa's words in Danish, keyed by the English words (`words.ts`). Keep it to what Aa itself shows. */
 export const da: Readonly<Record<string, string>> = {
   "Save": "Gem",
   "Saving…": "Gemmer…",

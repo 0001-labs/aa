@@ -105,7 +105,6 @@ export async function run(args) {
   } else throw Error('Unknown comments command. Use --help.')
   if (['add', 'reply', 'edit'].includes(command) && typeof body !== 'string') throw Error('--body is required.')
   const next = changeCommentSource(original, author, action)
-  // Cooperative writer lock plus compare-before-rename avoids stale CLI writes.
   const lockPath = `${path}.aa-lock`, temp = join(dirname(path), `.${basename(path)}.${randomUUID()}.tmp`)
   const lock = await open(lockPath, 'wx', 0o600)
   try {

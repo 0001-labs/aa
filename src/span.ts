@@ -1,30 +1,13 @@
-/**
- * Words selected with the mouse across blocks. Each block is its own
- * editable element, and a browser keeps a selection dragged in one inside
- * it, so once a press that selects words reaches another block, Aa drives
- * the selection itself: from where the press began to the point under the
- * pointer, over every block between, as one selection the editor already
- * reads, edits, formats, copies and cuts. Shift and a click in another block
- * reach it the same way. The caret, typing, IME and spelling stay the
- * browser's: nothing changes while the press stays in its own block.
- *
- * A press that moves before its block lifts (`src/drag.ts` lifts a block after
- * a still press) selects words, whichever way it first moves, and goes on
- * selecting into other blocks. A block lifted, the selection is left alone.
- */
 import { caretAt } from './placement'
 import { offsetIn, pointAt } from './render'
 
-/** How near the window's edge a press selecting across blocks scrolls it, in pixels. */
 const EDGE = 24
-/** What a press inside a block is for itself, as `src/drag.ts` has it. */
 const OWN = 'button, input, textarea, select, video, audio, .aa-caption, [data-aa-interactive]'
 
 type Point = { node: Node; offset: number }
 
 export const holdingAcross = (host: HTMLElement) => host.hasAttribute('data-aa-across')
 
-/** Each block its own editable element again, the selection having come back within one. */
 export function releaseAcross(host: HTMLElement) {
   if (!holdingAcross(host)) return
   host.removeAttribute('data-aa-across')
@@ -32,13 +15,6 @@ export function releaseAcross(host: HTMLElement) {
   for (const block of Array.from(host.children) as HTMLElement[]) if (block.contentEditable === 'inherit') block.contentEditable = 'true'
 }
 
-/**
- * A selection set from one place in the writing to another. Safari will not
- * hold a selection across two editable elements and clips it to the first, so
- * where a browser does that the editor is one editable element for as long as
- * the selection crosses blocks. Its keys are Aa's meanwhile, so the browser
- * edits nothing, and `releaseAcross` gives each block back its own.
- */
 export function selectFromTo(host: HTMLElement, selection: Selection, a: Point, f: Point) {
   selection.setBaseAndExtent(a.node, a.offset, f.node, f.offset)
   if (selection.focusNode === f.node && selection.anchorNode === a.node || !a.node.isConnected || !f.node.isConnected) return
@@ -48,7 +24,6 @@ export function selectFromTo(host: HTMLElement, selection: Selection, a: Point, 
   host.focus({ preventScroll: true })
   selection.setBaseAndExtent(a.node, a.offset, f.node, f.offset)
 }
-/** A place in the text kept as its block and its offset into the block's source, which outlives the block being drawn again. */
 type Place = { block: HTMLElement; offset: number }
 
 export function selectAcrossBlocks(host: HTMLElement, readOnly: () => boolean): () => void {
@@ -59,14 +34,12 @@ export function selectAcrossBlocks(host: HTMLElement, readOnly: () => boolean): 
     const block = (node?.nodeType === 1 ? node as Element : node?.parentElement)?.closest('.aa-block') as HTMLElement | null
     return block && block.parentElement === host ? block : null
   }
-  /** Where the pointer is in the writing: the block level with it, or the nearest, and the place in it nearest the pointer. */
   const placeAt = (x: number, y: number): Place | null => {
     const all = blocks()
     if (!all.length) return null
     const rects = all.map(block => block.getBoundingClientRect())
     let index = rects.findIndex(rect => y < rect.bottom)
     if (index < 0) index = all.length - 1
-    // Between two blocks, the nearer one.
     if (index > 0 && y < rects[index].top && rects[index].top - y > y - rects[index - 1].bottom) index--
     const block = all[index], rect = rects[index]
     if (y < rect.top) return { block, offset: 0 }
@@ -91,7 +64,6 @@ export function selectAcrossBlocks(host: HTMLElement, readOnly: () => boolean): 
     try { selectFromTo(host, selection, a, f) } finally { setting = false }
   }
 
-  /** The press selecting words: where it began, and, once it has reached another block, the selection it draws. */
   let press: { pointer: number; start: Place; words: boolean; anchor: Place | null; focus: Place | null; x: number; y: number } | null = null
   let frame = 0
 
@@ -104,7 +76,6 @@ export function selectAcrossBlocks(host: HTMLElement, readOnly: () => boolean): 
     const at = placeAt(event.clientX, event.clientY)
     if (!at) return
     if (event.shiftKey) {
-      // Shift and a click in another block: from where the selection began to here.
       const selection = window.getSelection()
       const anchor = selection?.rangeCount ? placeOf(selection.anchorNode, selection.anchorOffset) : null
       if (!anchor || anchor.block === at.block) return
@@ -126,14 +97,11 @@ export function selectAcrossBlocks(host: HTMLElement, readOnly: () => boolean): 
 
   const move = (event: PointerEvent) => {
     if (!press || event.pointerId !== press.pointer) return
-    // A block lifted, or a press let go somewhere the page never told: the press is over.
     if (!(event.buttons & 1) || host.hasAttribute('data-dragging')) { end(); return }
     press.x = event.clientX; press.y = event.clientY
     if (!press.anchor) {
       const at = placeAt(event.clientX, event.clientY)
       if (!at || at.block === press.start.block) return
-      // Reaching another block, the selection goes on from where the press began, or, for a double or
-      // triple press, from the start of the word or line the browser selected with it.
       const selection = window.getSelection()
       const begun = press.words && selection?.rangeCount ? placeOf(selection.anchorNode, selection.anchorOffset) : null
       press.anchor = begun?.block === press.start.block ? begun : press.start
@@ -142,15 +110,11 @@ export function selectAcrossBlocks(host: HTMLElement, readOnly: () => boolean): 
     scrollNearEdge()
   }
 
-  /** The browser's own selecting would pull the selection back into its block: while Aa draws it, the mouse is Aa's. */
   const mouse = (event: MouseEvent) => { if (press?.anchor && event.buttons & 1) event.preventDefault() }
-  /** A pointer press says nothing of how many clicks it is; the mouse's own does. */
   const many = (event: MouseEvent) => { if (press && event.detail > 1) press.words = true }
   const selectStart = (event: Event) => { if (press?.anchor) event.preventDefault() }
-  /** And should the browser set it anyway, it is set back. */
   const kept = () => { if (!setting && press?.anchor && press.focus) select(press.anchor, press.focus) }
 
-  /** Near the window's top or bottom, the page scrolls on, and the selection with it. */
   const scrollNearEdge = () => {
     if (frame || !press?.anchor) return
     const step = press.y < EDGE ? press.y - EDGE : press.y > window.innerHeight - EDGE ? press.y - (window.innerHeight - EDGE) : 0
@@ -185,7 +149,6 @@ export function selectAcrossBlocks(host: HTMLElement, readOnly: () => boolean): 
   }
 }
 
-/** What scrolls the editor: its nearest scrolling holder, or the page. */
 function scrollerOf(element: HTMLElement): Element | Window {
   for (let parent = element.parentElement; parent; parent = parent.parentElement) {
     const overflow = getComputedStyle(parent).overflowY

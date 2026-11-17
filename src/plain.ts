@@ -7,20 +7,12 @@ export type PlainEditorOptions = {
   value?: string
   readOnly?: boolean
   onChange?: (value: string) => void
-  /** What the empty field says. With `speak`, where the browser can listen, it says "Press space to speak, or …". */
   placeholder?: string
-  /**
-   * Space in the empty field listens, as a comment's reply does: the words
-   * heard are written in as they come, the caret a breathing dot after them;
-   * Escape stops, and any other key stops listening and types on.
-   */
   speak?: boolean
 }
 
-/** A single plain-text block, with native editing and Aa's rounded selection. */
 export function createPlainEditor(host: HTMLElement, options: PlainEditorOptions = {}) {
   const listening = new AbortController(), { signal } = listening
-  // Made in the host's own document, so the editor works in a frame too.
   const doc = host.ownerDocument
   drawStyles(host)
   const block = doc.createElement('div')
@@ -37,12 +29,10 @@ export function createPlainEditor(host: HTMLElement, options: PlainEditorOptions
   const offered = speaks ? word('Press space to speak, or {action}', { action: lower }) : options.placeholder ?? ''
   if (options.placeholder) host.setAttribute('aria-label', options.placeholder)
   const value = () => block.innerText
-  // The placeholder stands in the block while it has no words (a dot listening has none).
   const empty = () => host.toggleAttribute('data-empty', !value().trim())
   const say = (placeholder: string) => { if (placeholder) block.dataset.placeholder = placeholder; else delete block.dataset.placeholder }
   say(offered); empty()
 
-  // Listening, the caret is the prompt's breathing dot after the words heard, uneditable and without words of its own.
   let speaking: { stop(): void; abort(): void } | null = null
   const listen = () => {
     const before = value().trim()
@@ -61,7 +51,6 @@ export function createPlainEditor(host: HTMLElement, options: PlainEditorOptions
       end: failure => {
         speaking = null; breath?.stop(); dot.remove()
         delete host.dataset.listening; say(failure ?? offered); empty()
-        // The caret goes after the words heard, so writing goes on from there.
         const selection = doc.getSelection()
         if (doc.activeElement === block && selection) { selection.selectAllChildren(block); selection.collapseToEnd() }
       },
@@ -78,8 +67,6 @@ export function createPlainEditor(host: HTMLElement, options: PlainEditorOptions
       speaking.stop()
       return
     }
-    // A field can be slotted inside a native component. Browser Select All may
-    // collapse at that shadow boundary, so select the field's own text explicitly.
     const mac = /Mac|iPhone|iPad/.test(doc.defaultView?.navigator.platform ?? navigator.platform)
     if ((mac ? event.metaKey : event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'a') {
       event.preventDefault(); event.stopPropagation()
@@ -107,7 +94,6 @@ export function createPlainEditor(host: HTMLElement, options: PlainEditorOptions
       const editable = readOnly ? 'false' : 'plaintext-only'
       if (block.contentEditable !== editable) block.contentEditable = editable
     },
-    /** Whether it is listening now. */
     get listening() { return !!speaking },
     focus,
     destroy() {

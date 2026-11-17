@@ -5,7 +5,6 @@ export type AaEditorProps = Omit<HTMLAttributes<HTMLDivElement>, 'onChange' | 'o
 export type AaEditorRef = { readonly editor: Editor | null; focus(): void; undo(): boolean; redo(): boolean }
 const useClientLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
 
-/** Controlled Markdown without replacing Aa's DOM on each React render. */
 export const AaEditor = forwardRef<AaEditorRef, AaEditorProps>(function AaEditor(props, ref) {
   const { value = '', readOnly = false, placeholder = '', blockPlaceholder, onChange, onFiles, atoms, toolbar, commands, blockCommands, menus, drawEquation, correct, correcting = true, prompt, comments, ...attributes } = props
   const host = useRef<HTMLDivElement>(null)
@@ -25,7 +24,6 @@ export const AaEditor = forwardRef<AaEditorRef, AaEditorProps>(function AaEditor
       onChange: value => latest.current.onChange?.(value),
       onFiles: onFiles ? files => latest.current.onFiles?.(files) : undefined,
       correct: correct ? (text, context) => latest.current.correct!(text, context) : undefined,
-      // The latest prompt answers, as the latest onChange is told: a new function each render keeps the editor.
       prompt: prompt ? (said, context) => latest.current.prompt!(said, context) : undefined,
       correcting: latest.current.correcting !== false,
     })

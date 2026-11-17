@@ -1,15 +1,3 @@
-/**
- * A sheet from the foot of the screen, for touch: Design system 1's sheet
- * (ds1/overlay.css, the native frame `dialog.ds-overlay--sheet`, copied with
- * Sync 1), as wide as the screen up to 32 squares and as high as its rows up
- * to two squares below the top, with its handle, slid in from its edge and
- * swiped away (ds1/0-face/overlay-swipe.ts). Its title stands on the first
- * row with Cancel at the row's end; then its groups, each a label in the
- * muted ink on one square and rows one square high: the icon on the first
- * sixteen of its square, the words on the next square, and at the row's end
- * the Markdown that would write the same. A row chosen closes the sheet and
- * runs once it is away, so the editor has its focus back by then.
- */
 import { bindOverlaySwipe } from './ds1/0-face/overlay-swipe'
 import { iconElement } from './icons'
 import { word } from './words'
@@ -20,13 +8,10 @@ export type SheetOptions = {
   title: string
   nonModal?: boolean
   groups: readonly SheetGroup[]
-  /** Where the sheet is appended: the page's body, or the dialog the editor is in. */
   root: Element
-  /** Called once it has closed, with the row chosen, if any, before that row runs. */
   onClose?(chosen: SheetRow | null): void
 }
 
-/** How long the sheet takes to slide out, in milliseconds (ds1/overlay.css's exit), before it is taken out of the page. */
 const EXIT = 400
 
 export function openSheet(options: SheetOptions): () => void {
@@ -59,13 +44,11 @@ export function openSheet(options: SheetOptions): () => void {
     dialog.append(section)
   }
   cancel.addEventListener('click', () => dialog.close())
-  // A press on the backdrop, beside the sheet, puts it away.
   dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close() })
   const unbind = bindOverlaySwipe(dialog)
   dialog.addEventListener('close', () => {
     unbind()
     const row = chosen; chosen = null
-    // It slides out first; the row runs at once, the editor having its focus back.
     setTimeout(() => dialog.remove(), EXIT)
     options.onClose?.(row)
     row?.run()
@@ -79,7 +62,6 @@ export function openSheet(options: SheetOptions): () => void {
   }
   dialog.addEventListener('keydown', escape)
   dialog.addEventListener('close', () => dialog.removeEventListener('keydown', escape), { once: true })
-  // The sheet itself holds the focus at first, so no row or Cancel opens ringed; Tab reaches them.
   dialog.tabIndex = -1; dialog.focus()
   return () => { if (dialog.open) dialog.close(); else dialog.remove() }
 }

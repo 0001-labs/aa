@@ -1,11 +1,5 @@
 import { createSourceEditor, type SourceCommentsOptions } from './comments-editor'
 import { exportMarkdown, hasCommentSource } from './comments-markdown'
-/**
- * The editor: one editable element a block, each drawn from the document and
- * read back from the screen after every change, the way Notion's blocks are.
- * The browser types, spells and composes; Aa owns Enter, Backspace at an
- * edge, paste, marks, undo and the caret's way between blocks.
- */
 
 import { EQUATION, blockRuns, codeClosed, fencedAtom, linkAround, readPicture, writeColumns, writeTabs, type Block, type TextColor, type BackgroundColor, type CalloutColor } from './markdown'
 import { lineBreakIn } from './markdown'
@@ -37,62 +31,27 @@ export type EditorOptions = {
   value?: string
   readOnly?: boolean
   placeholder?: string
-  /**
-   * What an empty block shows while the caret is in it, such as "Type / for
-   * commands". Nothing unless it is given: an editor says nothing of its own over
-   * empty blocks. Given, an empty heading names its level too. Never without menus
-   * or in a read-only editor.
-   */
   blockPlaceholder?: string
-  /** Called after every change the person made, and every correction, with the document as Markdown. */
   onChange?: (value: string) => void
-  /** Handle Command/Ctrl+Enter when this editor is used as a composer. */
   onSubmit?: () => void
-  /** The atoms to read and draw; a picture unless told otherwise. */
   atoms?: readonly Atom[]
-  /** Inline DS1 illustrations, inserted with @button. Opt in for documentation. */
   partials?: boolean
-  /** Files pasted or dropped into the editor. Without it, they are ignored. */
   onFiles?: (files: File[]) => void
-  /** Keep touch formatting sheets modeless so the host page stays interactive. */
   nonModalSheets?: boolean
   toolbar?: boolean | readonly ToolbarAction[]
   commands?: readonly Command[]
   blockCommands?: readonly Command[]
   menus?: boolean
-  /** Same-flow block shuffling by pointer, keyboard and block commands. Defaults to true. */
   reordering?: boolean
-  /** Side/column destinations and external file-drop placement. Defaults to true; paste stays available. */
   placing?: boolean
   drawEquation?: (element: HTMLElement, source: string, display: boolean) => void | (() => void)
-  /**
-   * Corrects the person's words as they write, in place: Aa sends a block's
-   * Markdown once its words rest and puts the answer in, one step to undo.
-   * The product makes the call; without it, nothing is corrected.
-   */
   correct?: Corrector
-  /**
-   * Asks AI where the words are: Space in an empty block opens a prompt in a
-   * live colour (Space twice listens instead), Enter sends it, and the
-   * answer, Markdown, takes the empty block's place as one step to undo. A
-   * diagram's board asks it too, for its words written again. The product
-   * makes the call; without it, Space is a space.
-   */
   prompt?: Prompter
-  /** Whether `correct` starts on; `editor.correcting` turns it on and off. */
   correcting?: boolean
-  /**
-   * Comments on ranges of the text (`src/comments.ts`): the product's store
-   * of threads, people and permissions. Aa marks the commented words, keeps
-   * the anchors right as the text changes, and draws the threads in a popover
-   * at the words or in the store's `panel`. Without it, nothing is commented.
-   */
   comments?: CommentStore
-  /** Keep threads in editable Markdown; author identity and permissions belong to the host. */
   sourceComments?: SourceCommentsOptions
 }
 
-/** The comments from outside: open a thread, start one on the selection, close what is open. */
 export type EditorComments = {
   open(threadId: string): void
   start(): boolean
@@ -103,41 +62,28 @@ export type EditorComments = {
 export type Editor = {
   readonly element: HTMLElement
   value: string
-  /** Downloadable Markdown, with comment markers and metadata removed. */
   exportMarkdown(): string
   readOnly: boolean
   placeholder: string
   focus(): void
   blur(): void
-  /** Leave editing: clear owned selection and transient controls without changing the document. */
   dismiss(): void
-  /** Where the selection is, as offsets into `value`; null when it is not in the editor. */
   selection(): { start: number; end: number } | null
-  /** Put `text` in place of `value`'s characters from `start` to `end`, the caret after it, as one step to undo. */
   replace(start: number, end: number, text: string): void
   undo(): boolean
   redo(): boolean
   activeBlock(): { index: number; start: number; end: number; block: Block } | null
   selectBlocks(anchor: number, focus?: number): void
   format(mark: 'bold' | 'italic' | 'strike' | 'underline' | 'code' | 'link' | 'equation' | 'highlight'): void
-  /** Write the selected words in one of `TEXT_COLORS` (`<span color="red">`), or in the text's own colour with `null`. */
   color(color: TextColor | null): void
-  /** Put one of `BACKGROUND_COLORS` behind the selected words (yellow is the highlight, `==words==`), or none with `null`. */
   background(color: BackgroundColor | null): void
   turnInto(kind: TurnKind): void
   blockAction(action: 'delete' | 'duplicate' | 'up' | 'down'): void
-  /** Move `count` blocks from `from` so the first stands at `to` once they have left; they stay selected, the editor focused. */
   moveBlock(from: number, to: number, count?: number): void
-  /** Runtime movement switches; disabling either cancels an active gesture. */
   reordering: boolean
   placing: boolean
   indent(direction: -1 | 1): void
   toggle(open?: boolean): void
-  /**
-   * Give the callout the caret is in (or the one at `index`) an icon, an emoji
-   * or a picture's address (null takes it away), or a colour of `CALLOUT_COLORS`
-   * (null the default grey): its brackets are written again, one step to undo.
-   */
   callout(head: { icon?: string | null; color?: CalloutColor | null }, index?: number): void
   table(action: TableAction): void
   insertFile(file: File): void
@@ -145,30 +91,17 @@ export type Editor = {
   stats(): { words: number; characters: number; blocks: number }
   find(query: string, caseSensitive?: boolean): { start: number; end: number }[]
   selectRange(start: number, end?: number): void
-  /** The words from `start` to `end`, offsets into the Markdown, as a range in the page: to stand something over them. */
   rangeOf(start: number, end: number): Range | null
   transaction(action: () => void): void
   setHistoryProvider(provider: { undo(): boolean; redo(): boolean } | null): void
-  /** Whether the words are corrected as they are written; always false without `correct`. */
   correcting: boolean
-  /**
-   * Ask AI about the selected words, from the bar over them: the answer takes
-   * their place as one step to undo, and stays selected. False with nothing
-   * selected, no `prompt`, or no answer.
-   */
   askAbout(said: string): Promise<boolean>
-  /** The comments, where the editor has a `comments` store. */
   readonly comments?: EditorComments
   destroy(): void
 }
 
 type Selection2 = { anchor: Pos; focus: Pos }
 
-/**
- * The smallest replacement that turns `before` into `after`, the caret standing
- * at `caret` in `after`: what was typed ends at the caret, which settles where
- * in a row of like characters it went (a star typed beside bold's stars).
- */
 export function textChange(before: string, after: string, caret: number): { from: number; to: number; text: string } {
   let tail = 0
   const tailMost = Math.min(before.length, after.length - Math.min(caret, after.length))
@@ -179,7 +112,6 @@ export function textChange(before: string, after: string, caret: number): { from
   return { from: head, to: before.length - tail, text: after.slice(head, after.length - tail) }
 }
 
-/** Asking AI and correction, on their own: a page that uses neither never loads them. */
 const assist = lazy(() => import('./assist'))
 export const loadAssist = assist.get
 
@@ -216,7 +148,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
       const target = elements()[index]
       if (!target) return
       target.scrollIntoView({ block: 'start', behavior: 'instant' })
-      // Read-only headings can receive focus without becoming editable.
       if (readOnly) target.tabIndex = -1
       target.focus({ preventScroll: true })
       if (!readOnly) {
@@ -243,7 +174,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     element.querySelectorAll<HTMLElement>('.aa-caption').forEach(caption => caption.contentEditable = readOnly ? 'false' : 'true')
     return element
   }
-  /** Stop the atoms that are no longer on the page. */
   const sweep = (all = false) => {
     for (const [element, stop] of drawn) {
       if (!all && host.contains(element)) continue
@@ -255,7 +185,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     element.dataset.readonly = String(readOnly)
     renderBlock(element, block, reveal, atoms, drawAtom, decorationsFor(block))
   }
-  /** The decorations a block shows, in its own offsets. */
   const decorationsFor = (block: Block): Decoration[] => {
     if (!decorations.length) return []
     const index = blocks.indexOf(block)
@@ -266,11 +195,9 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
 
   host.classList.add('aa')
   host.toggleAttribute('data-block-hints', !!blockPlaceholder)
-  // An empty heading's "Heading 2" is drawn by aa.css; its word follows the page's language.
   if (word('Heading') !== 'Heading') host.style.setProperty('--aa-heading-word', JSON.stringify(word('Heading')))
   host.setAttribute('role', 'textbox')
   host.setAttribute('aria-multiline', 'true')
-  /** What a screen reader is told beside the text: whether it can be changed, and the placeholder. */
   const describe = () => {
     host.setAttribute('aria-readonly', String(readOnly))
     if (placeholder) host.setAttribute('aria-placeholder', placeholder)
@@ -278,25 +205,11 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
   }
   describe()
 
-  /**
-   * The blocks' elements. Reading them out of the live collection takes
-   * longer than everything else a key does in a long document, and a key asks
-   * several times, so they are kept until a block comes or goes. Anything else
-   * that changes them is seen by the observer.
-   */
   let children: HTMLElement[] | null = null
   const elements = () => children ??= Array.from(host.children) as HTMLElement[]
   const blockChanges = new window.MutationObserver(() => { children = null })
   blockChanges.observe(host, { childList: true })
 
-  /**
-   * A block's element, drawn. Given the element it replaces, its atoms come
-   * along first, so an atom drawn whole that edits itself (columns, tabs, a
-   * diagram's board, the ones marked data-aa-interactive) and hands a change
-   * back is kept with its editors rather than drawn anew (renderBlock keeps an
-   * atom whose source is unchanged). A picture is drawn again, its grip's
-   * width with it.
-   */
   const makeElement = (block: Block, previous?: HTMLElement): HTMLElement => {
     const element = document.createElement('div')
     element.contentEditable = readOnly ? 'false' : 'true'
@@ -305,20 +218,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     return element
   }
 
-  /**
-   * An empty document shows the product's placeholder; an empty paragraph
-   * with the caret in it says how to reach the styles.
-   */
-  // The selection is read in the body, never as a default parameter: a product
-  // bundling the built aa.js with Rolldown (Vite+) binds a default that calls a
-  // function declared later in the same `let` to a same-named outer function,
-  // and the editor throws as it draws.
-  /**
-   * The caret at a sentence's end in a paragraph or a bullet, as English sets
-   * one: after its full stop, question or exclamation mark and one space,
-   * nothing after it; or in a bullet with nothing written yet. There Space
-   * asks AI to go on, where the product answers prompts.
-   */
   const atSentence = (selection: Selection2 | null): boolean => {
     if (!selection || !options.prompt || readOnly || selected || composing || comparePos(selection.anchor, selection.focus) !== 0) return false
     const block = blocks[selection.focus.block]
@@ -327,7 +226,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     return (block.kind === 'paragraph' || block.kind === 'bullet') && /[^\s][.!?]["”’)]? $/.test(block.source)
   }
 
-  // Only the block with the caret ever says anything, so only it and the one that last did are touched.
   let saying: HTMLElement | null = null, hinting: HTMLElement | null = null
   const showPlaceholder = (selection?: Selection2 | null) => {
     if (selection === undefined) selection = readSelection()
@@ -340,14 +238,12 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     if (saying && saying !== element) delete saying.dataset.placeholder
     saying = element ?? null
     if (element && element.dataset.placeholder !== text) element.dataset.placeholder = text
-    // At a sentence's end, only the AI is offered, never the commands.
     const hinted = sentence >= 0 ? host.children[sentence] as HTMLElement | undefined : undefined
     if (hinting && hinting !== hinted) delete hinting.dataset.hint
     hinting = hinted ?? null
     if (hinted) hinted.dataset.hint = word('Press space for AI')
   }
 
-  /** Each block from `from` to `to` told what stands before it, which is what its spacing depends on. */
   const spaceBlocks = (from: number, to: number) => {
     const els = elements()
     for (let index = from; index <= to && index < els.length; index++) {
@@ -364,13 +260,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     sweep()
   }
 
-  /**
-   * Bring the DOM to the new blocks, touching only the blocks that changed.
-   * A block that is still one block keeps its element, so the focus, a phone's
-   * keyboard and the browser's spelling stay with it; one the browser has
-   * already typed the same words into is not drawn at all. True when nothing
-   * had to be drawn, so the caret is where the browser left it.
-   */
   const syncDom = (next: Block[]): boolean => {
     const old = blocks
     const els = elements()
@@ -379,7 +268,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     let endOld = old.length, endNew = next.length
     while (endOld > start && endNew > start && old[endOld - 1] === next[endNew - 1]) { endOld--; endNew-- }
     blocks = next
-    // The same number of blocks changed as were there: each keeps its element, and its atoms, and the focus in one of them with its selection.
     const same = endOld - start === endNew - start
     let untouched = same
     const selection = document.getSelection()
@@ -388,9 +276,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
       ? { focused, ...(selection?.rangeCount ? { anchorNode: selection.anchorNode, anchorOffset: selection.anchorOffset, focusNode: selection.focusNode, focusOffset: selection.focusOffset } : {}) }
       : null
     if (same) {
-      // A block that moved keeps its element and takes it along, so whatever holds the element (a drag
-      // landing on it, the focus, its atoms) follows the block, and nothing is drawn again for a move.
-      // Only what is new in the range (a list renumbered, words changed) takes a spare element and is drawn.
       const range = old.slice(start, endOld), used = new Set<number>()
       const kept = next.slice(start, endNew).map(block => { const at = range.findIndex((was, index) => was === block && !used.has(index)); if (at >= 0) used.add(at); return at })
       const spare = range.map((_, index) => index).filter(index => !used.has(index))
@@ -420,7 +305,7 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     if (saved && host.contains(saved.focused) && document.activeElement !== saved.focused) {
       saved.focused.focus({ preventScroll: true })
       if (saved.anchorNode && saved.focusNode && saved.focused.contains(saved.focusNode)) {
-        try { selection!.setBaseAndExtent(saved.anchorNode, saved.anchorOffset!, saved.focusNode, saved.focusOffset!) } catch { /* the nodes moved on */ }
+        try { selection!.setBaseAndExtent(saved.anchorNode, saved.anchorOffset!, saved.focusNode, saved.focusOffset!) } catch {}
       }
     }
     updateContents()
@@ -430,8 +315,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     return untouched
   }
 
-  // ----- the selection -----
-
   const blockIndexOf = (node: Node | null): number => {
     const element = node?.nodeType === 1 ? node as HTMLElement : node?.parentElement ?? null
     const block = element?.closest('.aa-block')
@@ -439,7 +322,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     return elements().indexOf(block as HTMLElement)
   }
 
-  /** A caption, or an atom that edits itself where it is drawn (a diagram's board), has the keys: the caret is not the editor's. */
   const ownControl = () => !!document.activeElement?.closest?.('.aa-caption, [data-aa-interactive]')
   let lastRead: { blocks: readonly Block[]; anchorNode: Node; anchorOffset: number; focusNode: Node; focusOffset: number; read: Selection2 } | null = null
   const readSelection = (): Selection2 | null => {
@@ -450,7 +332,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     }
     const selection = window.getSelection()
     if (!selection || !selection.rangeCount || !selection.anchorNode || !selection.focusNode) return null
-    // A key reads the selection many times. The same points in the same document are the same offsets.
     const { anchorNode, anchorOffset, focusNode, focusOffset } = selection
     if (lastRead && lastRead.blocks === blocks && lastRead.anchorNode === anchorNode && lastRead.anchorOffset === anchorOffset && lastRead.focusNode === focusNode && lastRead.focusOffset === focusOffset) return lastRead.read
     const a = blockIndexOf(anchorNode), f = blockIndexOf(focusNode)
@@ -485,7 +366,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     return { from: index === a.block ? a.offset : 0, to: index === b.block ? b.offset : blocks[index].source.length }
   }
 
-  /** Draw again every block whose drawing changed with the selection. Only the selected blocks and those that last were can have. */
   const revealed = new Set<HTMLElement>()
   const applyReveal = (selection?: Selection2 | null) => {
     if (selection === undefined) selection = readSelection()
@@ -514,11 +394,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     handToAtom(selection)
   }
 
-  /**
-   * The caret come into a block an atom draws whole and changes itself (a
-   * diagram's board) is that atom's: it takes the keys, and gives them back
-   * in `aa-atom-leave`.
-   */
   const handToAtom = (selection: Selection2 | null) => {
     if (!selection || readOnly || selected || comparePos(selection.anchor, selection.focus) !== 0) return
     const index = selection.focus.block
@@ -526,9 +401,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     elements()[index]?.querySelector<HTMLElement>('[data-aa-interactive]')?.focus({ preventScroll: true })
   }
 
-  // ----- offsets into the Markdown -----
-
-  /** What stands between two blocks in the Markdown: a line break between bullets, a blank line otherwise. */
   const gap = (index: number) => blocks[index].kind === 'bullet' && blocks[index + 1]?.kind === 'bullet' ? 1 : 2
   const offsetOf = (pos: Pos) => {
     let at = 0
@@ -540,25 +412,20 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     for (let i = 0; i < blocks.length; i++) {
       const end = at + blocks[i].source.length
       if (offset <= end || i === blocks.length - 1) return { block: i, offset: Math.max(0, Math.min(offset - at, blocks[i].source.length)) }
-      // An offset between two blocks belongs to the end of the first.
       if (offset < end + gap(i)) return { block: i, offset: blocks[i].source.length }
       at = end + gap(i)
     }
     return { block: 0, offset: 0 }
   }
 
-  // ----- changes -----
-
   const snapshot = (anchor: Pos, focus: Pos): Snapshot => ({ blocks, anchor, focus })
 
-  /** A change kept for undo and told to the product. */
   const recorded = (anchor: Pos, focus: Pos, kind: ChangeKind) => {
     history.record(snapshot(anchor, focus), kind)
     options.onChange?.(toMarkdown(blocks))
     host.dispatchEvent(new Event('aa-change'))
   }
 
-  /** A block changed from where it is drawn: the caret stays out of it, and it is a step of its own to undo. */
   const writeBlock = (index: number, next: Block[]) => {
     clearBlocks()
     syncDom(renumber(next))
@@ -572,7 +439,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     const numbered = renumber(next)
     const adjust = (pos: Pos) => ({ ...pos, offset: Math.max(0, pos.offset + numbered[pos.block].prefix - next[pos.block].prefix) })
     anchor = adjust(anchor); focus = adjust(focus)
-    // The browser's own typing left the caret right where it belongs: setting it again would only wake everything that listens for it.
     const drawn = !syncDom(numbered)
     const now = drawn ? null : readSelection()
     if (drawn || !now || comparePos(now.anchor, anchor) !== 0 || comparePos(now.focus, focus) !== 0) setSelection(anchor, focus)
@@ -587,7 +453,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
 
   const restore = (state: Snapshot) => {
     const focused = host.contains(document.activeElement)
-    // Undone on a diagram's board, the board keeps the keys: the change is drawn again, not opened as words.
     const onBoard = !!document.activeElement?.closest?.('[data-aa-interactive]')
     clearBlocks()
     syncDom(state.blocks)
@@ -604,19 +469,12 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
   const undo = () => { if (readOnly) return false; correction?.undoing(); if (historyProvider) return historyProvider.undo(); const state = history.undo(); if (state) restore(state); return !!state }
   const redo = () => { if (readOnly) return false; correction?.stop(); if (historyProvider) return historyProvider.redo(); const state = history.redo(); if (state) restore(state); return !!state }
 
-  /**
-   * What the next letters typed wear beyond what stands before the caret: ⌘B
-   * with nothing selected, or a space typed at bold's end, which is written
-   * outside the bold though the next word goes on in it. It stays only while
-   * the caret does.
-   */
   let carry: (Carry & { block: Block; offset: number }) | null = null
   const carrying = (anchor: Pos, focus: Pos, change: Carry | undefined) => {
     if (!change || comparePos(anchor, focus) !== 0) return
     carry = { ...change, block: blocks[focus.block], offset: focus.offset }
   }
 
-  /** The block the browser just changed, read back into the document. */
   const readBack = (element: HTMLElement) => {
     const index = elements().indexOf(element)
     if (index < 0) return
@@ -626,7 +484,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     if (text === old.source) return
     const kind: ChangeKind = text.length < old.source.length ? 'delete' : 'type'
     const selection = readSelection()
-    // The browser changed letters. Its change, found exactly, goes through the same door as every other, so a pair it parted is kept.
     const held = carry?.block === old ? carry : null
     carry = null
     const change = textChange(old.source, text, selection?.focus.block === index ? selection.focus.offset : text.length)
@@ -641,7 +498,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     commit(next, anchor, focus, kind)
   }
 
-  /** An offset into the text a block became, as a position in the blocks it was read into. */
   const mapOffset = (next: Block[], index: number, last: Pos, text: string, offset: number): Pos => {
     let at = 0
     for (let i = index; i <= last.block; i++) {
@@ -659,14 +515,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     carrying(caret, caret, carried)
   }
 
-  // ----- correction -----
-
-  /**
-   * A block's words corrected, put in as an edit from outside: the block is
-   * drawn again in its own element and no other, the caret and focus stay
-   * among the same words, it is a step of its own to undo, and the words it
-   * changed shimmer once.
-   */
   const shimmers = new Set<() => void>()
   const correctBlock = (index: number, source: string, shift: (offset: number) => number, changed: readonly [number, number][]) => {
     const selection = readSelection(), focused = host.contains(document.activeElement)
@@ -679,7 +527,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     draw(elements()[index], blocks[index], revealFor(index, selection && { anchor, focus }))
     updateContents()
     sweep()
-    // Put back only where it was drawn away, and only while the editor has the focus, which setting a selection could otherwise take.
     const touched = !!selection && Math.min(selection.anchor.block, selection.focus.block) <= index && Math.max(selection.anchor.block, selection.focus.block) >= index
     if (touched && focused) setSelection(anchor, focus)
     const stop = shimmer(elements()[index], changed)
@@ -689,7 +536,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     host.dispatchEvent(new CustomEvent('aa-change', { detail: { correction: true } }))
   }
   const spellcheck = host.getAttribute('spellcheck')
-  /** Correcting, the browser's own marks and suggestions are left out: the words are corrected, not underlined. */
   const markSpelling = (on: boolean) => { if (on) host.setAttribute('spellcheck', 'false'); else if (spellcheck === null) host.removeAttribute('spellcheck'); else host.setAttribute('spellcheck', spellcheck) }
   if (options.prompt || options.correct) void assist.get()
   let correction = null as Correction | null
@@ -707,19 +553,11 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     }, options.correct!, correcting)
   })
 
-  // ----- events -----
-
-  /**
-   * Backspace or Delete with the caret on a block's edge: a heading's, bullet's
-   * or quote's prefix comes off first, then the block joins its neighbour. A
-   * table cell's edge holds. True when the key is taken here.
-   */
   const removeTable = (index: number) => {
     const pos = { block: index, offset: 0 }
     commit([...blocks.slice(0, index), { kind: 'paragraph' as const, source: '', prefix: 0 }, ...blocks.slice(index + 1)], pos, pos, 'edit')
   }
 
-  /** Every cell of a table selected: pressing Backspace or Delete takes the table rather than emptying it. */
   const deleteTable = (selection: Selection2): boolean => {
     const [a, b] = order(selection.anchor, selection.focus)
     if (a.block !== b.block || blocks[a.block].kind !== 'table') return false
@@ -749,7 +587,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     if (block.kind === 'table') {
       const rows = tableRows(block.source), cell = rows.flat().find(each => a.offset >= each.from && a.offset <= each.to)
       if (!cell || a.offset !== (direction === 'backward' ? cell.from : cell.to)) return false
-      // A row with nothing in it goes, and a table with nothing in it goes whole. A cell's edge holds otherwise.
       const blank = (row: readonly { text: string }[]) => row.every(each => !each.text.trim())
       const row = rows.findIndex(each => each.includes(cell))
       if (rows.every(blank)) removeTable(a.block)
@@ -761,7 +598,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
       }
       return true
     }
-    // A block's edge is where its words end: a caret against bold at the start of a line stands after hidden stars, and Backspace there must still work.
     const edges = isWritten(block) ? wordEdges(block, atoms) : { start: 0, end: block.source.length }
     if (direction === 'backward') {
       if (a.offset <= Math.max(block.prefix, edges.start)) {
@@ -792,19 +628,13 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     const spanning = a.block !== b.block
     const collapsed = !spanning && a.offset === b.offset
     const block = blocks[a.block]
-    // A phone's keyboard may say the Space in beforeinput alone, its keydown unnamed: it asks AI as the key does.
     if (type === 'insertText' && (event.data === ' ' || event.data === '\u00a0') && options.prompt && collapsed && askFromSpace(selection)) { event.preventDefault(); return }
     if (block.kind === 'table') {
       const cell = cellAt(block.source, a.offset)
       if (cell && collapsed && ((type === 'deleteContentBackward' && a.offset === cell.from) || (type === 'deleteContentForward' && a.offset === cell.to))) { event.preventDefault(); return }
-      // Typed over several cells, the browser would take the cells it crosses with it.
       if (!collapsed && !spanning && type === 'insertText' && !inOneCell(block.source, a.offset, b.offset)) { event.preventDefault(); insert(selection, event.data ?? ''); return }
     }
     switch (type) {
-      // Enter is handled on keydown, where Shift can be read. A line break
-      // arriving here came some other way (a keyboard that composes, say) and
-      // is Enter: the block is plain text to the browser, so it never says
-      // insertParagraph.
       case 'insertParagraph':
       case 'insertLineBreak':
         event.preventDefault()
@@ -863,7 +693,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     if (element && element.parentElement === host) readBack(element)
   }
 
-  /** Enter: the block ends here and the next begins; with Shift, a line break within it. */
   const enter = (selection: Selection2, soft = false) => {
     if (blocks[selection.focus.block].kind === 'table') {
       const index = selection.focus.block
@@ -880,7 +709,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
       commit(next, pos, pos, 'edit'); return
     }
     if (blocks[selection.focus.block].kind === 'callout' && !soft) { insert(selection, '\n> '); return }
-    // Shift-Enter breaks the line inside the block, written as the block writes one; a heading holds none.
     if (soft) { const line = lineBreakIn(blocks[selection.focus.block]); if (line) insert(selection, line); return }
     const [a, b] = order(selection.anchor, selection.focus)
     let current = blocks, pos = a
@@ -891,7 +719,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
 
   const wrap = (selection: Selection2, delimiter: string, closing = delimiter) => {
     const mark = markOf(delimiter, closing)
-    // With nothing selected a mark waits for the next letters, rather than writing `****` into the line.
     if (mark && delimiter !== '[' && comparePos(selection.anchor, selection.focus) === 0) {
       const { block, offset } = selection.focus
       const held = carry?.block === blocks[block] && carry.offset === offset ? carry : null
@@ -937,17 +764,9 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     return element?.getBoundingClientRect() ?? null
   }
 
-  /** How far a view must move to show `start`–`end`: nothing while it is in view, the start first when it does not fit. */
   const nearest = (start: number, end: number, viewStart: number, viewEnd: number) =>
     start < viewStart ? start - viewStart : end > viewEnd ? Math.min(end - viewEnd, start - viewStart) : 0
 
-  /**
-   * Keep the caret on screen after Aa moves it itself, as the browser does
-   * after its own typing: each box that scrolls, then the page, moves just far
-   * enough to show it, and nothing moves while it is in view. Only while the
-   * editor has the focus, or had it when the change began, since a block
-   * drawn again can take the focus with it.
-   */
   const keepCaretInView = (focused = host.contains(document.activeElement)) => {
     if (!focused) return
     const rect = caretRect()
@@ -969,7 +788,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
       top -= box.scrollTop - fromTop; bottom -= box.scrollTop - fromTop
       left -= box.scrollLeft - fromLeft; right -= box.scrollLeft - fromLeft
     }
-    // The visual viewport, so a phone's keyboard does not cover the caret.
     const view = window.visualViewport
     const viewTop = view?.offsetTop ?? 0, viewLeft = view?.offsetLeft ?? 0
     const dy = nearest(top, bottom, viewTop, viewTop + (view?.height ?? window.innerHeight))
@@ -977,7 +795,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     if (dx || dy) window.scrollBy({ top: dy, left: dx, behavior: 'instant' })
   }
 
-  /** Put the caret in a block at the point under `x`, on its first or last line. */
   const placeAt = (index: number, x: number, edge: 'top' | 'bottom') => {
     const element = elements()[index]
     const rect = element.getBoundingClientRect()
@@ -989,7 +806,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     keepCaretInView()
   }
 
-  /** Where writing starts in a block: after its prefix. */
   const startOf = (index: number) => {
     const block = blocks[index]
     return block.kind === 'code' || block.kind === 'divider' ? 0 : block.prefix
@@ -1051,8 +867,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     if (!selection) return
     const key = event.key.toLowerCase()
     plainPaste = false
-    // A selection across blocks is the editor's, whichever browser: Safari keeps
-    // its typing inside the first block, and would leave the rest selected and whole.
     const across = selection.anchor.block !== selection.focus.block
     if (across && !selected && !mod && !event.ctrlKey) {
       if (event.key === 'Backspace' || event.key === 'Delete') { event.preventDefault(); insert(selection, ''); return }
@@ -1062,14 +876,10 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     if (mod && event.shiftKey && key === 'v') { plainPaste = true; return }
     if (mod && event.shiftKey && !event.altKey && key === 'm' && comments) { event.preventDefault(); comments.start(); return }
     if (event.key === ' ' && options.prompt && !mod && !event.altKey && !event.shiftKey && !selected && comparePos(selection.anchor, selection.focus) === 0 && askFromSpace(selection)) { event.preventDefault(); return }
-    // Safari sends no beforeinput for Backspace or Delete with nothing to
-    // delete inside the block (at the start of an empty block, say), so the
-    // keys that cross a block's edge are taken here too.
     if ((event.key === 'Backspace' || event.key === 'Delete') && !selected && !mod && !event.altKey && !event.shiftKey) {
       const direction = event.key === 'Backspace' ? 'backward' : 'forward'
       if (deleteAtom(selection, direction) || deleteAtEdge(selection, direction)) { event.preventDefault(); return }
     }
-    // ⌘A selects words, as a word processor does: the block's (a table cell's), then all of the writing. Never the blocks themselves.
     if (mod && key === 'a' && !event.altKey) {
       event.preventDefault()
       const index = selection.focus.block, block = blocks[index]
@@ -1083,7 +893,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
       if (!all) { setSelection({ block: index, offset: from }, { block: index, offset: to }); applyReveal(); return }
       const end = { block: last, offset: blocks[last].source.length }
       setSelection({ block: 0, offset: startOf(0) }, end)
-      // A table at either end cannot hold its edge as words: then all the blocks are selected instead.
       const read = readSelection(), [first, final] = read ? order(read.anchor, read.focus) : []
       if (!first || !final || first.block !== 0 || first.offset > startOf(0) || comparePos(final, end) !== 0) selectBlocks(0, last)
       else applyReveal()
@@ -1244,7 +1053,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
       const rect = element.getBoundingClientRect(), style = getComputedStyle(element)
       const x = event.clientX - rect.left, y = event.clientY - rect.top, padding = parseFloat(style.paddingLeft)
       if (block.box) {
-        // A press on a box's icon square (the square before the words on its first line; the padding's own square without an icon) asks for its icon: the controls open the choice.
         const square = parseFloat(style.paddingTop) || padding
         if (x >= padding - square && x < padding && y >= square && y < 2 * square) {
           event.preventDefault()
@@ -1263,7 +1071,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     apply(toggleBox(blocks, index))
   }
 
-  /** Each block's decorations in its own offsets, only those that reach it, in one pass. */
   const shownDecorations = (): string[] => {
     let at = 0
     return blocks.map((block, index) => {
@@ -1272,7 +1079,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
       return JSON.stringify(decorations.filter(range => range.from <= to && range.to >= from).map(range => ({ ...range, from: range.from - from, to: range.to - from })))
     })
   }
-  /** Draw again the blocks whose decorations are not what they were, and no others. */
   let pendingDecorations: string[] | null = null
   const redecorate = (before: string[]) => {
     pendingDecorations = null
@@ -1289,7 +1095,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     sweep()
   }
 
-  // A placeholder would stand over the words being composed in an empty block.
   const onCompositionStart = (event: CompositionEvent) => { composing = true; const element = (event.target as HTMLElement | null)?.closest?.('.aa-block') as HTMLElement | null; if (element) delete element.dataset.placeholder }
   const onCompositionEnd = (event: CompositionEvent) => {
     composing = false
@@ -1299,12 +1104,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     if (pendingDecorations) redecorate(pendingDecorations)
   }
   const onSelectionChange = () => { if (!destroyed && !composing && !settingSelection && !ownControl() && !(window.getSelection()?.anchorNode?.parentElement?.closest('.aa-caption'))) { if (carry) { const at = readSelection(); if (!at || at.focus.offset !== carry.offset || at.anchor.offset !== carry.offset || blocks[at.focus.block] !== carry.block) carry = null } if (holdingAcross(host) && !selected) { const at = readSelection(); if (at && at.anchor.block === at.focus.block) setSelection(at.anchor, at.focus) } applyReveal(); showPlaceholder(); host.dispatchEvent(new Event('aa-selectionchange')); correction?.moved() } }
-  /**
-   * An atom that edits itself where it is drawn (a diagram's board) hands
-   * back its block's whole new source in `aa-atom-change`. The block is
-   * written again as one step of undo, and the caret stays where it was, so
-   * a diagram changed on its board is not opened as words.
-   */
   const onAtomChange = (event: Event) => {
     const source = (event as CustomEvent<{ source?: unknown }>).detail?.source
     const element = (event.target as HTMLElement | null)?.closest?.('.aa-block') as HTMLElement | null
@@ -1321,7 +1120,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     const at = kept ? clamp(kept.focus) : { block: Math.min(index, blocks.length - 1), offset: 0 }
     recorded(at, at, 'edit')
   }
-  /** A picture sized on its grip: its own source within its block written again, as one step of undo. */
   const onAtomSource = (event: Event) => {
     const source = (event as CustomEvent<{ source?: unknown }>).detail?.source
     const atom = (event.target as HTMLElement | null)?.closest?.('.aa-atom') as HTMLElement | null
@@ -1333,13 +1131,11 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     atom.dataset.source = source
     const next = [...blocks]
     next[index] = { ...blocks[index], source: readBlock(element) }
-    // The same picture at another width: kept, so it never flashes as it loads again.
     const { width } = readPicture(source)
     if (width) { atom.dataset.width = String(width); atom.style.setProperty('--aa-picture-width', String(width)) }
     else { delete atom.dataset.width; atom.style.removeProperty('--aa-picture-width') }
     writeBlock(index, replaceRange(blocks, { block: index, offset: 0 }, { block: index, offset: blocks[index].source.length }, next[index].source).blocks)
   }
-  /** An atom that had the keys gives them back: the caret goes on to the start of the block after it, or back to the end of the one before. */
   const onAtomLeave = (event: Event) => {
     const forward = (event as CustomEvent<{ forward?: unknown }>).detail?.forward !== false
     const element = (event.target as HTMLElement | null)?.closest?.('.aa-block') as HTMLElement | null
@@ -1351,21 +1147,16 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     elements()[index].focus({ preventScroll: true })
     setSelection(pos); applyReveal({ anchor: pos, focus: pos }); keepCaretInView()
   }
-  // ----- asking AI -----
 
   let asking: OpenPrompt | null = null
-  /** What the last answer changed, marked to be seen and taken back. */
   let marks: Marks | null = null
   let comments: CommentsView | null = null
-  /** The blocks a prompt is about: its section, from the heading over it to the next, itself left out. */
   const sectionOf = (index: number): number[] => {
     let first = index, last = index
     while (first > 0 && blocks[first].kind !== 'heading') first--
     while (last + 1 < blocks.length && blocks[last + 1].kind !== 'heading') last++
     return Array.from({ length: last - first + 1 }, (_, at) => first + at).filter(at => at !== index && blocks[at].source.trim())
   }
-  /** A prompt over an empty block; its answer takes the block's place. */
-  /** Where the caret is drawn: its own box, or, where a browser gives none at a line's end, just after the last character. */
   const caretBox = (): DOMRect | undefined => {
     const selection = window.getSelection()
     if (!selection?.rangeCount) return undefined
@@ -1378,7 +1169,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     const box = last.getClientRects()[0]
     return box ? new DOMRect(box.right, box.top, 0, box.height) : undefined
   }
-  /** Space in an empty paragraph, or after a sentence, asks AI. */
   const askFromSpace = (selection: Selection2): boolean => {
     const { block: index } = selection.focus, block = blocks[index]
     const empty = block.kind === 'paragraph' && !block.source
@@ -1388,9 +1178,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
   }
   const ask = (index: number, inline = false) => { assist.when(({ openPrompt }) => {
     const element = elements()[index], block = blocks[index], written = block.source
-    // Within a paragraph the prompt goes on from the caret, after the sentence's end, as the paragraph's
-    // own words would: as wide as its writing, on its lines, the first line starting at the caret and
-    // the lines after it at the paragraph's edge.
     const caret = inline ? caretBox() : undefined
     const box = element.getBoundingClientRect(), style = getComputedStyle(element)
     const start = element.clientLeft + (parseFloat(style.paddingLeft) || 0), end = (parseFloat(style.paddingRight) || 0) + (parseFloat(style.borderRightWidth) || 0)
@@ -1403,7 +1190,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
       indent: dx,
       type: element,
       placeholder: inline ? word('Ask AI or press space to speak') : undefined,
-      // The block is as tall as the prompt in it, so the blocks under it move down as it grows.
       grow: height => { element.style.minHeight = height ? `${dy + height}px` : '' },
       about: () => sectionOf(blocks.indexOf(block)).map(at => elements()[at]),
       send: async (prompt, signal) => {
@@ -1412,12 +1198,10 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
           kind: 'writing', signal,
           text: toMarkdown(sectionOf(at).map(each => blocks[each])),
           before: toMarkdown(blocks.slice(0, at)), after: toMarkdown(blocks.slice(at + 1)),
-          // The whole document, so a request about any of it (a title, a box, a diagram) can be done where it stands.
           document: toMarkdown(blocks.map(each => each === block ? { ...each, source: inline ? `${each.source}${PROMPT_HERE}` : PROMPT_HERE } : each)),
         })
         const now = blocks.indexOf(block)
         if (destroyed || readOnly || now < 0 || block.source !== (inline ? written : '')) throw new Error(word('Not answered'))
-        // The room kept for the prompt goes before the answer is drawn, so no gap is left.
         element.style.minHeight = ''
         const done = applyAnswer(now, answer, inline)
         if (!done) throw new Error(word('Not answered'))
@@ -1433,16 +1217,10 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
       },
     })
   }) }
-  /**
-   * The whole document as an answer has it: what changed is drawn again, the
-   * rest stays the same blocks, as one change and one step to undo; the
-   * caret goes where the prompt stood, after anything written there.
-   */
   const applyDocument = (at: number, document: string, inline = false): { caret: number } | null => {
     const text = document.replace(/\r\n?/g, '\n')
     const here = text.indexOf(PROMPT_HERE)
     const head = here < 0 ? null : text.slice(0, here).trimEnd()
-    // Within a line the marker is only taken out; on a line of its own, its line goes.
     const markdown = (here < 0 ? text : inline ? text.slice(0, here) + text.slice(here + PROMPT_HERE.length) : `${text.slice(0, here).trimEnd()}\n\n${text.slice(here + PROMPT_HERE.length).trimStart()}`).trim()
     if (markdown === toMarkdown(inline ? blocks : blocks.filter((_, index) => index !== at)).trim()) return null
     if (inline) return putIn(markdown, Math.max(0, head ? fromMarkdown(text.slice(0, here)).length - 1 : at))
@@ -1450,7 +1228,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     return putIn(markdown, Math.max(0, lead - 1))
   }
 
-  /** A document put in for the one there, keeping the blocks it leaves as they were; what changed shimmers once. */
   const putIn = (markdown: string, caretBlock: number): { caret: number } => {
     const old = blocks
     const parsed = renumber(fromMarkdown(markdown))
@@ -1473,7 +1250,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     return { caret: target }
   }
 
-  /** The words the marked changes put in, coloured as a decoration layer of their own; nothing is drawn again unless they moved. */
   let aiShown = ''
   const colourChanges = (changes: readonly AiChange[]) => {
     const ranges: Decoration[] = []
@@ -1488,7 +1264,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     aiShown = key
     setLayer('ai', ranges)
   }
-  /** A layer of decorations drawn. A block is not drawn again under a composition, which would end it; it is drawn once the composition is done. */
   const setLayer = (layer: string, ranges: readonly Decoration[]) => {
     const before = pendingDecorations ?? shownDecorations()
     if (ranges.length) decorationLayers.set(layer, [...ranges]); else decorationLayers.delete(layer)
@@ -1497,11 +1272,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     redecorate(before)
   }
 
-  /**
-   * What an answer changed, run by run: between the blocks it left as they
-   * were, the blocks it put in and the blocks they took the place of. The
-   * prompt's own empty block is not something it took away.
-   */
   const changesBetween = (old: readonly Block[], next: readonly Block[]): AiChange[] => {
     const code = assist.here()
     if (!code) return []
@@ -1510,7 +1280,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     let added: Block[] = []
     const flush = (to: number) => {
       const before = old.slice(from, to).filter(block => block.source)
-      // As many blocks put in as taken out: each is a change of its own (a box ticked, a title reworded).
       if (added.length && added.length === before.length) added.forEach((block, index) => {
         const box = code.onlyBox(before[index].source, block.source)
         changes.push({ blocks: [block], before: [before[index]], words: [box ? [] : code.changedWords(before[index].source.slice(before[index].prefix), block.source.slice(block.prefix)).map(([from, to]) => [from + block.prefix, to + block.prefix] as [number, number])], box })
@@ -1528,7 +1297,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     return changes
   }
 
-  /** One change an answer made put back as it was, as one step to undo, the caret where it is; refused once its blocks have changed by hand. */
   const revertChange = (change: AiChange): boolean => {
     const first = blocks.indexOf(change.blocks[0]), count = change.blocks.length
     if (readOnly || destroyed || first < 0 || change.blocks.some((block, index) => blocks[first + index] !== block)) return false
@@ -1544,13 +1312,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     return true
   }
 
-  /**
-   * An answer put in as one change, one step to undo: its edits made where
-   * the passages they name stand (each found once, before or after the
-   * prompt's empty block), and its new writing in the empty block's place;
-   * with nothing new, the empty block goes. What changed shimmers once, and
-   * the caret stays where the prompt was.
-   */
   const applyAnswer = (at: number, answer: PromptAnswer | string, inline = false): { caret: number } | null => {
     const { edits = [], insert = '', document } = typeof answer === 'string' ? { insert: answer } : answer
     if (typeof document === 'string' && document.trim()) return applyDocument(at, document, inline)
@@ -1566,12 +1327,10 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     }
     const middle = insert.trim()
     if (!made && !middle) return null
-    // The caret goes after what was put in, or to the end of the block before the prompt.
     const lead = before.trim() ? fromMarkdown(before.trimEnd()).length : 0
     return putIn([before.trimEnd(), middle, after.trimStart()].filter(Boolean).join('\n\n'), middle ? lead + fromMarkdown(middle).length - 1 : Math.max(0, lead - 1))
   }
 
-  /** A diagram's board asking with its words: whether the editor can, and the answer. */
   const onAtomPrompt = (event: Event) => {
     const detail = (event as CustomEvent<{ prompt?: string; text?: string; signal?: AbortSignal; available?: boolean; answer?: Promise<string> }>).detail
     if (!detail || destroyed || readOnly) return
@@ -1579,7 +1338,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     detail.available = !!options.prompt
     if (options.prompt && detail.prompt && detail.signal) detail.answer = options.prompt(detail.prompt, { kind: 'diagram', text: detail.text ?? '', signal: detail.signal }).then(answer => typeof answer === 'string' ? answer : answer.insert ?? '')
   }
-  /** The copy button in a code block's first square, which belongs to the block's frame and not its text. */
   const codeCopyAt = (event: MouseEvent): { element: HTMLElement; index: number } | null => {
     const element = (event.target as HTMLElement | null)?.closest?.('.aa-block') as HTMLElement | null
     if (!element || element.parentElement !== host || element.dataset.kind !== 'code' || 'drawn' in element.dataset || element.hasAttribute('data-drawn')) return null
@@ -1593,7 +1351,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     clearBlocks()
   }
   const filesOf = (data: DataTransfer | null) => Array.from(data?.files ?? [])
-  // A file pasted is the product's to keep; Aa only says where it arrived.
   const onPaste = (event: ClipboardEvent) => {
     if ((event.target as HTMLElement).closest?.('.aa-caption')) return
     const plain = plainPaste
@@ -1622,8 +1379,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
       }
     }
     if (plain && a.block === b.block) {
-      // Selecting a link's complete label leaves its hidden Markdown wrappers
-      // outside the native range. Plain paste must replace those wrappers too.
       const link = blockRuns(block, atoms).find(run => run.kind === 'syntax' && run.group &&
         block.source.slice(run.from, run.from + 2) === '](' && a.offset === run.group[0] + 1 && b.offset === run.from)
       if (link?.group) {
@@ -1639,7 +1394,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     event.preventDefault()
     const files = filesOf(event.dataTransfer)
     if (!files.length || !options.onFiles || readOnly || destroyed || !placing) return
-    // The caret goes where the files were let go, so they land there.
     const range = document.caretRangeFromPoint?.(event.clientX, event.clientY)
     const index = range ? blockIndexOf(range.startContainer) : -1
     if (range && index >= 0) {
@@ -1674,7 +1428,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
   const stopColumns = resizeColumns(host, {
     readOnly: () => readOnly || destroyed,
     square: squareIn,
-    // One step to undo, the caret left where it was.
     write(element, widths) {
       const index = elements().indexOf(element)
       if (index < 0) return null
@@ -1703,9 +1456,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     get value() { return toMarkdown(blocks) },
     set value(text: string) {
       if (toMarkdown(blocks) === text) return
-      // Only the blocks that changed are drawn again, so a change from
-      // outside (another person, a product's own state) keeps the caret,
-      // the focus and the pictures of everything it did not touch.
       const selection = host.contains(document.activeElement) ? readSelection() : null
       const old = blocks, parsed = fromMarkdown(text)
       const sameBlock = (a: Block, b: Block) => JSON.stringify(a) === JSON.stringify(b)
@@ -1762,7 +1512,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
       if (destroyed) return
       const { blocks: next, caret } = replaceRange(blocks, posOf(Math.min(start, end)), posOf(Math.max(start, end)), text, atoms)
       commit(next, caret, caret, 'edit')
-      // Written from outside, by a picker or an upload, the editor may not have the focus to show the caret in.
       if (!host.contains(document.activeElement)) { elements()[caret.block]?.focus({ preventScroll: true }); setSelection(caret) }
     },
     undo,
@@ -1780,7 +1529,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
       next.splice(to, 0, ...moved)
       const pos = { block: to, offset: moved[0].prefix }
       commit(next, pos, pos, 'edit')
-      // The moved blocks keep the keys: ⌘⇧↑, Backspace or another drag act on them next.
       elements()[to].focus({ preventScroll: true })
       selectBlocks(to, to + count - 1)
     },
@@ -1792,7 +1540,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
       if (at < 0 || at >= blocks.length) return
       const change = setCallout(blocks, at, head)
       if (!change) return
-      // The caret stays where it was in the block when it is there; otherwise at its words.
       const selection = readSelection()
       const keep = selection && selection.focus.block === at && selection.focus.offset >= blocks[at].prefix
       const shift = change.blocks[at].prefix - blocks[at].prefix
@@ -1830,7 +1577,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
       if (!asked || !options.prompt || readOnly || destroyed || !selection || comparePos(selection.anchor, selection.focus) === 0) return false
       const [a, b] = order(selection.anchor, selection.focus)
       const start = offsetOf(a), end = offsetOf(b), value = toMarkdown(blocks)
-      // The words glisten while the answer is awaited, as a prompt's section does.
       const stop = glisten(elements().slice(a.block, b.block + 1))
       try {
         const answer = await options.prompt(asked, { kind: 'writing', signal: new AbortController().signal, text: value.slice(start, end), before: value.slice(0, start), after: value.slice(end) })
@@ -1873,7 +1619,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     readOnly: () => readOnly,
     prompt: options.prompt,
   })
-  // The controls offer every atom the editor draws that can be inserted, its own Columns among them.
   stopControls = createControls(editor, { ...options, atoms })
   if (options.partials && options.menus !== false) stopPartials = createPartialPicker(editor)
   return editor

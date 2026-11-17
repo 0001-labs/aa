@@ -9,7 +9,6 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-/** Blocks stand a square high, two squares apart, block i from 40i to 40i + 20; a letter is 10 pixels wide. */
 function setup(value: string) {
   vi.useFakeTimers()
   host = document.createElement('div'); document.body.append(host)
@@ -27,7 +26,6 @@ function setup(value: string) {
   })
   return editor
 }
-/** Where each block stands, again after the editor draws blocks anew (an undo). */
 function place() {
   Array.from(host!.children).forEach((block, index) => {
     Object.defineProperty(block, 'getBoundingClientRect', { configurable: true, value: () => new DOMRect(0, 40 * index, 400, 20) })
@@ -40,7 +38,6 @@ function pointer(type: string, target: EventTarget, x: number, y: number, init: 
   target.dispatchEvent(event)
   return event
 }
-/** A press in a block that moves along its line, as a person selecting words does, and where it goes next. */
 function select(from: [number, number], ...path: [number, number][]) {
   place()
   pointer('pointerdown', block(Math.floor(from[1] / 40)), ...from)
@@ -55,7 +52,6 @@ describe('selecting words across blocks with the mouse', () => {
     const e = setup('One one\n\nTwo two\n\nThree three')
     select([20, 10], [60, 50], [30, 90])
     pointer('pointerup', window, 30, 90)
-    // From "One one" at 2 to "Three three" at 3: 2 … 9 + 9 + 3.
     expect(e.selection()).toEqual({ start: 2, end: 21 })
     expect(lifted()).toBe(0)
   })
@@ -74,7 +70,6 @@ describe('selecting words across blocks with the mouse', () => {
     select([20, 10], [200, 36])
     expect(e.selection()).toEqual({ start: 2, end: 9 })
     pointer('pointermove', window, 200, 24)
-    // Nearer the first block, the selection stays in it, which is the browser's to draw.
     pointer('pointermove', window, 200, 70)
     expect(e.selection()).toEqual({ start: 2, end: 16 })
     pointer('pointerup', window, 200, 70)
@@ -122,7 +117,6 @@ describe('selecting words across blocks with the mouse', () => {
 
   it('selects words across blocks with a press that first moves down', () => {
     const e = setup('One one\n\nTwo two\n\nThree three')
-    // Straight down from the first block, without first moving along its line.
     place()
     pointer('pointerdown', block(0), 20, 10)
     block(0).focus()

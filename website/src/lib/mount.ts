@@ -5,17 +5,15 @@ import type { ExampleSpec } from './example';
 const me = { id: 'you', name: 'You' };
 const people = [me, { id: 'ann', name: 'Ann Lund' }, { id: 'bo', name: 'Bo Ek' }];
 
-/** Equations drawn with KaTeX, loaded only when an example has one. */
 const drawEquation: EditorOptions['drawEquation'] = (element, tex, displayMode) => {
   let active = true;
   element.textContent = tex;
   void Promise.all([import('katex'), import('katex/dist/katex.min.css')]).then(([{ default: katex }]) => {
     if (active) katex.render(tex, element, { displayMode, throwOnError: false, trust: false });
-  }).catch(() => { /* The TeX source stays visible if the renderer cannot load. */ });
+  }).catch(() => {});
   return () => { active = false; };
 };
 
-/** Pictures dropped or pasted are kept in the page as data addresses: the docs have no uploads. */
 function keepFiles(editor: () => ReturnType<typeof createEditor> | undefined): EditorOptions['onFiles'] {
   return async files => {
     const instance = editor();
@@ -89,7 +87,6 @@ async function mount(figure: HTMLElement) {
   });
 }
 
-/** Puts the editor into every example on the page, once. */
 export function mountExamples() {
   for (const figure of document.querySelectorAll<HTMLElement>('[data-aa-example]:not([data-mounted])')) {
     figure.dataset.mounted = '';

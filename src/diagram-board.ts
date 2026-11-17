@@ -1,36 +1,3 @@
-/**
- * A diagram's board: a diagram drawn in an editor and changed where it
- * stands, by hand. Its words are never shown: the caret come into its block,
- * a press or Tab gives the board the keys, and it rules its squares under
- * the drawing. Its row of tools (Design system 1's Context bar) stands in the
- * middle of the board's last square while the diagram is hovered or in use and
- * the writing can be changed, with one colour picker for the pale accents, a Select-faced menu in the top
- * layer.
- *
- * Everything is carried on Drag's grid engine (`src/vendor/drag/grid.ts`), a
- * whole square at a time: a group pressed and carried lands on other
- * squares; the grip of what is chosen sizes it, a box in whole items and a
- * post-it in whole columns; a box or a post-it carried out of the tools lands
- * where it is let go (pressed, it lands on a free square), and is named at
- * once; with Line or Arrow pressed, a line runs from the box pressed to the
- * box let go over. A click on a box (an item to a person) or a post-it (a
- * note) writes in it where it stands, as a double press or Enter does.
- *
- * The keys reach all of it: Tab and Shift-Tab choose each group, box and
- * line in turn, the arrows move what is chosen a square (Shift four), Alt
- * and the arrows size it, Enter names it, L or A joins it to another (Tab to
- * the one to join, Enter), I and N add an item or a note, Delete takes it
- * away, Escape lets it go, and the arrows with nothing chosen give the caret
- * back to the writing.
- *
- * Every change is written back as the words a person would write
- * (`diagram-edit.ts`) and handed to the editor in `aa-atom-change`, so the
- * document stays Markdown and undo takes a change back as one step. The
- * editor draws a block again after every change, so the board keeps what it
- * was doing (what is chosen, a name being written) for its block, and takes
- * the keys back when it is drawn again.
- */
-
 import { DIAGRAM_COLORS, diagramFenceWrapped, diagramWraps, layoutDiagram, type Diagram, type DiagramColor, type DiagramGroup } from './diagram-language'
 import { addGroup, addJoin, colorTarget, deleteTarget, freeName, joinKind, moveGroup, referenceOf, renameTarget, resizeGroup, type DiagramTarget } from './diagram-edit'
 import { openPrompt, type OpenPrompt } from './prompt'
@@ -44,10 +11,8 @@ import deleteIcon from './icons/delete.svg?raw'
 import wrapIcon from './icons/column.svg?raw'
 import { word } from './words'
 
-/** The drawing a board stands over, as far as the board asks anything of it. */
 type DrawingElement = HTMLElement & { source?: string; diagram: Diagram; drawn?: () => void; updateComplete: Promise<boolean> }
 
-/** Choosing and carrying, or drawing lines from box to box. */
 type Mode = 'choose' | 'line' | 'arrow'
 type Rect = { x: number; y: number; w: number; h: number }
 type State = { block: number; mode: Mode; target: DiagramTarget | null; renaming: DiagramTarget | null; active: boolean; keep: boolean; said: string }
@@ -62,23 +27,17 @@ const CHIPS: Record<DiagramColor, string> = {
   red: 'var(--ds-tuned-red, var(--tuned-red, #ff5f5f))',
   white: 'light-dark(var(--ds-slate-light, #e6e6e6), var(--ds-white, #fff))',
 }
-/** What a group is called when it is chosen, for a screen reader. */
 const KIND_NAMES: Record<DiagramGroup['kind'], string> = { box: 'item', stack: 'group', 'post-it': 'note', month: 'month', grid: 'grid', chart: 'chart' }
-/** How near a line a press takes it, in squares. */
 const NEAR_LINE = 0.3
-/** How long a group let go takes to settle onto its squares, in milliseconds: Drag's shortest drop. */
 const SETTLE = 330
-/** A box added stands an item across and a square down; a post-it two items a side. */
 const SIZES = { box: { w: 4, h: 1 }, 'post-it': { w: 8, h: 8 } } as const
 const HELP = 'Tab chooses each item and line. Arrows move what is chosen, Alt and arrows size it, Enter or a click writes in it, L or A joins it to another, I adds an item, N a note, Delete takes it away.'
 
-/** What each editor's boards are doing, by the editor's element: a block is drawn again after each change. */
 const states = new WeakMap<Element, State>()
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 const svgMask = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
 const same = (a: DiagramTarget | null, b: DiagramTarget | null) => JSON.stringify(a) === JSON.stringify(b)
 
-/** One live region for every board, so what a change did is said even as the board is drawn again. */
 let liveRegion: HTMLElement | undefined
 function say(message: string) {
   if (!message || typeof document === 'undefined') return
@@ -95,7 +54,6 @@ function say(message: string) {
 const Base = typeof HTMLElement === 'undefined' ? (class {} as typeof HTMLElement) : HTMLElement
 
 export class AaDiagramBoardElement extends Base {
-  /** The fenced block as written: its fences, kept as they are, and the diagram between them. */
   #open = '```diagram'
   #close = '```'
   #source = ''
@@ -115,11 +73,9 @@ export class AaDiagramBoardElement extends Base {
   #state: State = { block: -1, mode: 'choose', target: null, renaming: null, active: false, keep: false, said: '' }
   #grid: GridController | null = null
   #asking: OpenPrompt | null = null
-  /** A gesture drawing on the board's own layer: what is chosen is not drawn over it. */
   #carrying = false
   #stop: (() => void)[] = []
 
-  /** The block's whole source, fences included, and the element the diagram is drawn with. */
   set block(value: { source: string; tag: string }) {
     const lines = value.source.replace(/\r\n?/g, '\n').split('\n')
     this.#open = lines[0] ?? '```diagram'
@@ -140,7 +96,6 @@ export class AaDiagramBoardElement extends Base {
     this.#tools = part('div', 'tools')
     this.#tools.setAttribute('role', 'toolbar')
     this.#tools.setAttribute('aria-label', word('Diagram'))
-    // The colours open from one tool, in the top layer so nothing around the board cuts them off.
     this.#colors = part('div', 'colors', true)
     this.#colors.setAttribute('role', 'menu')
     this.#colors.setAttribute('aria-label', word('Colour'))
@@ -158,7 +113,6 @@ export class AaDiagramBoardElement extends Base {
     this.#rename = Object.assign(part('input', 'rename', true), { type: 'text', spellcheck: false })
     this.#rename.setAttribute('aria-label', word('Name'))
     layer.append(this.#ring, this.#aim, this.#ghost, this.#lines, this.#grip, this.#rename)
-    // The drawing stays in the page, slotted onto the paper, so a product's own rules for its diagram element reach it.
     this.#paper.append(document.createElement('slot'), layer)
     root.append(style, this.#probe, this.#paper, this.#tools, this.#colors)
     this.append(this.#drawing)
@@ -196,7 +150,6 @@ export class AaDiagramBoardElement extends Base {
     const { box, postIt, line, arrow, color, colors } = this.#buttons
     color.setAttribute('aria-haspopup', 'menu')
     color.setAttribute('aria-expanded', 'false')
-    // Delete is for a finger; a keyboard has its own key for it.
     const last = gap(); last.classList.add('for-touch'); this.#buttons.delete.classList.add('for-touch')
     this.#tools.append(box, postIt, gap(), line, arrow, gap(), color, gap(), this.#buttons.wrap, last, this.#buttons.delete)
     this.#colors.append(...colors)
@@ -216,7 +169,6 @@ export class AaDiagramBoardElement extends Base {
     this.setAttribute('aria-label', word('Diagram'))
     this.setAttribute('aria-description', word(HELP))
     const index = Array.from(host.children).indexOf(block)
-    // Drawn again for the block it was working on, the board carries on where it was.
     const before = states.get(host)
     this.#state = before && before.block === index ? before : { block: index, mode: 'choose', target: null, renaming: null, active: false, keep: false, said: '' }
     states.set(host, this.#state)
@@ -243,7 +195,6 @@ export class AaDiagramBoardElement extends Base {
     listen(this.#colors, 'keydown', event => this.#colourKey(event))
     listen(window, 'scroll', () => this.#closeColours(), { capture: true, passive: true })
     listen(window, 'resize', () => this.#closeColours())
-    // The editor reads none of what happens on the board: its keys, its typing and its pastes are the board's.
     for (const type of ['keyup', 'keypress', 'beforeinput', 'input', 'paste', 'cut', 'copy', 'compositionstart', 'compositionupdate', 'compositionend', 'click', 'dblclick'] as const) {
       listen(this, type, event => event.stopPropagation())
     }
@@ -272,7 +223,6 @@ export class AaDiagramBoardElement extends Base {
   #blockElement(): HTMLElement | null { return this.closest('.aa-block') as HTMLElement | null }
   #editable(): boolean { return this.hasAttribute('data-editable') && this.#blockElement()?.dataset.readonly !== 'true' }
 
-  /** One square, in pixels, as the drawing is set. */
   #unit(): number { return this.#probe.getBoundingClientRect().width || 20 }
 
   #activate() {
@@ -295,10 +245,8 @@ export class AaDiagramBoardElement extends Base {
     })
   }
 
-  /** The board as chosen or not: its squares and tools, what is chosen ringed. */
   #show(active: boolean) {
     this.toggleAttribute('data-active', active)
-    // Drawn on, the diagram stands as written: it wraps only to be read.
     this.#drawing?.toggleAttribute('data-editing', active)
     this.dataset.mode = this.#state.mode
     this.#size(this.#layout)
@@ -307,20 +255,17 @@ export class AaDiagramBoardElement extends Base {
     if (!active) this.#closeColours()
   }
 
-  /** Room for the next box beside and under the drawing, and never less than the drawing being carried. */
   #size(layout: Diagram) {
     this.style.setProperty('--board-columns', String(Math.max(layout.columns + 4, this.#layout.columns + 4, 12)))
     this.style.setProperty('--board-rows', String(Math.max(layout.rows + 3, this.#layout.rows + 3, 6)))
   }
 
-  /** The colours, opened under their tool, or over it where the window has no room under it. */
   #pickColour() {
     if (!this.#colors.hidden) { this.#closeColours(); return }
     this.#colors.hidden = false
     this.#buttons.color.setAttribute('aria-expanded', 'true')
-    try { if (this.#colors.hasAttribute('popover')) this.#colors.showPopover() } catch { /* drawn in place instead */ }
+    try { if (this.#colors.hasAttribute('popover')) this.#colors.showPopover() } catch {}
     const tool = this.#buttons.color.getBoundingClientRect(), unit = this.#unit(), height = this.#colors.offsetHeight
-    // Half a square from its tool, as Design system 1's menus stand.
     this.#colors.style.left = `${Math.max(0, Math.min(tool.left, window.innerWidth - this.#colors.offsetWidth))}px`
     this.#colors.style.top = `${tool.bottom + unit / 2 + height <= window.innerHeight ? tool.bottom + unit / 2 : Math.max(0, tool.top - unit / 2 - height)}px`
     const current = this.#buttons.colors.find(entry => entry.getAttribute('aria-checked') === 'true') ?? this.#buttons.colors[0]
@@ -331,11 +276,10 @@ export class AaDiagramBoardElement extends Base {
     if (!this.#colors || this.#colors.hidden) return
     this.#colors.hidden = true
     this.#buttons.color.setAttribute('aria-expanded', 'false')
-    try { if (this.#colors.matches(':popover-open')) this.#colors.hidePopover() } catch { /* never shown */ }
+    try { if (this.#colors.matches(':popover-open')) this.#colors.hidePopover() } catch {}
     if (this.shadowRoot?.activeElement && this.#colors.contains(this.shadowRoot.activeElement)) this.focus({ preventScroll: true })
   }
 
-  /** In the colours: the arrows go up and down them, Escape closes them. */
   #colourKey(event: KeyboardEvent) {
     const entries = this.#buttons.colors
     const at = entries.indexOf(this.shadowRoot?.activeElement as HTMLButtonElement)
@@ -352,10 +296,8 @@ export class AaDiagramBoardElement extends Base {
     const colourable = !!group && (group.kind === 'box' || group.kind === 'stack' || group.kind === 'post-it')
     const line = target && 'join' in target ? this.#layout.lines[target.join] : undefined
     const { line: lineButton, arrow, color, colors } = this.#buttons
-    // A line chosen shows what it is; otherwise what a line drawn now will be.
     lineButton.setAttribute('aria-pressed', String(line ? !line.arrow : this.#state.mode === 'line'))
     arrow.setAttribute('aria-pressed', String(line ? line.arrow : this.#state.mode === 'arrow'))
-    // The colour tool wears the colour of what is chosen, and the menu checks it.
     const worn = target && 'group' in target && group ? (target.box !== undefined ? group.boxes[target.box]?.color ?? group.color : group.color) : undefined
     color.disabled = !colourable
     if (!colourable) this.#closeColours()
@@ -366,7 +308,6 @@ export class AaDiagramBoardElement extends Base {
     this.#buttons.wrap.setAttribute('aria-pressed', String(diagramWraps(this.#open)))
   }
 
-  /** Line or Arrow: a line chosen becomes one; otherwise lines are drawn from box to box until it is pressed again. */
   #lineTool(mode: 'line' | 'arrow') {
     const target = this.#state.target
     if (target && 'join' in target) {
@@ -384,7 +325,6 @@ export class AaDiagramBoardElement extends Base {
     if (this.shadowRoot?.activeElement !== this.#rename) this.focus({ preventScroll: true })
   }
 
-  /** A target's squares: a group's, or one box's row in its stack. */
   #rectOf(target: DiagramTarget, layout = this.#layout): Rect | null {
     if ('join' in target) return null
     const group = layout.groups[target.group]
@@ -393,7 +333,6 @@ export class AaDiagramBoardElement extends Base {
     return { x: group.x, y: group.y + (group.name ? 1 : 0) + target.box, w: group.w, h: 1 }
   }
 
-  /** The name's row of a stack, or a lone box: where a name is written over. */
   #nameRect(target: DiagramTarget): Rect | null {
     const rect = this.#rectOf(target)
     if (!rect || 'join' in target) return rect
@@ -402,11 +341,9 @@ export class AaDiagramBoardElement extends Base {
     return { ...rect, h: 1 }
   }
 
-  /** What stands at a place on the paper: a box of a stack, a group, or a line near it. */
   #hit(x: number, y: number): DiagramTarget | null {
     const inside = (rect: Rect) => x >= rect.x && x < rect.x + rect.w && y >= rect.y && y < rect.y + rect.h
     const groups = this.#layout.groups
-    // Boxes and stacks stand over the post-its they are placed on: the last written is on top, a post-it under everything.
     const order = [...groups.keys()].sort((a, b) => Number(groups[b].kind !== 'post-it') - Number(groups[a].kind !== 'post-it') || b - a)
     for (const index of order) {
       const group = groups[index]
@@ -428,7 +365,6 @@ export class AaDiagramBoardElement extends Base {
     return null
   }
 
-  /** Everything the keys choose, in turn: each group as written, each box of a stack after its name, then the lines. */
   #things(): DiagramTarget[] {
     const things: DiagramTarget[] = []
     for (const [index, group] of this.#layout.groups.entries()) {
@@ -439,7 +375,6 @@ export class AaDiagramBoardElement extends Base {
     return things
   }
 
-  /** What is chosen ringed, its grip where it can be sized, a chosen line drawn over in the ring's colour. */
   #drawChoice(layout = this.#layout) {
     const target = this.#state.active ? this.#state.target : null
     const rect = target ? this.#rectOf(target, layout) : null
@@ -454,13 +389,11 @@ export class AaDiagramBoardElement extends Base {
     if (join) this.#lines.append(this.#path(join.segments.map((s, i) => `${i ? '' : `M${s.x1},${s.y1} `}L${s.x2},${s.y2}`).join(' ')))
   }
 
-  /** An element set on squares, or hidden. */
   #place(element: HTMLElement, rect: Rect | null) {
     element.hidden = !rect
     if (rect) for (const [name, value] of Object.entries(rect)) element.style.setProperty(`--${name}`, String(value))
   }
 
-  /** A stroke on the board, written in squares, drawn in pixels. */
   #path(d: string): SVGPathElement {
     const unit = this.#unit()
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
@@ -476,7 +409,6 @@ export class AaDiagramBoardElement extends Base {
     if (target) say(this.#describe(target))
   }
 
-  /** What a target is, in words: a group's name and kind, or a line's two ends. */
   #describe(target: DiagramTarget): string {
     if ('join' in target) {
       const join = this.#layout.joins[target.join]
@@ -487,28 +419,21 @@ export class AaDiagramBoardElement extends Base {
     return `${this.#nameOf(target) ?? word('Unnamed')}, ${word(target.box !== undefined ? 'item' : KIND_NAMES[group.kind])}`
   }
 
-  /** Hand the editor the block written anew; the board is drawn again with it. */
   #commit(source: string, next: Partial<Pick<State, 'target' | 'renaming' | 'mode'>> = {}, said = '', open = this.#open) {
     if (source === this.#source && open === this.#open) { Object.assign(this.#state, next); this.#drawTools(); this.#drawChoice(); return }
     Object.assign(this.#state, next, { active: true, keep: true, said })
     const block = `${open}\n${source}${source ? '\n' : ''}${this.#close}`
     this.dispatchEvent(new CustomEvent('aa-atom-change', { bubbles: true, composed: true, detail: { source: block } }))
-    // Not taken (read only, or no editor to take it): the board stays as it was.
     if (this.isConnected) { this.#state.keep = false; this.#state.said = ''; this.#drawing!.source = this.#source; this.#drawChoice() }
   }
 
-  /** The keys given back to the writing: the caret after the diagram, or before it where nothing follows. */
   #leave(forward: boolean) {
     this.dispatchEvent(new CustomEvent('aa-atom-leave', { bubbles: true, composed: true, detail: { forward } }))
     if (this.matches(':focus')) this.dispatchEvent(new CustomEvent('aa-atom-leave', { bubbles: true, composed: true, detail: { forward: !forward } }))
   }
 
-  // ----- carried on Drag's grid engine -----
-
-  /** A press on the paper: the grip sizes what is chosen; with Line or Arrow pressed an item starts a line; otherwise what is pressed is chosen, carried once it lifts, and a click on it writes its words. */
   #press({ point, target: pressed, event }: GridPress): GridGesture | null {
     if (!this.#editable()) return null
-    // The press is the board's: the caret, the selection and the block's own drag stay where they were.
     event.preventDefault()
     event.stopPropagation()
     this.#activate()
@@ -525,11 +450,9 @@ export class AaDiagramBoardElement extends Base {
     }
     this.#choose(hit)
     if (!hit || !('group' in hit)) return null
-    // A click writes in it at once; a press that moves (a finger held still first) carries it.
     return { ...this.#moving(hit), onClick: () => this.#startRename(hit) }
   }
 
-  /** A gesture that draws the diagram as it would be written as it is carried, and writes it once let go. */
   #redrawing(write: (drag: { point: GridPoint; moved: GridPoint }) => string, target: DiagramTarget, said: string, attribute: string): GridGesture {
     let working = this.#source
     const settle = () => {
@@ -558,14 +481,6 @@ export class AaDiagramBoardElement extends Base {
     }
   }
 
-  /**
-   * A group carried as Music carries a clip on Drag: it lifts and follows the
-   * pointer exactly, by transform alone, while the drawing is laid out as it
-   * will land, so its lines go with it and the squares it will take are marked;
-   * let go, it settles onto them and is written `@ x y` there. Taken back, it
-   * glides home. The drawing is made anew as it goes, so the pieces are found
-   * again each time rather than kept.
-   */
   #moving(target: DiagramTarget & { group: number }): GridGesture {
     const group = this.#layout.groups[target.group]
     const drawing = this.#drawing!
@@ -574,7 +489,6 @@ export class AaDiagramBoardElement extends Base {
     let pieces: HTMLElement[] = []
     let lifted = true
     const reduced = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    /** Every piece of the group as drawn, standing the same offset from where it is drawn. */
     const carry = (settle: boolean) => {
       const unit = this.#unit()
       for (const element of pieces) {
@@ -589,7 +503,6 @@ export class AaDiagramBoardElement extends Base {
       for (const element of pieces) { element.style.zIndex = '3'; element.toggleAttribute('data-carried', lifted) }
       carry(false)
     }
-    /** Once it has settled (or at once, with less motion), the pieces stand where the drawing draws them. */
     const after = (then: () => void) => {
       const done = () => {
         drawing.drawn = undefined
@@ -609,7 +522,6 @@ export class AaDiagramBoardElement extends Base {
       },
       onMove: ({ point, origin, moved }) => {
         const unit = this.#unit()
-        // Never past the paper's first square.
         offset = { x: Math.max(-group.x, point.x - origin.x) * unit, y: Math.max(-group.y, point.y - origin.y) * unit }
         const next = moved.x || moved.y ? moveGroup(this.#source, this.#layout, target.group, group.x + moved.x, group.y + moved.y) : this.#source
         if (next === working) { carry(false); return }
@@ -633,7 +545,6 @@ export class AaDiagramBoardElement extends Base {
         land()
         drawing.source = this.#source
         void drawing.updateComplete.then(() => {
-          // Drawn back in its place, it starts from where it was carried to and glides home.
           void pieces[0]?.getBoundingClientRect()
           offset = { x: 0, y: 0 }
           carry(true)
@@ -643,7 +554,6 @@ export class AaDiagramBoardElement extends Base {
     }
   }
 
-  /** A group's pieces as the drawing draws them: its boxes and name, or a post-it and its name; never the groups placed on a post-it. */
   #piecesOf(group: DiagramGroup): HTMLElement[] {
     const root = this.#drawing?.shadowRoot
     if (!root) return []
@@ -655,11 +565,6 @@ export class AaDiagramBoardElement extends Base {
     })
   }
 
-  /**
-   * A box sized by its grip in whole items, a post-it by its corner in whole
-   * columns: the edge follows the pointer exactly, the drawing laid out at the
-   * whole size it will take, and let go it settles there.
-   */
   #sizing(index: number): GridGesture {
     const group = this.#layout.groups[index]
     const drawing = this.#drawing!
@@ -672,7 +577,6 @@ export class AaDiagramBoardElement extends Base {
       'data-sizing',
     )
     let wanted: number | null = null
-    /** The pieces and the grip at the size asked for, in fractions of a square. */
     const follow = () => {
       if (wanted === null) return
       const value = String(Math.max(1, wanted))
@@ -704,7 +608,6 @@ export class AaDiagramBoardElement extends Base {
     }
   }
 
-  /** A line from a box to the box it is let go over, following the pointer or the keys meanwhile. */
   #joining(from: DiagramTarget, mode: 'line' | 'arrow'): GridGesture {
     const rect = this.#rectOf(from)!
     const start = { x: rect.x + rect.w / 2, y: rect.y + Math.min(rect.h, 1) / 2 }
@@ -747,13 +650,11 @@ export class AaDiagramBoardElement extends Base {
     }
   }
 
-  /** The middle of a target's first row: where the keys join a line to it. */
   #middleOf(target: DiagramTarget): GridPoint {
     const rect = this.#rectOf(target) ?? { x: 0, y: 0, w: 0, h: 0 }
     return { x: rect.x + rect.w / 2, y: rect.y + Math.min(rect.h, 1) / 2 }
   }
 
-  /** A box or a post-it carried out of the tools onto the paper, landing where it is let go. */
   #placing(kind: 'box' | 'post-it', { event }: GridPress): GridGesture | null {
     if (!this.#editable()) return null
     event.preventDefault()
@@ -766,14 +667,12 @@ export class AaDiagramBoardElement extends Base {
     }
   }
 
-  /** Where a box or a post-it held at a point lands: its middle under the pointer, a post-it on the columns. */
   #spotAt(kind: 'box' | 'post-it', point: GridPoint): GridPoint {
     const { w, h } = SIZES[kind]
     const x = Math.max(0, Math.round(point.x - w / 2))
     return { x: kind === 'post-it' ? Math.round(x / 4) * 4 : x, y: Math.max(0, kind === 'post-it' ? Math.round(point.y - h / 2) : Math.floor(point.y)) }
   }
 
-  /** A free place for something new: beside what is chosen, else under the drawing. */
   #freeSpot(kind: 'box' | 'post-it'): GridPoint {
     const { w, h } = SIZES[kind]
     const free = (x: number, y: number) => this.#layout.groups.every(group => x + w <= group.x || x >= group.x + group.w || y + h <= group.y || y >= group.y + group.h)
@@ -787,7 +686,6 @@ export class AaDiagramBoardElement extends Base {
     return { x: 0, y }
   }
 
-  /** A box or a post-it added, chosen and named at once. */
   #add(kind: 'box' | 'post-it', at = this.#freeSpot(kind)) {
     if (!this.#editable()) return
     this.#activate()
@@ -798,7 +696,6 @@ export class AaDiagramBoardElement extends Base {
     this.#commit(source, { target, renaming: target, mode: 'choose' }, word('Added {name}', { name }))
   }
 
-  /** A place on the paper under a mouse, in squares. */
   #squaresAt(event: MouseEvent): GridPoint {
     const box = this.#paper.getBoundingClientRect(), unit = this.#unit()
     return { x: (event.clientX - box.left + this.#paper.scrollLeft) / unit, y: (event.clientY - box.top) / unit }
@@ -817,7 +714,6 @@ export class AaDiagramBoardElement extends Base {
     const at = this.#squaresAt(event)
     const hit = this.#hit(at.x, at.y)
     if (hit && !('join' in hit)) { this.#startRename(hit); return }
-    // A double press on an empty square puts a box there.
     if (!hit) this.#add('box', { x: Math.floor(at.x), y: Math.floor(at.y) })
   }
 
@@ -845,13 +741,11 @@ export class AaDiagramBoardElement extends Base {
     this.#rename.select()
   }
 
-  /** The field takes the colour, ink and corners of the box or post-it it names, so writing never turns it black. */
   #dress(rect: Rect) {
     const field = this.#rename
     for (const property of ['background-color', 'color', 'border-radius']) field.style.removeProperty(property)
     const unit = this.#unit(), paper = this.#paper.getBoundingClientRect()
     const x = paper.left + (rect.x + 0.5) * unit, y = paper.top + (rect.y + 0.5) * unit
-    // Boxes take no pointer, so they are found by where they stand; the last drawn is on top.
     const under = [...(this.#drawing?.shadowRoot?.querySelectorAll<HTMLElement>('.box, .post-it') ?? [])].reverse().find(node => { const box = node.getBoundingClientRect(); return x >= box.left && x < box.right && y >= box.top && y < box.bottom })
     if (!under) return
     const style = getComputedStyle(under)
@@ -875,13 +769,11 @@ export class AaDiagramBoardElement extends Base {
     if (target) this.#commit(colorTarget(this.#source, this.#layout, target, color), { target }, word(color ? COLOR_NAMES[color] : 'No colour'))
   }
 
-  /** Wrapping on or off: fitted to the width it is read in, in strips, or kept as drawn. It is written on the fence (```` ```diagram wrap ````). */
   #wrap() {
     const wraps = !diagramWraps(this.#open)
     this.#commit(this.#source, {}, word(wraps ? 'Fits the width' : 'Keeps its layout'), diagramFenceWrapped(this.#open, wraps))
   }
 
-  /** A prompt under the board; its answer is the diagram written again, while the drawing glistens. */
   #ask() {
     const available = { available: false } as { available: boolean }
     this.dispatchEvent(new CustomEvent('aa-atom-prompt', { bubbles: true, composed: true, detail: available }))
@@ -890,7 +782,6 @@ export class AaDiagramBoardElement extends Base {
     this.#asking = openPrompt({
       place: () => { const board = this.getBoundingClientRect(), tools = this.#tools.getBoundingClientRect(), unit = this.#unit(); return new DOMRect(board.left, (tools.height ? tools.bottom : this.#paper.getBoundingClientRect().bottom) + 1, board.width, unit) },
       type: this,
-      // The board makes room under its tools for the prompt, so the writing under it moves down as it grows.
       grow: height => { this.style.paddingBottom = height ? `${height + 1}px` : '' },
       placeholder: word('Ask AI or press space to speak'),
       about: () => this.#drawing ? [this.#drawing] : [],
@@ -912,7 +803,6 @@ export class AaDiagramBoardElement extends Base {
 
   #key(event: KeyboardEvent) {
     const from = event.composedPath()[0]
-    // Writing a name: Enter keeps it, Escape leaves the old one; every key is the field's.
     if (from === this.#rename) {
       event.stopPropagation()
       if (event.key === 'Enter') { event.preventDefault(); this.#finishRename(true) }
@@ -920,10 +810,8 @@ export class AaDiagramBoardElement extends Base {
       return
     }
     const mod = isMac ? event.metaKey : event.ctrlKey
-    // Undo and redo are the editor's, which takes the board's changes back as it takes any other.
     if (mod && /^[zy]$/i.test(event.key)) return
     event.stopPropagation()
-    // A key on a tool is the tool's.
     if (from !== this || !this.#editable() || event.isComposing) return
     const target = this.#state.target
     const group = target && 'group' in target ? this.#layout.groups[target.group] : undefined
@@ -939,7 +827,6 @@ export class AaDiagramBoardElement extends Base {
       const things = this.#things()
       const at = target ? things.findIndex(thing => same(thing, target)) : -1
       const next = at < 0 ? (event.shiftKey ? things.length - 1 : 0) : at + (event.shiftKey ? -1 : 1)
-      // Past the first or the last, Tab goes on to the tools and out.
       if (next < 0 || next >= things.length) return
       event.preventDefault()
       this.#choose(things[next])
@@ -953,7 +840,6 @@ export class AaDiagramBoardElement extends Base {
       if (!target) { this.#leave(step[0] + step[1] > 0); return }
       if (!group || !('group' in target)) return
       if (event.altKey) {
-        // Sized from the keys a whole item at a time: a box across, a post-it every way.
         const by = (group.kind === 'post-it' ? step[0] + step[1] : step[0]) * 4
         if (by) this.#commit(resizeGroup(this.#source, this.#layout, target.group, group.w + by), { target: { group: target.group } }, word('Sized {name}', { name: this.#nameOf(target) ?? '' }).trim())
         return
@@ -963,13 +849,11 @@ export class AaDiagramBoardElement extends Base {
       return
     }
     if (mod || event.altKey) return
-    // Space asks AI to draw on it, where the editor can ask (Space twice listens).
     if (event.key === ' ' && !this.#state.renaming) { event.preventDefault(); this.#ask(); return }
     if (key === 'i' || key === 'n') { event.preventDefault(); this.#add(key === 'i' ? 'box' : 'post-it'); return }
     if (key === 'l' || key === 'a') {
       event.preventDefault()
       const mode = key === 'l' ? 'line' : 'arrow'
-      // A box chosen is joined from the keys; a line chosen becomes one; with nothing chosen, lines are drawn by hand.
       if (target && !('join' in target) && referenceOf(this.#layout, target) && this.#grid) this.#grid.keyboard({ surface: this.#paper, from: this.#middleOf(target), gesture: this.#joining(target, mode) })
       else this.#lineTool(mode)
       return
@@ -978,7 +862,6 @@ export class AaDiagramBoardElement extends Base {
   }
 }
 
-/** Define the board, once. */
 export function defineAaDiagramBoard(): string {
   const name = 'aa-diagram-board'
   if (typeof customElements !== 'undefined' && !customElements.get(name)) customElements.define(name, AaDiagramBoardElement)

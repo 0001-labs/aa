@@ -1,8 +1,6 @@
 import type { ExampleSpec } from '../example';
 
-// Every diagram here is written in the language of src/diagram-language.ts, as its tests write it.
 export default {
-  // Diagrams
   'diagram-start': {
     title: 'A diagram among the writing',
     hint: 'Press the diagram for its squares and its tools; the Markdown beside it changes as you draw.',
@@ -28,7 +26,6 @@ export default {
     markdown: '```diagram\nRain and sun (chart 12x6) @ 0 0\n  Jan Dec\n  0 50 100\n  light-blue 80 62 41 30 45 92\n  orange 40 35 20 12 18 50\n```\n\n```diagram\nOctober (2026-10 marker) @ 0 0\n  M T W T F S S\n  pink 1 5 8 12\n  yellow 19-23\n```',
   },
 
-  // Drawing on the board
   'board-draw': {
     title: 'Drawing by hand',
     hint: 'Carry Item or Note out of the tools onto a square, drag a box to move it, and pull a chosen box’s grip to widen it.',
@@ -55,7 +52,6 @@ export default {
     markdown: '```diagram\n[Draft] @ 0 0\n[Review] @ 6 0\nDraft -> Review\n```',
   },
 
-  // The language
   'language-groups': {
     title: 'Groups and boxes',
     hint: 'A title, a group named over its boxes, and a lone box in brackets, each placed with @.',

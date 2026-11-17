@@ -76,7 +76,6 @@ describe('the popover', () => {
     const open = popover()!
     expect(open).not.toBeNull()
     expect(open.getAttribute('role')).toBe('dialog')
-    // The words stand right over the popover, so it does not name them; the thread's own row, with Resolve, stands above the comments.
     expect(open.querySelector('.aa-thread-quote')).toBeNull()
     const head = open.querySelector('.aa-thread > .aa-thread-head')!
     expect(head.querySelector('[aria-label="Resolve"]')).not.toBeNull()
@@ -332,7 +331,6 @@ describe('asking AI from the field', () => {
       expect(field.placeholder).toBe('Press space to speak, or reply')
       field.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }))
       expect(speech!.started).toBe(true)
-      // The prompt's breathing dot, with Listening… after it until words come.
       const backdrop = () => popover()!.querySelector('.aa-composer-backdrop')!
       expect(backdrop().querySelector('.aa-prompt-caret')).not.toBeNull()
       expect(backdrop().querySelector('.aa-composer-listening')?.textContent).toBe('Listening…')
@@ -358,7 +356,6 @@ describe('the panel', () => {
     setup({ panel })
     expect(panel.classList.contains('aa-comments')).toBe(true)
     expect(panel.dataset.mode).toBe('panel')
-    // Design system 1's text tabs, a state each with its count; the chosen one is listed and marked in the text.
     const tabs = Array.from(panel.querySelectorAll<HTMLButtonElement>('[role="tab"]'))
     expect(tabs.map(tab => [tab.textContent, tab.getAttribute('aria-selected')])).toEqual([['Open 1', 'true'], ['Resolved 1', 'false']])
     expect(Array.from(panel.querySelectorAll<HTMLElement>('.aa-thread')).map(thread => thread.dataset.thread)).toEqual(['t1'])

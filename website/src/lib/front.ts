@@ -5,7 +5,6 @@ import { correct, prompt } from '../../../playground-ai';
 
 const IMAGES = 'https://designsystem1.com/examples/images';
 
-/** The advanced page: a picture, a callout, a table, boxes, a toggle, pictures in columns to put in order, and a diagram. */
 export const PAGE = `# A week in the north
 
 ![](${IMAGES}/lake.jpg)
@@ -60,7 +59,6 @@ const me = { id: 'you', name: 'You' }, ann = { id: 'ann', name: 'Ann Lund' }, bo
 const hour = 3_600_000, now = Date.now();
 type Thread = { quote: string; comments: { author: typeof ann; body: string; hours: number }[]; resolved?: boolean };
 
-/** Each tab's page and the threads already on its words. */
 const PAGES: Record<string, { markdown: string; threads: Thread[] }> = {
   playground: {
     markdown: SAMPLE,
@@ -84,7 +82,6 @@ const PAGES: Record<string, { markdown: string; threads: Thread[] }> = {
   },
 };
 
-/** One tab: the editor, its bar of Read only, Undo and Redo, and Open comments, and the Markdown beside it. */
 function mountPage(root: HTMLElement, name: string) {
   const { markdown, threads } = PAGES[name];
   const host = root.querySelector<HTMLElement>('.front-editor')!;
@@ -123,7 +120,6 @@ function mountPage(root: HTMLElement, name: string) {
   readOnly.addEventListener('click', () => { editor.readOnly = !editor.readOnly; readOnly.setAttribute('aria-pressed', String(editor.readOnly)); });
   root.querySelector('[data-front="undo"]')!.addEventListener('click', () => { editor.undo(); stored.textContent = editor.value; });
   root.querySelector('[data-front="redo"]')!.addEventListener('click', () => { editor.redo(); stored.textContent = editor.value; });
-  // Open comments: the threads in a panel beside the text, the editor made again around the same store.
   const open = root.querySelector<HTMLButtonElement>('[data-front="comments"]')!;
   open.addEventListener('click', () => {
     const on = open.getAttribute('aria-pressed') !== 'true';
@@ -136,17 +132,15 @@ function mountPage(root: HTMLElement, name: string) {
   });
 }
 
-/** Equations drawn with KaTeX, loaded only when the page has one. */
 const drawEquation = (element: HTMLElement, tex: string, displayMode: boolean) => {
   let active = true;
   element.textContent = tex;
   void Promise.all([import('katex'), import('katex/dist/katex.min.css')]).then(([{ default: katex }]) => {
     if (active) katex.render(tex, element, { displayMode, throwOnError: false, trust: false });
-  }).catch(() => { /* The TeX source stays visible if the renderer cannot load. */ });
+  }).catch(() => {});
   return () => { active = false; };
 };
 
-/** Two editors sharing one document, as two people would, through a transport kept in the tab. */
 function mountShared(root: HTMLElement) {
   const button = root.querySelector<HTMLButtonElement>('[data-front="share"]');
   button?.addEventListener('click', async () => {
@@ -165,21 +159,19 @@ function mountShared(root: HTMLElement) {
   });
 }
 
-/** The front page's tabs: each page drawn the first time its tab is chosen, and kept after. */
 export function mountFront(root: HTMLElement) {
   const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
   const panels = Array.from(root.querySelectorAll<HTMLElement>('[role="tabpanel"]'));
   const drawn = new Set<string>();
-  // The divider stays where it was left, in both tabs and across visits, as Reach's does.
   const panes = Array.from(root.querySelectorAll<HTMLElement & { split: number }>('ds-page'));
   try {
     const saved = Number(localStorage.getItem('aa-playground-split'));
     if (saved >= 0.1 && saved <= 0.9) for (const pane of panes) pane.split = saved;
-  } catch { /* Private browsing may deny storage. */ }
+  } catch {}
   for (const pane of panes) pane.addEventListener('ds-page-resize', event => {
     const { split } = (event as CustomEvent<{ split: number }>).detail;
     for (const other of panes) other.split = split;
-    try { localStorage.setItem('aa-playground-split', String(split)); } catch { /* Private browsing may deny storage. */ }
+    try { localStorage.setItem('aa-playground-split', String(split)); } catch {}
   });
   const choose = (tab: HTMLButtonElement, focus = false) => {
     for (const other of tabs) { const on = other === tab; other.setAttribute('aria-selected', String(on)); other.tabIndex = on ? 0 : -1; }

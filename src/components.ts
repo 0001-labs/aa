@@ -1,8 +1,3 @@
-/**
- * What Aa draws with Design system 1's Lit components: an inline button and its
- * panel, and a table of contents. Few documents have either, so this loads the
- * first time one needs it, as its own file beside aa.js.
- */
 import type { Editor } from './editor'
 import { BUTTON_STATES, paintButton, readButtonPartial, writeButtonPartial, type ButtonPartial, type ButtonState } from './button-partial'
 import { blockRuns, type Block } from './markdown'
@@ -15,10 +10,8 @@ import overlayStyles from './vendor/ds1/4-page/styles/ds-overlay.css?inline'
 import { configureI18n } from './vendor/ds1/0-face/i18n'
 import { word } from './words'
 
-// This library's copy must not fetch product translations or change its page's language.
 configureI18n({ autoLoad: false, persist: false, langTarget: false })
 
-/** A real component used as an illustration. The wrapper edits even a disabled specimen. */
 export function drawButtonPartial(element: HTMLElement, source: string, canWrite: () => boolean): () => void {
   let value = readButtonPartial(source)!
   element.classList.add('aa-partial')
@@ -35,13 +28,11 @@ export function drawButtonPartial(element: HTMLElement, source: string, canWrite
     element.setAttribute('aria-label', word(canWrite() ? 'Edit button: {label}, {state}' : 'Button: {label}, {state}', { label: value.label, state: value.state }))
   }
   accessibility()
-  // Initial drawing precedes mounting the block. Observe permission changes on its editor.
   const observer = new MutationObserver(accessibility)
   queueMicrotask(() => { if (element.isConnected) observer.observe(element.closest('.aa-block')!, { attributes: true, attributeFilter: ['data-readonly'] }) })
   const open = () => {
     if (!canWrite() || disposePanel) return
     const doc = element.ownerDocument
-    // The library's bundled JS and Sync 1 snapshot both carry the source-owned frame.
     if (!doc.querySelector('style[data-aa-partial-overlay]')) {
       const style = doc.createElement('style'); style.dataset.aaPartialOverlay = ''; style.textContent = overlayStyles; doc.head.append(style)
     }
@@ -90,7 +81,6 @@ export function drawButtonPartial(element: HTMLElement, source: string, canWrite
   return () => { observer.disconnect(); disposePanel?.() }
 }
 
-/** Suggestions keep the caret in the sentence; DS1 owns placement and keyboard navigation. */
 export function createPartialPicker(editor: Editor): () => void {
   const host = editor.element, doc = host.ownerDocument
   const menu = doc.createElement('ds-menu')
@@ -119,7 +109,6 @@ export function createPartialPicker(editor: Editor): () => void {
     const match = /(?:^|\s)(@button)$/i.exec(before)
     const signature = `${selection.end}:${editor.value}`
     if (!match || dismissed === signature) { close(); return }
-    // Inline code and links never open a partial picker.
     const range = editor.rangeOf(selection.end - 7, selection.end)
     const parent = range?.startContainer.parentElement
     if (parent?.closest('.aa-c, code, a')) { close(); return }
@@ -140,7 +129,6 @@ export function createPartialPicker(editor: Editor): () => void {
   }
 }
 
-/** A document-local outline. Generated words never become part of the Markdown. */
 export function createTableOfContents(element: HTMLElement, blocks: () => readonly Block[], target: HTMLElement, navigate: (index: number) => void): () => void {
   element.classList.add('aa-toc')
   element.setAttribute('data-aa-interactive', '')
@@ -162,8 +150,6 @@ export function createTableOfContents(element: HTMLElement, blocks: () => readon
       if (!text) return []
       const heading = target.children[index] as HTMLElement | undefined
       if (!heading) return []
-      // Multiple contents blocks share a heading's existing ID. Separate
-      // editor instances get distinct IDs, even for identical heading names.
       if (!heading.id) heading.id = `${prefix}-${nextId++}`
       return [{ index, text, level: block.level ?? 1, id: heading.id }]
     })
@@ -177,7 +163,6 @@ export function createTableOfContents(element: HTMLElement, blocks: () => readon
         link.dataset.depth = String(heading.level - base)
         link.textContent = heading.text
         link.addEventListener('click', event => {
-          // The editor owns its caret and the host app owns the URL.
           event.preventDefault(); event.stopPropagation(); navigate(heading.index)
         })
         return link

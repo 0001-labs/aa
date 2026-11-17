@@ -1,13 +1,3 @@
-/**
- * Writer mode: the editor in a frame of its own, for a page where words are
- * written, then kept or dropped: a bar of formatting that always shows, Save
- * and Cancel under the words, and a draft kept while they are neither. Closing
- * the page is not Cancel: the draft is there next time.
- *
- * The saved words stay the product's. Aa asks for them to be kept through
- * `onSave`, and holds a draft of what is not saved yet in the `drafts` store,
- * this browser's own storage unless the product gives another.
- */
 import { createEditor, type Editor, type EditorOptions } from './editor'
 import { button, inserting, insertBlock, isCoarse, kinds, type Command, type ToolbarAction } from './controls'
 import { blockRuns } from './markdown'
@@ -16,51 +6,38 @@ import { iconElement } from './icons'
 import { openSheet } from './sheet'
 import { word } from './words'
 
-/** Where drafts are kept, by the key a document has. Reads and writes are at once, so the first frame shows the draft. */
 export type DraftStore = { load(key: string): string | null; save(key: string, value: string): void; clear(key: string): void }
 
-/** Drafts in this browser's own storage, which can be missing or full: a draft is then only lost, never in the way. */
 export const localDrafts: DraftStore = {
   load(key) { try { return localStorage.getItem(`aa-draft:${key}`) } catch { return null } },
-  save(key, value) { try { localStorage.setItem(`aa-draft:${key}`, value) } catch { /* The words stay in the editor. */ } },
-  clear(key) { try { localStorage.removeItem(`aa-draft:${key}`) } catch { /* Nothing to clear. */ } },
+  save(key, value) { try { localStorage.setItem(`aa-draft:${key}`, value) } catch {} },
+  clear(key) { try { localStorage.removeItem(`aa-draft:${key}`) } catch {} },
 }
 
-/** `saved`: the words are the saved ones. `draft`: they are not, and are held as a draft where there is a key. */
 export type WriterState = 'saved' | 'draft' | 'saving' | 'failed'
 
 export type WriterOptions = Omit<EditorOptions, 'toolbar'> & {
-  /** What this document's draft is kept under. Without one, words not saved go with the page. */
   draft?: string
   drafts?: DraftStore
-  /** Keep the words. A failure, thrown or rejected, leaves them and the draft as they are, to try again. */
   onSave?(value: string): void | Promise<void>
-  /** Cancel was pressed: the words are the saved ones again and the draft is gone. */
   onCancel?(): void
   onState?(state: WriterState): void
-  /** A product's own buttons, at the end of the bar. */
   actions?: readonly ToolbarAction[]
 }
 
 export type Writer = {
   readonly editor: Editor
-  /** The frame, in `host`. */
   readonly element: HTMLElement
-  /** The words as they stand. */
   value: string
-  /** The words last saved. Set it when they change elsewhere: words being written stay, and stay a draft. */
   saved: string
   readonly dirty: boolean
   readonly state: WriterState
   readOnly: boolean
-  /** Keep the words, as Save does. True once they are kept. */
   save(): Promise<boolean>
-  /** Go back to the saved words and drop the draft, as Cancel does. */
   cancel(): void
   destroy(): void
 }
 
-/** How long after the last key a draft is written. Leaving the page writes it at once. */
 const DRAFT_DELAY = 400
 
 type Row = { id: string; label: string; icon: string; run(): void }
@@ -83,7 +60,6 @@ export function createWriter(host: HTMLElement, options: WriterOptions = {}): Wr
   let state: WriterState = restored ? 'draft' : 'saved'
   let timer: ReturnType<typeof setTimeout> | undefined
   let destroyed = false
-  /** Saved words that came in while a save was under way: its outcome says which words are the saved ones. */
   let incoming: string | undefined
   const editor = createEditor(page, {
     ...editing, value: restored ? held! : saved, toolbar: false,
@@ -133,10 +109,8 @@ export function createWriter(host: HTMLElement, options: WriterOptions = {}): Wr
       }
       return false
     }
-    // Closed while it was being kept: the draft of these words has done its work.
     if (destroyed) { if (key && drafts.load(key) === value) drafts.clear(key); return true }
     saved = value; incoming = undefined
-    // Words written while they were being kept are the next draft.
     if (dirty()) holdDraft()
     else { dropDraft(); show('saved', 'Saved') }
     return true
@@ -149,9 +123,7 @@ export function createWriter(host: HTMLElement, options: WriterOptions = {}): Wr
     onCancel?.()
   }
 
-  // ----- the bar -----
   let lastSelection: { start: number; end: number } | null = null
-  /** Puts the selection back where a menu's focus took it from, or at the end of words never touched. */
   const here = () => { if (!editor.selection()) { const at = lastSelection ?? { start: editor.value.length, end: editor.value.length }; editor.selectRange(at.start, at.end) } }
   const act = (run: () => void) => () => { if (!editor.readOnly) { here(); run() } }
   const overlay = host.closest('dialog') ?? document.body

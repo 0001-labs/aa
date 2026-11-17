@@ -3,13 +3,11 @@ import type { CommentStore, CommentThread, CommentPerson } from './comments'
 import { changeCommentSource, commentSourceOffset, commentTextOffset, exportMarkdown, moveCommentText, readCommentSource, writeCommentSource, type CommentAction } from './comments-markdown'
 
 export type SourceCommentsOptions = {
-  /** An IDv1 account code. Omit for read-only comments. The host authenticates this person. */
   me?: CommentPerson
   people?: readonly CommentPerson[]
   panel?: HTMLElement
 }
 
-/** Project source onto prose, keeping comment metadata outside contenteditable. */
 export function createSourceEditor(host: HTMLElement, options: EditorOptions, create: (host: HTMLElement, options: EditorOptions) => Editor): Editor {
   if (options.comments) throw Error('Choose sourceComments or an external comments store, not both.')
   const config = options.sourceComments ?? {}
@@ -47,7 +45,6 @@ export function createSourceEditor(host: HTMLElement, options: EditorOptions, cr
     if (stopped || core.readOnly || !config.me) throw Error('Comments are read only.')
     const next = changeCommentSource(source, config.me.id, operation)
     record(next)
-    // Comment-only changes also reach source-based persistence/collaboration listeners.
     host.dispatchEvent(new Event('aa-change'))
   }
   const store: CommentStore = {
@@ -67,7 +64,6 @@ export function createSourceEditor(host: HTMLElement, options: EditorOptions, cr
       record(writeCommentSource(moveCommentText(parsed, markdown)), typed)
     },
   })
-  // Existing editor parsing normalizes block separators. Adopt its projection only on a real edit.
   const restore = (next: string) => {
     source = next; parsed = readCommentSource(next); core.value = parsed.markdown; publish()
     options.onChange?.(source); host.dispatchEvent(new Event('aa-change'))
@@ -75,7 +71,6 @@ export function createSourceEditor(host: HTMLElement, options: EditorOptions, cr
   const undo = () => { if (core.readOnly || past.length < 2) return false; future.push(past.pop()!); lastTyped = 0; restore(past[past.length - 1]); return true }
   const redo = () => { if (core.readOnly || !future.length) return false; const next = future.pop()!; past.push(next); lastTyped = 0; restore(next); return true }
   core.setHistoryProvider({ undo, redo })
-  // The view's change handler sees the text event after onChange. Refresh from canonical anchors last.
   const changed = () => publish()
   host.addEventListener('aa-change', changed)
   const sourceAt = (at: number, after = true) => commentSourceOffset(parsed, at, after)
@@ -87,7 +82,6 @@ export function createSourceEditor(host: HTMLElement, options: EditorOptions, cr
     selectRange(start, end = start) { core.selectRange(textAt(start), textAt(end)) },
     replace(start, end, text) {
       if (core.readOnly) return
-      // Public replacements address the full source, including CLI-created metadata.
       if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end < start || end > source.length) throw Error('Invalid source range.')
       const next = source.slice(0, start) + text + source.slice(end)
       const read = readCommentSource(next)

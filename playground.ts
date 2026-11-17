@@ -1,22 +1,14 @@
 import './src/aa.css'
 import { startScaling } from './src/ds1/0-face/scaling'
-// Design system 1's page inspection: five g show the grid, five l the layout, for everyone.
 import './src/ds1/0-face/grid'
 import { createEditor, defineAaEditor, imageAtom, memoryCommentStore, type AaEditorElement } from './src/index'
 import { diagramAtom } from './src/diagram'
 import { correct, prompt } from './playground-ai'
 import { SAMPLE } from './playground-sample'
 
-// Design system 1's scale goes on before anything is drawn, so a phone's first paint is already to scale.
 startScaling({ snap: 'layout' })
 
 
-/**
- * Comments, kept here in the tab as a product's backend would keep them: two
- * people have already commented on the sample, one thread resolved; you write
- * as Joachim. Select words and press Comment in the toolbar (or ⌘⇧M) to start a
- * thread, press marked words to open theirs, @ in a reply names someone.
- */
 const joachim = { id: 'joachim', name: 'Joachim' }, ann = { id: 'ann', name: 'Ann Lund' }, bo = { id: 'bo', name: 'Bo Ek' }
 const anchor = (text: string, quote: string) => { const from = text.indexOf(quote); return { from, to: from + quote.length, quote } }
 const hour = 3_600_000, now = Date.now()
@@ -44,7 +36,7 @@ editor.options = {
     element.textContent = tex
     void Promise.all([import('katex'), import('katex/dist/katex.min.css')]).then(([{ default: katex }]) => {
       if (active) katex.render(tex, element, { displayMode, throwOnError: false, trust: false })
-    }).catch(() => { /* Keep the TeX source visible if the renderer cannot load. */ })
+    }).catch(() => {})
     return () => { active = false }
   },
   onFiles: async files => {
@@ -83,7 +75,6 @@ readOnly.addEventListener('click', () => {
   readOnly.setAttribute('aria-pressed', String(editor.readOnly))
 })
 document.getElementById('undo')!.addEventListener('click', () => { editor.undo(); show() })
-// Comments beside the text: the same store drawn in the panel, the editor made again around it.
 const beside = document.getElementById('comments-beside') as HTMLButtonElement, panel = document.getElementById('comments') as HTMLElement
 beside.addEventListener('click', () => {
   const on = beside.getAttribute('aria-pressed') !== 'true'

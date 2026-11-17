@@ -1,24 +1,3 @@
-/**
- * Lines drawn as with a marker on paper, the way Anthropic draws its charts
- * (anthropic.com/institute/econ-scenarios, read from its DOM): a line is not
- * a stroke but a filled ribbon whose two edges wander on their own, laid down
- * as short overlapping strokes, each with a chisel tip cut at an angle and
- * thinning a little at its ends. A filter then takes grain out of the ink
- * (fine fractal noise subtracted from its alpha) and warps it a little
- * (coarse noise displacing it), and a ruled line gets the same treatment
- * lighter.
- *
- * What makes it read as material is the layers. A mark is never one ribbon:
- * its body is laid solid, then thinner passes of the same ink go over it a
- * little apart, darker where they cross the body (they multiply in the light),
- * the paper's own colour is let through in faint streaks, and along its edges
- * the ink pools in thin darker lines, as a felt tip's does where it stops
- * (`MarkerLayer`, `markerLine`, `markerSquare`).
- *
- * Everything is drawn from a seed, so a chart drawn again is the same chart.
- */
-
-/** The filters, in user units of a twenty-to-the-square drawing: marker ink and the faint rule. */
 const markerFilter = (id: string, inset: number, grain: number, ink: number, warp: number, scale: number, seeds = [7, 11], tall = inset) => `
   <filter id="${id}" x="-${inset}%" y="-${tall}%" width="${100 + 2 * inset}%" height="${100 + 2 * tall}%" color-interpolation-filters="sRGB">
     <feTurbulence type="fractalNoise" baseFrequency="${grain}" numOctaves="2" seed="${seeds[0]}" result="grain"/>
@@ -33,7 +12,6 @@ export const MARKER_FILTERS = markerFilter('aa-marker', 8, 0.55, -0.3, 0.11, 2.6
 
 type Point = { x: number; y: number }
 
-/** A small seeded generator, so the same line wanders the same way every time. */
 function random(seed: number): () => number {
   let state = seed >>> 0 || 1
   return () => {
@@ -44,7 +22,6 @@ function random(seed: number): () => number {
   }
 }
 
-/** Smooth noise along a line, about -1 to 1: a few slow waves at random phases. */
 function wander(seed: number, scale: number): (s: number) => number {
   const next = random(seed)
   const waves = Array.from({ length: 3 }, (_, index) => ({
@@ -56,7 +33,6 @@ function wander(seed: number, scale: number): (s: number) => number {
   return (s) => waves.reduce((sum, wave) => sum + Math.sin(s * wave.frequency * Math.PI * 2 + wave.phase) * wave.weight, 0) / total
 }
 
-/** The points of a curve through every point given, a Catmull-Rom spline sampled every `spacing` units. */
 function smooth(points: Point[], spacing: number): Point[] {
   if (points.length < 2) return points
   const out: Point[] = []
@@ -77,12 +53,6 @@ function smooth(points: Point[], spacing: number): Point[] {
 
 const round = (value: number) => Math.round(value * 10) / 10
 
-/**
- * A marker's line through the points, as the outlines of the strokes it is
- * laid down in: each a closed ribbon `width` across, its edges wandering
- * apart and together, its ends cut at the chisel's angle, the next stroke
- * starting a little before this one ends.
- */
 export function markerStrokes(
   points: Point[],
   width: number,
@@ -95,7 +65,6 @@ export function markerStrokes(
   const upper = wander(Math.floor(next() * 1e9), 60)
   const lower = wander(Math.floor(next() * 1e9), 60)
   const drift = wander(Math.floor(next() * 1e9), 140)
-  // How far along the line each sample is, so the wander follows the ink's length rather than its samples.
   const along = [0]
   for (let index = 1; index < path.length; index++) along.push(along[index - 1] + Math.hypot(path[index].x - path[index - 1].x, path[index].y - path[index - 1].y))
   const length = along[along.length - 1]
@@ -105,7 +74,6 @@ export function markerStrokes(
   for (let start = 0; start < length - overlap / 2; start += strokeLength - overlap) {
     const end = Math.min(length, start + strokeLength)
     const top: Point[] = [], bottom: Point[] = []
-    // The chisel's tip is cut at an angle: its upper corner a little behind the lower at the start, ahead at the end.
     const cut = width * 0.35
     for (let index = 0; index < path.length; index++) {
       const s = along[index]
@@ -115,7 +83,6 @@ export function markerStrokes(
       const norm = Math.hypot(dx, dy) || 1
       const nx = -dy / norm, ny = dx / norm
       const centre = drift(s) * width * 0.08 + offset
-      // A felt tip lays a little less at the very start and end of a stroke.
       const taper = 0.86 + 0.14 * Math.min(1, (s - start + cut) / (width * 1.5), (end + cut - s) / (width * 1.5))
       const half = (width / 2) * taper
       const up = half * (1 + upper(s) * 0.14) + centre
@@ -130,7 +97,6 @@ export function markerStrokes(
   return strokes
 }
 
-/** A ruled line from one point to another as a hand would draw it: nearly straight, a sample every few units, wandering a fraction of a unit. */
 export function markerRule(from: Point, to: Point, seed: number): string {
   const length = Math.hypot(to.x - from.x, to.y - from.y)
   const steps = Math.max(1, Math.round(length / 5))
@@ -143,25 +109,12 @@ export function markerRule(from: Point, to: Point, seed: number): string {
   return `M${points.join('L')}`
 }
 
-/**
- * One pass of a mark: its outline, which ink it is laid in and how strongly.
- * `body` is the mark's own colour, `pass` the same ink laid over itself (a
- * shade darker, as ink over ink is), `edge` the ink pooled darker still, and
- * `paper` the paper's colour showing back through.
- */
 export type MarkerTone = "body" | "pass" | "edge" | "paper"
 export type MarkerLayer = { d: string; tone: MarkerTone; opacity: number }
 
 const layers = (tone: MarkerTone, opacity: number, strokes: string[]): MarkerLayer[] =>
   strokes.map((d) => ({ d, tone, opacity }))
 
-/**
- * A chart's line as a marker lays it, measured from Anthropic's own: one
- * continuous ribbon as the body, a touch under solid (0.86); a narrower pass
- * of the same ink along its middle, under half its width (0.3); and a thin
- * streak of it a third of the way to one edge (0.22), where a felt tip's
- * worn side drags.
- */
 export function markerLine(points: Point[], width: number, seed: number, body = 0.86): MarkerLayer[] {
   return [
     ...layers("body", body, markerStrokes(points, width, seed, { whole: true })),
@@ -170,10 +123,6 @@ export function markerLine(points: Point[], width: number, seed: number, body = 
   ]
 }
 
-/**
- * A card's edge ruled by hand, as Anthropic frames each chart: a ribbon a
- * little over a pixel and a half wide along each side, faint.
- */
 export function markerFrame(x: number, y: number, w: number, h: number, seed: number): MarkerLayer[] {
   const side = (from: Point, to: Point, at: number) => markerStrokes([from, to], 1.6, seed + at, { whole: true })
   return layers("body", 0.3, [
@@ -184,15 +133,6 @@ export function markerFrame(x: number, y: number, w: number, h: number, seed: nu
   ])
 }
 
-/**
- * A square coloured in with a marker, as Anthropic colours its squares: five
- * strokes across it, each two fifths of its side and overlapping the next,
- * laid solid; then the paper let back through in two faint streaks, the ink
- * laid over itself in pairs of streaks, one wide and faint and one narrow and
- * stronger, across, slantwise and down, so the colour is uneven as a hand
- * leaves it; and the ink pooled along each of its four edges. It keeps a
- * little of the square clear all round, so squares side by side stand apart.
- */
 export function markerSquare(x: number, y: number, size: number, seed: number): MarkerLayer[] {
   const next = random(seed)
   const inset = size * 0.08
@@ -220,7 +160,6 @@ export function markerSquare(x: number, y: number, size: number, seed: number): 
       { whole: true },
     )
   const seedOf = () => Math.floor(next() * 1e9)
-  // The edges: a hairline along each side, a twentieth of the square across.
   const edge = (from: Point, to: Point) => markerStrokes([from, to], side * 0.05, seedOf(), { whole: true })
   return [
     ...layers("body", 1, [0.14, 0.31, 0.48, 0.66, 0.83].flatMap((at) => across(at, 0.38, seedOf()))),
@@ -239,17 +178,6 @@ export function markerSquare(x: number, y: number, size: number, seed: number): 
   ]
 }
 
-/* The brush ----------------------------------------------------------------
- * What follows is the marker itself as Anthropic's illustrations lay it,
- * written for Ezo from what their page draws (its parameters measured off the
- * econ-scenarios page): a ribbon that starts thin, swells a little through
- * its belly, wobbles, wanders at either edge and is cut at a chisel's angle
- * at its end; a stroke of that ribbon with the ink laid over itself along its
- * core and dragged along one edge; and a line of such strokes broken into
- * dashes, each turned a hair off the line, as a hand lays a dashed line.
- */
-
-/** A seeded generator that is good from its first number, whatever the seed. */
 function seeded(seed: number): () => number {
   let state = Math.imul(seed | 0, 0x9e3779b1) ^ 0x6d2b79f5
   return () => {
@@ -260,7 +188,6 @@ function seeded(seed: number): () => number {
   }
 }
 
-/** Smooth noise from -1 to 1 along a stroke, through `knots` random knots eased into one another. */
 function knotted(seed: number, knots: number): (t: number) => number {
   const next = seeded(seed)
   const values = Array.from({ length: knots + 2 }, () => next() * 2 - 1)
@@ -274,7 +201,6 @@ function knotted(seed: number, knots: number): (t: number) => number {
 const ease = (t: number) => t * t * (3 - 2 * t)
 const lengthOf = (points: Point[]) => points.reduce((sum, point, index) => index ? sum + Math.hypot(point.x - points[index - 1].x, point.y - points[index - 1].y) : 0, 0)
 
-/** The same line through `count` points spaced evenly along it. */
 function resample(points: Point[], count: number): Point[] {
   if (points.length < 2) return points.slice()
   const along = [0]
@@ -292,7 +218,6 @@ function resample(points: Point[], count: number): Point[] {
   return out
 }
 
-/** The unit direction of a line at each of its points. */
 function directions(points: Point[]): Point[] {
   return points.map((_, index) => {
     const a = points[Math.max(0, index - 1)], b = points[Math.min(points.length - 1, index + 1)]
@@ -301,7 +226,6 @@ function directions(points: Point[]): Point[] {
   })
 }
 
-/** A line moved off itself, square to its direction, by `by(t)` along it. */
 function beside(points: Point[], by: (t: number) => number): Point[] {
   const along = directions(points)
   return points.map((point, index) => {
@@ -313,23 +237,16 @@ function beside(points: Point[], by: (t: number) => number): Point[] {
 export type RibbonShape = {
   width: number
   seed: number
-  /** How much of the stroke, at each end, the tip takes to reach its width. */
   taperIn?: number
   taperOut?: number
-  /** The width the stroke starts and ends at, against its full width. */
   startWidth?: number
   endWidth?: number
-  /** How much fuller its middle is, as a felt tip pressed down mid-stroke. */
   belly?: number
-  /** How much its width wanders along it. */
   wobble?: number
-  /** How far each edge wanders on its own, in units. */
   edge?: number
-  /** How far the tip is cut across, against the width. */
   chisel?: number
 }
 
-/** One ribbon of ink along a line, as a closed outline. */
 export function ribbon(points: Point[], shape: RibbonShape): string {
   const count = points.length
   if (count < 2) return ""
@@ -355,25 +272,16 @@ export function ribbon(points: Point[], shape: RibbonShape): string {
     top.push({ x: point.x + nx * up, y: point.y + ny * up })
     bottom.push({ x: point.x - nx * down, y: point.y - ny * down })
   })
-  // The chisel: its upper corner carried on past the end, its lower held back at the start.
   const cut = chisel * width, last = count - 1
   top[last] = { x: top[last].x + along[last].x * cut, y: top[last].y + along[last].y * cut }
   bottom[0] = { x: bottom[0].x - along[0].x * cut * 0.6, y: bottom[0].y - along[0].y * cut * 0.6 }
   return `M${[...top, ...bottom.reverse()].map((point) => `${round(point.x)} ${round(point.y)}`).join("L")}Z`
 }
 
-/** How many points a stroke is drawn through: one every five units, sixteen to a hundred and sixty. */
 const samplesFor = (points: Point[]) => Math.max(16, Math.min(160, Math.round(lengthOf(points) / 5)))
 
 export type StrokeOptions = Omit<RibbonShape, "width" | "seed"> & { width: number; seed: number; opacity?: number; core?: boolean; streaks?: boolean }
 
-/**
- * One marker stroke: its body; then, once it is wide enough to show it, the
- * ink laid over itself in a narrower ribbon wandering about its middle (a
- * shade deeper, three tenths) and dragged along one edge (deeper still, a
- * fifth); and on a broad stroke, the paper let back through in three faint
- * streaks.
- */
 export function markerStroke(points: Point[], options: StrokeOptions): MarkerLayer[] {
   const { width, seed } = options
   const line = resample(points, samplesFor(points))
@@ -393,13 +301,6 @@ export function markerStroke(points: Point[], options: StrokeOptions): MarkerLay
 
 export type DashOptions = { width: number; seed: number; dashLength?: number; gap?: number; opacity?: number; samples?: number }
 
-/**
- * A line laid in dashes, as a hand lays one: each dash its own short stroke,
- * a little longer or shorter than the last, the gaps likewise, each turned a
- * hair off the line about its middle, its width and strength its own, and
- * about one in three gone over again a shade deeper. Returns the dashes in
- * order, so they can be laid down one after another.
- */
 export function markerDashes(points: Point[], options: DashOptions): MarkerLayer[][] {
   const { width, seed } = options
   const dash = options.dashLength ?? 3.4 * width, gap = options.gap ?? 1.6 * width, strength = options.opacity ?? 1
@@ -432,7 +333,6 @@ export function markerDashes(points: Point[], options: DashOptions): MarkerLayer
   return pieces
 }
 
-/** Smoothly varying noise for a place, 0 to 1, the same every time for the same number. */
 export function hashed(n: number): number {
   const t = 43758.5453 * Math.sin(127.1 * n + 311.7)
   return t - Math.floor(t)

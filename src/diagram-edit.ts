@@ -1,18 +1,5 @@
-/**
- * A diagram changed where it is drawn, written back as words. Every change
- * here takes a diagram's source and its layout (`layoutDiagram`), and gives
- * the source as it would be written by hand for the change: a group moved
- * has its `@ x y`, a group sized has its `w8`, a box added is a line of its
- * own, a line drawn between two boxes is `A -> B` (and `A -- B` once it is
- * made a plain line), and a group taken away takes its lines with it.
- * Nothing else in the source moves, so what a person wrote stays theirs.
- *
- * Nothing here touches the page, so a server can make the same changes.
- */
-
 import { DIAGRAM_BOX_WIDTH, DIAGRAM_COLORS, DIAGRAM_MAX_WIDTH, DIAGRAM_POST_IT_SIZE, diagramBoxWidth, type Diagram, type DiagramColor, type DiagramGroup } from './diagram-language'
 
-/** What is chosen on a drawing: a group, one box of a stack, or a line. */
 export type DiagramTarget = { group: number; box?: number } | { join: number }
 
 const PLACE = /[ \t]+@[ \t]*(\d{1,3})(?:[ \t]*,[ \t]*|[ \t]+)(\d{1,3})(?=[ \t]|$)/
@@ -25,7 +12,6 @@ const BOX_LINE = /^(\s*(?:[-*+][ \t]+)?)(.*)$/
 const key = (name: string) => name.trim().toLowerCase()
 const lines = (source: string) => source.replace(/\r\n?/g, '\n').split('\n')
 
-/** A diagram's groups and boxes by the names lines reach them by. */
 function names(diagram: Diagram): Set<string> {
   const all = new Set<string>()
   for (const group of diagram.groups) {
@@ -35,14 +21,12 @@ function names(diagram: Diagram): Set<string> {
   return all
 }
 
-/** A name nothing in the diagram goes by yet: `Box`, then `Box 2`, `Box 3`. */
 export function freeName(diagram: Diagram, base: string): string {
   const taken = names(diagram)
   if (!taken.has(key(base))) return base
   for (let count = 2; ; count++) if (!taken.has(key(`${base} ${count}`))) return `${base} ${count}`
 }
 
-/** The name a line reaches a target by: a group's name, a lone box's words, or `Stack.Box` where a box's words are not its own. */
 export function referenceOf(diagram: Diagram, target: DiagramTarget): string | undefined {
   if ('join' in target) return undefined
   const group = diagram.groups[target.group]
@@ -54,14 +38,12 @@ export function referenceOf(diagram: Diagram, target: DiagramTarget): string | u
   return twice && group.name ? `${group.name}.${box.text}` : box.text
 }
 
-/** Whether a source line is a line between boxes: written at the left edge, with a join in it. */
 function isJoin(raw: string): boolean {
   return !/^\s/.test(raw) && !/^[-*+][ \t]/.test(raw) && !raw.trim().startsWith('//') && JOIN.test(raw.trim())
 }
 
 type Pair = { from: string; op: string; to: string }
 
-/** A join line as its pairs, `A -> B -> C` as `A -> B` and `B -> C`. */
 function pairsOf(raw: string): Pair[] {
   const parts = raw.trim().split(JOIN_SPLIT)
   const pairs: Pair[] = []
@@ -69,7 +51,6 @@ function pairsOf(raw: string): Pair[] {
   return pairs
 }
 
-/** Pairs as join lines: a chain kept whole where each starts where the last ended. */
 function writePairs(pairs: Pair[]): string[] {
   const out: string[] = []
   let chain = ''
@@ -86,7 +67,6 @@ function writePairs(pairs: Pair[]): string[] {
   return out
 }
 
-/** Whether a name in a join reaches what is going: the name itself, or one of a stack's boxes by `Stack.Box`. */
 function reaches(name: string, gone: Set<string>): boolean {
   const said = key(name)
   if (gone.has(said)) return true
@@ -94,7 +74,6 @@ function reaches(name: string, gone: Set<string>): boolean {
   return dot > 0 && (gone.has(said.slice(0, dot)) || gone.has(said))
 }
 
-/** The source with every pair that reaches one of these names taken out. */
 function dropJoins(all: string[], gone: Set<string>): string[] {
   return all.flatMap(raw => {
     if (!isJoin(raw)) return [raw]
@@ -104,15 +83,12 @@ function dropJoins(all: string[], gone: Set<string>): string[] {
   })
 }
 
-/** A group's first line written again: its name, place, sizes and colour. */
 function header(raw: string, group: DiagramGroup, change: { name?: string; x?: number; y?: number; w?: number; color?: DiagramColor | null }): string {
-  // Months, grids and charts carry their own brackets: only their place is written again.
   if (group.kind === 'month' || group.kind === 'grid' || group.kind === 'chart') {
     if (change.x === undefined || change.y === undefined) return raw
     const place = ` @ ${change.x} ${change.y}`
     return PLACE.test(` ${raw}`) ? ` ${raw}`.replace(PLACE, place).slice(1) : `${raw.trimEnd()}${place}`
   }
-  // A size given is written as `w`, or left out where it is the one a group has unwritten.
   const unwritten = group.kind === 'post-it' ? DIAGRAM_POST_IT_SIZE : DIAGRAM_BOX_WIDTH
   const sizes = change.w === undefined ? (raw.match(WIDTH) ?? []).join('') : change.w === unwritten ? '' : ` w${change.w}`
   const name = change.name ?? (group.kind === 'box' ? group.boxes[0]?.text : group.name) ?? ''
@@ -123,7 +99,6 @@ function header(raw: string, group: DiagramGroup, change: { name?: string; x?: n
   return `${word}${placed ? ` @ ${x} ${y}` : ''}${sizes}${color ? ` ${color}` : ''}`.trim()
 }
 
-/** A box's line in a stack written again, its indent kept. */
 function boxLine(raw: string, change: { name?: string; color?: DiagramColor | null }): string {
   const [, lead = '', said = ''] = BOX_LINE.exec(raw) ?? []
   const tinted = BOX_COLOR.exec(said.trim())
@@ -132,7 +107,6 @@ function boxLine(raw: string, change: { name?: string; color?: DiagramColor | nu
   return `${lead}${text}${color ? ` ${color}` : ''}`
 }
 
-/** A group set on other squares: its `@ x y` written, or written again. */
 export function moveGroup(source: string, diagram: Diagram, index: number, x: number, y: number): string {
   const group = diagram.groups[index]
   if (!group) return source
@@ -141,11 +115,6 @@ export function moveGroup(source: string, diagram: Diagram, index: number, x: nu
   return all.join('\n')
 }
 
-/**
- * A box, a stack or a post-it set to another width, in squares: a box's in
- * whole items (`w8` for two), a post-it's side in whole columns, nothing
- * written for the size a group has unwritten.
- */
 export function resizeGroup(source: string, diagram: Diagram, index: number, w: number): string {
   const group = diagram.groups[index]
   if (!group || (group.kind !== 'box' && group.kind !== 'stack' && group.kind !== 'post-it')) return source
@@ -158,27 +127,20 @@ export function resizeGroup(source: string, diagram: Diagram, index: number, w: 
   return all.join('\n')
 }
 
-/** A new group on a square: a lone box `[Box] @ x y`, or a post-it `{Note} @ x y w8`, after the groups already written. */
 export function addGroup(source: string, diagram: Diagram, kind: 'box' | 'post-it', name: string, x: number, y: number): string {
   const all = source.trim() ? lines(source) : []
   const line = kind === 'post-it' ? `{${name}} @ ${x} ${y} w8` : `[${name}] @ ${x} ${y}`
   const after = Math.max(0, ...diagram.groups.map(group => group.end))
-  // With no group yet, after the title, if there is one.
   const at = after || (all.length && /^#{1,4}[ \t]/.test(all[0].trim()) ? 1 : 0)
   all.splice(at, 0, line)
   return all.join('\n')
 }
 
-/** A line drawn from one name to another, written at the end. */
 export function addJoin(source: string, from: string, to: string, op: '--' | '->' = '->'): string {
   const text = source.replace(/\s+$/, '')
   return `${text}${text ? '\n' : ''}${from} ${op} ${to}`
 }
 
-/**
- * A line made plain (`--`) or an arrow (`->`). An arrow already pointing
- * either way, or both, stays as it points.
- */
 export function joinKind(source: string, diagram: Diagram, target: DiagramTarget, op: '--' | '->'): string {
   if (!('join' in target)) return source
   const join = diagram.joins[target.join]
@@ -192,7 +154,6 @@ export function joinKind(source: string, diagram: Diagram, target: DiagramTarget
   return all.join('\n')
 }
 
-/** A group or a box called something else, and every line that reached it by its old name. */
 export function renameTarget(source: string, diagram: Diagram, target: DiagramTarget, name: string): string {
   if ('join' in target) return source
   const group = diagram.groups[target.group]
@@ -211,7 +172,6 @@ export function renameTarget(source: string, diagram: Diagram, target: DiagramTa
     all[group.line - 1] = header(all[group.line - 1], group, { name: word })
   }
   if (before === undefined || key(before) === key(word)) return all.join('\n')
-  // Lines that reached it by its old name reach it by the new one: `Old`, `Old.Box` and `Stack.Old`.
   const old = key(before)
   const rename = (said: string) => {
     const lower = key(said)
@@ -225,7 +185,6 @@ export function renameTarget(source: string, diagram: Diagram, target: DiagramTa
   return all.join('\n')
 }
 
-/** A group or one box of a stack in a pale accent, or in none. */
 export function colorTarget(source: string, diagram: Diagram, target: DiagramTarget, color: DiagramColor | null): string {
   if ('join' in target) return source
   const group = diagram.groups[target.group]
@@ -236,14 +195,12 @@ export function colorTarget(source: string, diagram: Diagram, target: DiagramTar
     if (!box) return source
     all[box.line - 1] = boxLine(all[box.line - 1], { color })
   } else {
-    // A colour the group's boxes wore of their own gives way to the one chosen for all of them.
     if (group.kind === 'stack') for (const box of group.boxes) if (box.color) all[box.line - 1] = boxLine(all[box.line - 1], { color: null })
     all[group.line - 1] = header(all[group.line - 1], group, { color })
   }
   return all.join('\n')
 }
 
-/** A group, a box or a line taken away; a group or a box takes the lines that reached it. */
 export function deleteTarget(source: string, diagram: Diagram, target: DiagramTarget): string {
   let all = lines(source)
   if ('join' in target) {
@@ -251,7 +208,6 @@ export function deleteTarget(source: string, diagram: Diagram, target: DiagramTa
     if (!join) return source
     const raw = all[join.line - 1]
     const pairs = pairsOf(raw)
-    // The pair this line is, either way round, since `A <-> B` is drawn as two.
     const at = pairs.findIndex(pair => (key(pair.from) === key(join.from) && key(pair.to) === key(join.to)) || (key(pair.from) === key(join.to) && key(pair.to) === key(join.from)))
     if (at < 0) return source
     all.splice(join.line - 1, 1, ...writePairs(pairs.filter((_, index) => index !== at)))
@@ -271,7 +227,6 @@ export function deleteTarget(source: string, diagram: Diagram, target: DiagramTa
     for (const box of group.boxes) gone.add(key(box.text))
     for (let line = group.line; line <= group.end; line++) all[line - 1] = '\u0000'
   }
-  // A box another group also goes by still reaches that one.
   for (const [index, other] of diagram.groups.entries()) {
     if (index === target.group) continue
     if (other.name) gone.delete(key(other.name))

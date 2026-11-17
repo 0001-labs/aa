@@ -40,12 +40,10 @@ describe('a callout as Notion draws it', () => {
     expect(serialize(parseBlocks(value))).toBe(value)
     expect(parseBlocks('> [!] Words')[0]).toMatchObject({ kind: 'callout', box: true, prefix: 6 })
     expect(parseBlocks('> [!] Words')[0].icon).toBeUndefined()
-    // A type word alone is the alert it was: no box.
     const alert = parseBlocks('> [!tip] Words')[0]
     expect(alert).toMatchObject({ kind: 'callout', callout: 'tip' })
     expect(alert.box).toBeUndefined()
     expect(alert.icon).toBeUndefined()
-    // A toggle heading is still read as one.
     expect(parseBlocks('> [!note]- ## Title\n> Body')[0]).toMatchObject({ kind: 'callout', folded: true, level: 2 })
   })
 
@@ -80,14 +78,12 @@ describe('a callout as Notion draws it', () => {
     expect(node.hasAttribute('data-picture')).toBe(false)
     expect(node.style.getPropertyValue('--aa-callout-picture')).toBe('')
 
-    // An alert keeps the library's icon and no box.
     renderBlock(node, parseBlocks('> [!tip] Words')[0], null)
     expect(node.hasAttribute('data-box')).toBe(false)
     expect(node.dataset.icon).toBeUndefined()
     expect(node.dataset.fill).toBeUndefined()
     expect(node.style.getPropertyValue('--aa-callout-icon')).toContain('data:image/svg+xml')
 
-    // Turned into a paragraph, nothing of the callout stays on the element.
     renderBlock(node, parseBlocks('Words')[0], null)
     expect(node.hasAttribute('data-box')).toBe(false)
     expect(node.dataset.callout).toBeUndefined()
@@ -101,10 +97,8 @@ describe('a callout as Notion draws it', () => {
     const coloured = setCallout(blocks, 0, { color: 'red', icon: 'https://example.com/i.png' })!.blocks
     expect(serialize(coloured)).toBe('> [!https://example.com/i.png red] Words\n> Body')
     expect(coloured[0]).toMatchObject({ icon: 'https://example.com/i.png', color: 'red', box: true, prefix: 35 })
-    // Grey chosen is written, so a product reading the Markdown knows; null takes the word away, grey too.
     expect(serialize(setCallout(coloured, 0, { color: 'gray' })!.blocks)).toBe('> [!https://example.com/i.png gray] Words\n> Body')
     expect(serialize(setCallout(coloured, 0, { color: null })!.blocks)).toBe('> [!https://example.com/i.png] Words\n> Body')
-    // A folded one stays folded; an alert given a colour becomes a box and its type word goes.
     expect(serialize(setCallout(fromMarkdown('> [!💡]- Words'), 0, { color: 'blue' })!.blocks)).toBe('> [!💡 blue]- Words')
     expect(serialize(setCallout(fromMarkdown('> [!note] Words'), 0, { color: 'pink' })!.blocks)).toBe('> [!pink] Words')
     expect(serialize(setCallout(fromMarkdown('> [!note] Words'), 0, { icon: '🚀' })!.blocks)).toBe('> [!🚀] Words')
@@ -136,7 +130,6 @@ describe('a callout as Notion draws it', () => {
     expect((host!.children[1] as HTMLElement).dataset.icon).toBeUndefined()
     e.undo()
     expect(e.value).toBe('# Aa\n\n> [!💡 green] Words')
-    // Not a callout: nothing happens.
     e.callout({ icon: '🚀' }, 0)
     expect(e.value).toBe('# Aa\n\n> [!💡 green] Words')
   })

@@ -26,7 +26,6 @@ describe('renderBlock', () => {
     const prefix = active.querySelector('.aa-syntax')!
     expect(prefix.hasAttribute('data-hidden')).toBe(true)
     expect(readBlock(active)).toBe('## T')
-    // The caret's first place in the heading is after its hidden #.
     const words = active.lastChild!.firstChild!
     expect(pointAt(active, 0)).toEqual({ node: words, offset: 0 })
     expect(offsetIn(active, words, 0)).toBe(3)

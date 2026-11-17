@@ -15,19 +15,16 @@ function setup(value: string, correct: EditorOptions['correct'], options: Editor
   return editor
 }
 const blockElements = () => Array.from(host!.children) as HTMLElement[]
-/** The person types: the block's text becomes `text`, read back as the browser's input is, the caret at `caret` or the block's end. */
 const type = (index: number, text: string, caret?: number) => {
   const element = blockElements()[index]
   element.focus()
   element.textContent = text
   element.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }))
-  // The block is drawn again in a new element, which a browser gives the focus with the caret.
   if (caret !== undefined) editor!.selectRange(caret)
   else { const at = editor!.selection(); blockElements()[index].focus(); if (at) editor!.selectRange(at.start, at.end) }
 }
 const moved = () => document.dispatchEvent(new Event('selectionchange'))
 const block = (source: string) => { const { start: _start, ...rest } = parseBlocks(source)[0]; return rest }
-/** A correction call that answers when told to. */
 function later() {
   const calls: { text: string; context: CorrectionContext; answer(text: string): void }[] = []
   const correct = vi.fn((text: string, context: CorrectionContext) => new Promise<string>(resolve => calls.push({ text, context, answer: resolve })))

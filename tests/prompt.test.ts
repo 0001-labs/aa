@@ -34,7 +34,6 @@ describe('asking AI', () => {
     field()!.textContent = 'Say why'
     key(field()!, 'Enter')
     expect(field()!.hasAttribute('data-loading')).toBe(true)
-    // What it is about is its section, from the heading over it to the next.
     expect(asked![0]).toBe('Say why')
     expect(asked![1]).toMatchObject({ kind: 'writing', text: '# Plan\n\nShip on Friday.' })
     answer('Because the **launch** is Monday.')
@@ -57,7 +56,6 @@ describe('asking AI', () => {
     key(field()!, 'Enter')
     await settle()
     expect(asked!.before).toBe(value)
-    // The list changed where it stands, and the empty line the prompt stood on is gone: no copy.
     expect(e.value).toBe('# Today\n\n- [ ] Milk\n- [ ] Bread\n- [ ] Eggs\n\nAfter')
     e.undo()
     expect(e.value).toBe(asking)
@@ -79,7 +77,6 @@ describe('asking AI', () => {
     field()!.textContent = 'Make the title more captivating, uncheck the boxes and make a diagram of my morning'
     key(field()!, 'Enter')
     await settle()
-    // The whole document went, the prompt marked where it stands.
     expect(sent!.document).toBe('# Notes\n\n- [x] Milk\n- [x] Bread\n\nEnd\n\n⟦here⟧')
     expect(e.value).toBe('# A morning worth having\n\n- [ ] Milk\n- [ ] Bread\n\n```diagram\n[Shop]\n[Cook] @ 6 0\nShop -> Cook\n```\n\nEnd')
     expect(host!.querySelector('aa-diagram-board')).not.toBeNull()
@@ -161,7 +158,6 @@ describe('asking AI', () => {
     const block = host!.children[0] as HTMLElement
     Object.assign(block.style, { paddingLeft: '4px', paddingRight: '6px', lineHeight: '20px' })
     block.getBoundingClientRect = () => new DOMRect(100, 200, 400, 40)
-    // The caret at the end of the paragraph's second line, its glyph box shorter than the line.
     const rects = vi.spyOn(Range.prototype, 'getClientRects').mockReturnValue([new DOMRect(330, 222, 0, 17)] as unknown as DOMRectList)
     key(block, ' ')
     rects.mockRestore()
@@ -218,7 +214,6 @@ describe('asking AI', () => {
     field()!.textContent = 'Make the title more captivating and uncheck the boxes'
     key(field()!, 'Enter')
     await settle()
-    // A dot for the title and one for each box.
     const kinds = [...document.querySelectorAll<HTMLElement>('.aa-ai-mark')].map(mark => mark.dataset.kind)
     expect(kinds).toEqual(['dot', 'dot', 'dot'])
     const reverts = document.querySelectorAll<HTMLButtonElement>('.aa-ai-revert')
@@ -227,7 +222,6 @@ describe('asking AI', () => {
     expect(e.value).toBe('# Notes\n\n- [ ] Milk\n- [ ] Bread\n\nEnd')
     await new Promise(resolve => requestAnimationFrame(resolve))
     expect(document.querySelectorAll('.aa-ai-mark')).toHaveLength(2)
-    // The revert is a step of its own: undo gives the answer's title back.
     e.undo()
     expect(e.value).toBe('# A morning worth having\n\n- [ ] Milk\n- [ ] Bread\n\nEnd')
   })
@@ -282,7 +276,6 @@ describe('asking AI', () => {
     key(field()!, 'Enter')
     await settle()
     f.selectRange(0)
-    // Escape puts the marks away, their blue fading out first.
     expect(document.querySelectorAll('.aa-ai-mark')).toHaveLength(1)
     key(host!.children[0], 'Escape')
     expect(host!.hasAttribute('data-ai-fading')).toBe(true)
@@ -358,7 +351,6 @@ describe('asking AI', () => {
     Speech.last.onresult!({ resultIndex: 0, results: [result('write a plan for Friday', true)] })
     expect(field()!.querySelector('i')!.textContent).toBe('write a plan for Friday')
     expect(field()!.querySelector('.aa-prompt-heard')).toBeNull()
-    // Words still arriving are locked; a selection in what was heard before stays where the person put it.
     const before = field()!.querySelector('i')!.firstChild!
     const selection = window.getSelection()!
     selection.setBaseAndExtent(before, 6, before, 10)
@@ -368,7 +360,6 @@ describe('asking AI', () => {
     Speech.last.onresult!({ resultIndex: 1, results: [result('write a plan for Friday', true), result('and Monday', true)] })
     expect(field()!.querySelector('.aa-prompt-heard')).toBeNull()
     expect(field()!.textContent).toBe('write a plan for Friday and Monday')
-    // Listening, the caret is a dot after the words heard; once it stops, the caret again.
     expect(field()!.lastElementChild!.className).toBe('aa-prompt-caret')
     expect(field()!.lastElementChild!.previousElementSibling!.textContent).toBe(' and Monday')
     Speech.last.stop()
@@ -390,7 +381,6 @@ describe('asking AI', () => {
     e.selectRange(0)
     key(host!.children[0], ' ')
     key(field()!, ' ')
-    // Started at once, within the key's press.
     expect(Speech.last.started).toBe(true)
     Speech.last.onerror!({ error: 'not-allowed' })
     expect(field()!.dataset.placeholder).toMatch(/microphone is blocked/)
@@ -417,7 +407,6 @@ describe('asking about selected words from the bar', () => {
     vi.useFakeTimers()
     host = document.createElement('div'); document.body.append(host)
     const e = editor = createEditor(host, { value: 'One two three', toolbar: true, prompt: async () => 'TWO' })
-    // A range in the writing stands at 100, anything else (the field's selection) at 500.
     vi.spyOn(Range.prototype, 'getBoundingClientRect').mockImplementation(function (this: Range) {
       return new DOMRect(10, host!.contains(this.commonAncestorContainer) ? 100 : 500, 40, 20)
     })

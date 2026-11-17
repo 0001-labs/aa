@@ -7,7 +7,6 @@ export type ConvexCollaborationApi = {
   initialize: FunctionReference<'mutation', 'public', { key: string; markdown: string }, ArrayBuffer>
   append: FunctionReference<'mutation', 'public', { key: string; update: ArrayBuffer }, string>
 }
-/** Pass authenticated, authorized parent-app functions, never component internals. */
 export function convexTransport(client: ConvexClient, api: ConvexCollaborationApi, key: string): CollaborationTransport {
   return {
     initialize: async markdown => new Uint8Array(await client.mutation(api.initialize, { key, markdown })),

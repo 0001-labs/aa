@@ -2,7 +2,6 @@ import { readdirSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** Remove declaration emit output so incremental builds cannot keep deleted sources. */
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 
 function cleanDeclarations(dir) {

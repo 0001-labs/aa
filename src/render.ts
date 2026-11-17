@@ -1,10 +1,3 @@
-/**
- * A block drawn from its source, and read back from the screen. Every
- * character of the source is in the DOM as text, syntax included; syntax is
- * never displayed, while writing either, so the caret passes over it as if it
- * were not there, and the text still reads straight back.
- */
-
 import { blockRuns, fencedAtom, DEFAULT_ATOMS, type AtomSyntax, type Block, type Run } from './markdown'
 import { tableAlignments, tableRows, tableWidths } from './table'
 import { word } from './words'
@@ -12,13 +5,8 @@ import { iconMask } from './icons'
 import { initialOf } from './comments'
 import { navigationUrl } from './urls'
 
-/** A run of a block's words drawn with a class (and a title, and attributes a layer reads back, `data-comment` say); `from === to` is a caret. */
 export type Decoration = { from: number; to: number; className: string; label?: string; attributes?: Record<string, string> }
 
-/**
- * Makes the element an atom is drawn in: a `.aa-atom` that is not editable,
- * carrying its source in `data-source`, which is what reads back.
- */
 export type AtomDrawer = (name: string, source: string) => HTMLElement
 
 export function atomElement(name: string, source: string, document: Document = globalThis.document): HTMLElement {
@@ -33,23 +21,13 @@ export function atomElement(name: string, source: string, document: Document = g
 const isElement = (node: Node): node is HTMLElement => node.nodeType === 1
 const isAtom = (node: Node): boolean => isElement(node) && node.classList.contains('aa-atom')
 
-/** Which part of a block the selection is in, in its own offsets; null when the selection is elsewhere. */
 export type Reveal = { from: number; to: number } | null
 
 const touches = (reveal: Reveal, from: number, to: number) => !!reveal && reveal.from <= to && reveal.to >= from
 
-/** How much of an address reads before the rest is folded away. */
 const ADDRESS_LENGTH = 56
-/** How many of its last letters a cut address fades over. */
 const ADDRESS_FADE = 6
 
-/**
- * How a link whose words are its own address reads: without `https://`,
- * `www.` or a closing slash, and cut short at a word near `ADDRESS_LENGTH`,
- * fading out there.
- * The letters stay in the page and in the document; the caret entering the
- * link brings them all back, so nothing is out of reach of editing.
- */
 export function addressFold(run: Run, text: string): { shown: number; end: number; more: boolean } | null {
   if (!run.href || run.code || /\s/.test(text)) return null
   const lead = /^(?:https?:\/\/(?:www\.)?|www\.)/.exec(text)?.[0].length ?? 0
@@ -60,18 +38,11 @@ export function addressFold(run: Run, text: string): { shown: number; end: numbe
   return { shown: lead, end: lead + (near > ADDRESS_LENGTH / 2 ? near : ADDRESS_LENGTH), more: true }
 }
 
-/**
- * The key of what a reveal changes in a block's drawing: which atoms show their
- * source, and whether the caret is in a callout's body. Same key, same drawing:
- * delimiters are never shown, so the caret crossing bold redraws nothing.
- */
 export function revealKey(block: Block, reveal: Reveal, atoms: readonly AtomSyntax[] = DEFAULT_ATOMS): string {
-  // A block an atom draws whole (a diagram) is drawn the same wherever the caret is.
   if (!reveal || fencedAtom(block, atoms)) return ''
   const groups: string[] = []
   let addresses = 0
   for (const run of blockRuns(block, atoms)) {
-    // Counted, not placed, so typing in an address does not count as a new one.
     if (run.kind === 'text' && addressFold(run, block.source.slice(run.from, run.to)) && ++addresses && touches(reveal, run.from, run.to)) groups.push(`address ${addresses}`)
     if (run.kind !== 'atom' || !run.group) continue
     if (reveal.from <= run.group[1] && reveal.to >= run.group[0]) groups.push(`${run.group[0]}-${run.group[1]}`)
@@ -81,11 +52,9 @@ export function revealKey(block: Block, reveal: Reveal, atoms: readonly AtomSynt
 }
 
 
-/** What a run's element looks like, kept beside it to tell a word typed from a look changed. */
 const lookOf = (run: Run) => `${run.href ?? ''}|${run.title ?? ''}|${run.bold ? 'b' : ''}${run.italic ? 'i' : ''}${run.strike ? 's' : ''}${run.underline ? 'u' : ''}${run.code ? 'c' : ''}${run.highlight ? 'h' : ''}|${run.color ?? ''}|${run.background ?? ''}`
 const looks = new WeakMap<Node, string>()
 
-/** A run of words as its element, decorated. */
 function wordsOf(document: Document, run: Run, text: string, decorations: readonly Decoration[], base = 0, fold: ReturnType<typeof addressFold> = null): HTMLElement {
   const href = run.href ? navigationUrl(run.href) : null
   const node = href ? document.createElement('a') : document.createElement('span')
@@ -101,9 +70,7 @@ function wordsOf(document: Document, run: Run, text: string, decorations: readon
   node.textContent = text
   looks.set(node, lookOf(run))
   decorateNode(node, base + run.from, decorations)
-  // Words a layer has marked keep all their letters, so the mark stays on what it was put on.
   if (fold && node.childNodes.length === 1 && node.firstChild!.nodeType === 3) {
-    // Cut words fade over their last letters, as Design system 1 cuts them.
     const fade = fold.more ? fold.end - ADDRESS_FADE : fold.end
     node.replaceChildren(hiddenSyntax(document, text.slice(0, fold.shown)), text.slice(fold.shown, fade))
     if (fold.more) { const end = document.createElement('span'); end.className = 'aa-link-fade'; end.textContent = text.slice(fade, fold.end); node.append(end) }
@@ -112,7 +79,6 @@ function wordsOf(document: Document, run: Run, text: string, decorations: readon
   return node
 }
 
-/** A data attribute or a style property set to a value, or taken away with none. */
 function data(element: HTMLElement, name: string, value: string | undefined) {
   if (value === undefined) delete element.dataset[name]
   else element.dataset[name] = value
@@ -130,12 +96,6 @@ function hiddenSyntax(document: Document, text: string): HTMLElement {
   return span
 }
 
-/**
- * Whether a block's element already shows `block`, the browser having typed
- * the same words into it: same runs, same looks, same letters, and nothing
- * that sets the block apart changed. Then nothing is drawn, so the text
- * nodes, the caret, the spelling marks and a phone's keyboard all stay.
- */
 export function stillShows(element: HTMLElement, was: Block, block: Block, atoms: readonly AtomSyntax[] = DEFAULT_ATOMS): boolean {
   if (block.kind !== was.kind || block.kind === 'table' || block.kind === 'callout' || block.prefix !== was.prefix || block.level !== was.level || block.checked !== was.checked || block.number !== was.number || block.depth !== was.depth) return false
   if (block.kind === 'heading' && !block.source.slice(block.prefix).trim() !== !was.source.slice(was.prefix).trim()) return false
@@ -153,7 +113,6 @@ export function stillShows(element: HTMLElement, was: Block, block: Block, atoms
     const text = block.source.slice(run.from, run.to)
     if (!text) continue
     if (run.kind === 'text') visible = true
-    // A folded address is drawn in parts, and stands as it is while the words beside it are typed.
     const folded = run.kind === 'text' && !!(child as HTMLElement | null)?.querySelector?.(':scope > .aa-syntax')
     if (!child || (folded ? child.textContent !== text : child.childNodes.length !== 1 || child.firstChild!.nodeType !== 3 || (child.firstChild as Text).data !== text)) return false
     if (run.kind === 'syntax' ? !(child as HTMLElement).classList?.contains('aa-syntax') : looks.get(child) !== lookOf(run)) return false
@@ -168,7 +127,6 @@ export function renderBlock(element: HTMLElement, block: Block, reveal: Reveal, 
   draw ??= (name, source) => { const atom = atomElement(name, source, document); atom.textContent = source; return atom }
   element.className = 'aa-block'
   element.dataset.kind = block.kind
-  // Code is not words: no spelling marks, and no phone capitalising or correcting it.
   for (const name of ['spellcheck', 'autocorrect', 'autocapitalize']) {
     if (block.kind === 'code') element.setAttribute(name, name === 'spellcheck' ? 'false' : 'off')
     else element.removeAttribute(name)
@@ -180,9 +138,6 @@ export function renderBlock(element: HTMLElement, block: Block, reveal: Reveal, 
   element.dataset.reveal = revealKey(block, reveal, atoms)
   element.style.setProperty('--aa-depth', String(block.depth ?? 0))
   data(element, 'number', block.number === undefined ? undefined : String(block.number))
-  // Notion's box: its emoji drawn before the words by the sheet (`data-icon`), a
-  // picture from `--aa-callout-picture`, its fill from `data-fill`. A type word
-  // alone is a Markdown alert, with the type's icon from the library.
   const callout = block.kind === 'callout', box = callout && !!block.box
   const picture = box && block.icon && /^https?:\/\//i.test(block.icon) ? block.icon : undefined
   element.toggleAttribute('data-box', box)
@@ -195,12 +150,9 @@ export function renderBlock(element: HTMLElement, block: Block, reveal: Reveal, 
   element.toggleAttribute('data-folded', callout && !!block.folded)
   element.toggleAttribute('data-body-active', callout && !!reveal && reveal.to > block.source.indexOf('\n') && block.source.includes('\n'))
   if (block.kind === 'table') { renderTable(element, block, reveal, decorations, atoms); renderCarets(element, decorations); return }
-  // A fenced block an atom draws (a diagram) is that drawing, the caret in it
-  // or not: its words are never shown, and it is changed where it is drawn.
   const fenced = fencedAtom(block, atoms)
   element.toggleAttribute('data-drawn', !!fenced || block.kind === 'columns' || block.kind === 'tabs' || block.kind === 'toc')
   data(element, 'fence', fenced?.name)
-  // A code block's copy button is drawn by the sheet in its first square, so the text in the block stays the text alone.
   if (block.kind === 'code' && !fenced) {
     element.style.setProperty('--aa-copy-icon', iconMask('copy'))
     element.style.setProperty('--aa-copied-icon', iconMask('check'))
@@ -209,8 +161,6 @@ export function renderBlock(element: HTMLElement, block: Block, reveal: Reveal, 
     element.style.removeProperty('--aa-copied-icon')
   }
 
-  // An atom already drawn for the same words is kept rather than drawn
-  // again, so a picture does not load twice as the caret moves past it.
   const kept = new Map<string, HTMLElement[]>()
   for (const atom of element.querySelectorAll<HTMLElement>('.aa-atom')) {
     const key = `${atom.dataset.atom}\u0000${atom.dataset.source}`
@@ -239,8 +189,6 @@ export function renderBlock(element: HTMLElement, block: Block, reveal: Reveal, 
     visible = true
     destination.append(wordsOf(document, run, text, decorations, 0, touches(reveal, run.from, run.to) ? null : addressFold(run, text)))
   }
-  // A block with no line to stand on gets one: an empty block, one ending on
-  // a line break, or one whose every character is hidden syntax.
   if (!visible || lastBreak) {
     const filler = document.createElement('br')
     filler.dataset.filler = ''
@@ -264,7 +212,6 @@ function decorateNode(node: HTMLElement, offset: number, decorations: readonly D
     for (const range of ranges) if (range.from < offset + end && range.to > offset + start) {
       span.classList.add(...range.className.split(/\s+/).filter(Boolean))
       if (range.label) span.title = range.label
-      // Two ranges on the same words both name the span: their values stand side by side.
       for (const [name, value] of Object.entries(range.attributes ?? {})) span.setAttribute(name, span.hasAttribute(name) ? `${span.getAttribute(name)} ${value}` : value)
     }
     node.append(span)
@@ -284,10 +231,8 @@ function renderTable(element: HTMLElement, block: Block, reveal: Reveal, decorat
   const document = element.ownerDocument
   element.contentEditable = 'false'
   const rows = tableRows(block.source), alignments = tableAlignments(block.source), widths = tableWidths(block.source)
-  // Columns with widths of their own stand at them; without, they share the line.
   if (widths.some(width => width !== null)) element.style.setProperty('--aa-table-columns', widths.map(width => width === null ? 'minmax(0, 1fr)' : `calc(${width} * var(--aa-unit))`).join(' '))
   else element.style.removeProperty('--aa-table-columns')
-  // Without widths the columns share the table in whole squares, the last taking what is left.
   const columns = Math.max(1, rows[0]?.length ?? 1)
   element.style.setProperty('--aa-table-auto', `${columns > 1 ? `repeat(${columns - 1}, round(down, calc(100% / ${columns}), var(--aa-unit))) ` : ''}minmax(0, 1fr)`)
   const fragment = document.createDocumentFragment()
@@ -305,7 +250,6 @@ function renderTable(element: HTMLElement, block: Block, reveal: Reveal, decorat
       node.dataset.to = String(cell.to)
       node.contentEditable = element.dataset.readonly === 'true' ? 'false' : 'true'
       const leading = hiddenSyntax(document, block.source.slice(offset, cell.from))
-      // A cell's words are Markdown as any writing is; only a pipe of its own is not read as a cell's edge.
       const content = document.createElement('span')
       if (row === 0 && !cell.text && element.dataset.readonly !== 'true') content.dataset.tablePlaceholder = word('Header')
       for (const run of blockRuns({ kind: 'paragraph', source: cell.text, prefix: 0 }, atoms)) {
@@ -316,7 +260,6 @@ function renderTable(element: HTMLElement, block: Block, reveal: Reveal, decorat
         else content.append(document.createTextNode(text))
       }
       if (!cell.text) { const br = document.createElement('br'); br.dataset.filler = ''; content.append(br) }
-      // Before the words, which `pointAt` looks for last in the cell.
       if (row === 0) {
         const handle = document.createElement('span')
         handle.className = 'ds-table-column-resize'
@@ -338,11 +281,8 @@ function renderTable(element: HTMLElement, block: Block, reveal: Reveal, decorat
   element.replaceChildren(fragment)
 }
 
-/** The block's source, read back from whatever the browser left in it. */
 export function readBlock(element: HTMLElement): string {
   let out = ''
-  // Aa's own line breaks are marked. A bare one is the browser's, left to hold the
-  // line open when the last letter goes, and counts only once words stand after it.
   let breaks = 0, hidden = ''
   const settle = () => { out += '\n'.repeat(breaks) + hidden; breaks = 0; hidden = '' }
   const walk = (node: Node) => {
@@ -350,7 +290,6 @@ export function readBlock(element: HTMLElement): string {
       if (child.nodeType === Node.TEXT_NODE) {
         const text = (child as Text).data
         if (!text) continue
-        // Hidden syntax is not something standing after a break: bold's last letter gone leaves the browser's break between its stars.
         if (breaks && isHidden(child)) { hidden += text; continue }
         settle()
         out += text.includes('\u00a0') ? text.replace(/\u00a0/g, ' ') : text
@@ -379,11 +318,9 @@ function isHidden(node: Node): boolean {
   return !!parent && !!parent.closest('.aa-syntax[data-hidden]')
 }
 
-/** A DOM point in a block as an offset into its source. */
 export function offsetIn(element: HTMLElement, node: Node, nodeOffset: number): number {
   let count = 0
   let found = -1
-  // Siblings walked in place: a paragraph of thousands of runs has no need of an array of them, and the caret is read on every key.
   const walk = (parent: Node): boolean => {
     let index = 0
     for (let child = parent.firstChild; child; child = child.nextSibling, index++) {
@@ -392,7 +329,6 @@ export function offsetIn(element: HTMLElement, node: Node, nodeOffset: number): 
       if (child.nodeType === Node.TEXT_NODE) { count += (child as Text).length; continue }
       if (!(isElement(child))) continue
       if (isAtom(child)) {
-        // A point inside an atom is before it at its very start, after it anywhere else.
         const length = (child.dataset.source ?? '').length
         if (child === node || child.contains(node)) { found = child === node && nodeOffset === 0 ? count : count + length; return true }
         count += length
@@ -408,7 +344,6 @@ export function offsetIn(element: HTMLElement, node: Node, nodeOffset: number): 
   return found < 0 ? count : found
 }
 
-/** The DOM point for an offset into a block's source, in text that is displayed. */
 export function pointAt(element: HTMLElement, offset: number): { node: Node; offset: number } {
   if (element.dataset.kind === 'table') {
     const cell = Array.from(element.querySelectorAll<HTMLElement>('[data-cell]')).find(cell => offset >= Number(cell.dataset.from) && offset <= Number(cell.dataset.to))
@@ -429,7 +364,6 @@ export function pointAt(element: HTMLElement, offset: number): { node: Node; off
       }
       if (!(isElement(child))) continue
       if (isAtom(child)) {
-        // The caret stands beside an atom, never in it.
         const length = (child.dataset.source ?? '').length
         if (offset === count) { result = { node: parent, offset: index }; return true }
         if (offset <= count + length) { result = { node: parent, offset: index + 1 }; return true }

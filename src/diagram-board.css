@@ -1,13 +1,8 @@
-/* A diagram's board: the drawing on Design system 1's squares, ruled under
-   it, and, while it has the keys, more of them, its Context row of tools,
-   light grey, in the middle of its last square. Nothing moves
-   in the drawing for the board: it stands where it stood. */
 :host {
   --board-unit: var(--aa-diagram-unit, var(--ds-grid-unit, calc(20px * var(--sf, 1))));
   --board-sf: var(--ds-sf, var(--sf, 1));
   --board-ring: var(--ds-focus-ring, #594dff);
   --board-rule: light-dark(rgb(30 30 30 / 0.1), rgb(255 255 255 / 0.1));
-  /* The tools in the squares' own light grey, their marks in the ink. */
   --board-fill: light-dark(rgb(30 30 30 / 0.06), rgb(255 255 255 / 0.08));
   --board-ink: var(--ds-text-color, light-dark(#1e1e1e, #ffffff));
   --board-hover: light-dark(rgb(30 30 30 / 0.12), rgb(255 255 255 / 0.16));
@@ -36,15 +31,10 @@
   overflow-y: hidden;
 }
 
-/* The drawing starts on the paper's first square, as it stands in writing. */
 ::slotted(*) {
   margin-inline-start: 0;
 }
 
-/* Chosen, the board shows its squares: room for the next box beside and
-   under the drawing, every line one pixel on the grid's line. */
-/* The squares are always ruled under the drawing; while it is drawn on,
-   the paper also runs on past it, with room for what comes next. */
 .paper {
   background-image:
     linear-gradient(to right, var(--board-rule) 1px, transparent 1px),
@@ -64,7 +54,6 @@
   background-attachment: local;
 }
 
-/* The squares run on past the drawing, the paper scrolling where they reach past the writing. */
 :host([data-active]) .layer {
   right: auto;
   width: max(100%, calc(var(--board-columns) * var(--board-unit)));
@@ -75,7 +64,6 @@
 :host([data-mode="line"]) .paper,
 :host([data-mode="arrow"]) .paper,
 :host([data-joining]) .paper { cursor: crosshair; }
-/* Carried, the cursor says what the gesture is wherever the pointer is. */
 :host([data-moving]),
 :host([data-moving]) .paper { cursor: grabbing; }
 :host([data-sizing]),
@@ -88,8 +76,6 @@
   pointer-events: none;
 }
 
-/* What is chosen is set on its squares, unringed for now: its grip shows it
-   is chosen. The ring keeps its place so it can be drawn again. */
 .ring,
 .ghost-box,
 .grip {
@@ -102,8 +88,6 @@
   transform: translate(calc(var(--x) * var(--board-unit)), calc(var(--y) * var(--board-unit)));
 }
 
-/* A group carried follows the pointer exactly; its ring is where it will
-   land, and glides from square to square as Music's tiles snap. */
 :host([data-moving]) .ring,
 .ghost-box {
   transition: transform 0.14s cubic-bezier(0.2, 0.7, 0.3, 1);
@@ -111,7 +95,6 @@
 
 :host([data-moving]) .grip { display: none; }
 
-/* Where it will land: its squares marked in the ring's colour, so the snap is seen while the piece follows the pointer freely. */
 :host([data-moving]) .ring {
   background: color-mix(in srgb, var(--board-ring) 14%, transparent);
   box-shadow: inset 0 0 0 1px var(--board-ring);
@@ -126,8 +109,6 @@
 .ghost-box { background: color-mix(in srgb, var(--board-ring) 14%, transparent); box-shadow: inset 0 0 0 1px var(--board-ring); border-radius: var(--aa-diagram-radius, 0px); }
 .ring[hidden], .ghost-box[hidden], .grip[hidden] { display: none; }
 
-/* The grip of what is chosen sizes it: a range's thumb, one control high and
-   half a control wide, astride the box's end; a post-it's sits on its corner. */
 .grip {
   transform: translate(calc((var(--x) + var(--w)) * var(--board-unit) - 4px * var(--board-sf)), calc(var(--y) * var(--board-unit) + (var(--h) * var(--board-unit) - 16px * var(--board-sf)) / 2));
   width: calc(8px * var(--board-sf));
@@ -156,7 +137,6 @@
   stroke-width: 2px;
 }
 
-/* A name being written, over the box it names, in the box's own type. */
 .rename {
   position: absolute;
   left: calc(var(--x) * var(--board-unit));
@@ -181,11 +161,6 @@
 
 .rename[hidden] { display: none; }
 
-/* The tools: Design system 1's Context face, a row of squares 19px high a
-   pixel apart, in the light grey of the squares with marks in the ink, in
-   the middle of the board's last square, inside its paper, for as long as
-   the writing can be changed. Not chosen, the paper keeps that square free
-   for them under the drawing; chosen, its rows run past the drawing. */
 :host([data-editable]:not([data-active])) .paper { padding-bottom: var(--board-unit); }
 .tools {
   position: relative;
@@ -200,16 +175,12 @@
   clip-path: inset(0 round var(--ds-radius, calc(4px * var(--board-sf))));
 }
 
-/* The tools stand in the middle under the diagram. */
 .tools { margin-inline: auto; }
 
 .tools button { flex: 0 0 auto; }
 
 :host(:not([data-editable])) .tools { display: none; }
 
-/* The tools show only while the diagram is hovered or in use (chosen, or
-   the focus in it); otherwise their square stays free and empty. They fade
-   by opacity alone, and hidden they take neither presses nor the focus. */
 .tools {
   opacity: 0;
   visibility: hidden;
@@ -254,7 +225,6 @@
 .tools button:disabled { cursor: default; }
 .tools button:disabled > * { opacity: 0.4; }
 
-/* A group of tools stands two pixels from the next, the page showing through. */
 .tools .gap { width: 1px; }
 
 .icon {
@@ -264,7 +234,6 @@
   mask: var(--icon) center / contain no-repeat;
 }
 
-/* A colour's chip, a control's size less its edge, on the sixteen. */
 .chip {
   width: calc(12px * var(--board-sf));
   height: calc(12px * var(--board-sf));
@@ -275,8 +244,6 @@
 
 .chip[data-none] { background: none; box-shadow: inset 0 0 0 1px currentColor; }
 
-/* The colours: Design system 1's Select menu, half a square inside its line,
-   a colour a square with its name 4px after its chip, on the sixteen. */
 .colors {
   position: fixed;
   z-index: 4;
@@ -316,7 +283,6 @@
 .colors button[aria-checked="true"] { background: var(--board-rule); }
 .colors button:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--board-ring); }
 
-/* With a mouse and keys, Delete is the key's; a finger has the tool. */
 @media (hover: hover) and (pointer: fine) {
   .tools .for-touch { display: none; }
 }

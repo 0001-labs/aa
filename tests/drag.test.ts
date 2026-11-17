@@ -9,7 +9,6 @@ import { readColumns, parseBlocks, writeColumns } from '../src/markdown'
 let editor: Editor | undefined, host: HTMLElement | undefined
 afterEach(() => { pressed = false; editor?.destroy(); host?.remove(); editor = undefined; host = undefined; window.getSelection()?.removeAllRanges(); vi.useRealTimers() })
 
-/** Blocks stand a square high, two squares apart: block i from 40i to 40i + 20. */
 function setup(value: string, options: EditorOptions = {}) {
   vi.useFakeTimers()
   host = document.createElement('div'); document.body.append(host)
@@ -25,7 +24,6 @@ function place() {
   Object.defineProperty(host!, 'getBoundingClientRect', { configurable: true, value: () => new DOMRect(0, 0, 400, 40 * blocks.length) })
 }
 const block = (index: number) => host!.children[index] as HTMLElement
-/** `buttons` is what a real mouse reports: 1 from the press until it is let go. Drag takes a move with none as a release it missed. */
 let pressed = false
 function pointer(type: string, target: EventTarget, y: number, init: PointerEventInit = {}) {
   if (type === 'pointerdown') pressed = true
@@ -34,9 +32,7 @@ function pointer(type: string, target: EventTarget, y: number, init: PointerEven
   target.dispatchEvent(event)
   return event
 }
-/** The blocks being carried: the one lifted into the overlay, hidden in its place, and the selected ones dimmed beside it. */
 const lifted = () => Array.from(host!.children).filter(element => (element as HTMLElement).style.visibility === 'hidden' || element.hasAttribute('data-ghost')).map(element => Array.from(host!.children).indexOf(element))
-/** The block lands, or goes home, once its drop has played. */
 const settle = () => vi.runAllTimersAsync()
 
 describe('moving blocks without a handle, on the Drag library', () => {
@@ -109,8 +105,6 @@ describe('moving blocks without a handle, on the Drag library', () => {
   it('accepts a picture just outside the other picture’s edge, even when sorting has moved the target', async () => {
     const e = setup('![Lake](lake.jpg)\n\n![Cup](cup.jpg)')
     const target = block(0)
-    // The pointer is beside the original picture. Sorting shifts it down to
-    // make room, so neither a live hit test nor its shifted box contains it.
     pointer('pointerdown', block(1).querySelector('img')!, 50, { clientX: 100 })
     pointer('pointermove', document, 50, { clientX: 120 })
     Object.defineProperty(target, 'getBoundingClientRect', { configurable: true, value: () => new DOMRect(0, 40, 400, 20) })
@@ -123,7 +117,6 @@ describe('moving blocks without a handle, on the Drag library', () => {
   it('reorders images across columns using the actual pointer gesture', async () => {
     const original = writeColumns(['![Lake](lake.jpg)', '![Cup](cup.jpg)'])
     const e = setup(original)
-    // A column's dragging joins the page's engine once the column stands in the page.
     await Promise.resolve()
     const row = host!.querySelector<HTMLElement>('.aa-columns')!
     const columns = [...row.children] as HTMLElement[]
@@ -136,7 +129,6 @@ describe('moving blocks without a handle, on the Drag library', () => {
     pointer('pointerdown', columns[0].querySelector('img')!, 20, { clientX: 100 })
     pointer('pointermove', document, 20, { clientX: 130 })
     expect(columns[0].hasAttribute('data-dragging')).toBe(true)
-    // Onto the middle of the other column's picture: the two trade places.
     pointer('pointermove', document, 50, { clientX: 395 })
     pointer('pointerup', document, 50, { clientX: 395 }); await settle()
     expect(readColumns(parseBlocks(e.value)[0].source)).toEqual(['![Cup](cup.jpg)', '![Lake](lake.jpg)'])
@@ -161,7 +153,6 @@ describe('moving blocks without a handle, on the Drag library', () => {
     expect(document.querySelector('[data-drag-preview]')?.hasAttribute('data-lifted')).toBe(false)
     expect(getComputedStyle(document.querySelector('[data-drag-preview]')!).backgroundColor).toBe(getComputedStyle(block(0)).backgroundColor)
     pointer('pointermove', window, 70)
-    // The block it passes steps aside by the lifted block's whole size, rather than a line being drawn.
     expect(block(1).style.translate).toMatch(/^0(px)? -20px$/)
     pointer('pointermove', window, 115)
     pointer('pointerup', window, 115)
@@ -317,7 +308,6 @@ describe('moving blocks without a handle, on the Drag library', () => {
   it('lands files dropped from outside between blocks, the caret where they land', async () => {
     const files = vi.fn()
     const e = setup('One\n\nTwo', { onFiles: files })
-    // As a browser hands over files from outside: happy-dom's drag events carry neither the files nor the place.
     const data = { types: ['Files'], files: [new File(['x'], 'x.png', { type: 'image/png' })] }
     const drag = (type: string) => { const event = new DragEvent(type, { bubbles: true, cancelable: true }); Object.defineProperties(event, { dataTransfer: { value: data }, clientY: { value: 45 } }); block(1).dispatchEvent(event); return event }
     expect(drag('dragover').defaultPrevented).toBe(true)
@@ -330,7 +320,6 @@ describe('moving blocks without a handle, on the Drag library', () => {
 
   describe('between the page and its columns, on one engine', () => {
     const box = (element: Element, x: number, y: number, w: number, h: number) => Object.defineProperty(element, 'getBoundingClientRect', { configurable: true, value: () => new DOMRect(x, y, w, h) })
-    /** Columns from `top` to `top + 100`: each column 180 wide, 220 apart, its first block 40 high. */
     function columns(top: number) {
       const row = host!.querySelector<HTMLElement>('.aa-columns')!
       box(row, 0, top, 400, 100); box(row.closest('.aa-block')!, 0, top, 400, 100)
@@ -374,7 +363,6 @@ describe('moving blocks without a handle, on the Drag library', () => {
     const [one, two, three] = [block(0), block(1), block(2)]
     e.moveBlock(0, 2)
     expect(e.value).toBe('Two\n\nThree\n\nOne\n\nFour')
-    // The elements moved with their blocks: none was written over with another block's words.
     expect([block(0), block(1), block(2)]).toEqual([two, three, one])
     expect(one.textContent).toBe('One')
     e.undo()
@@ -390,7 +378,6 @@ describe('moving blocks without a handle, on the Drag library', () => {
     pointer('pointerup', window, 115)
     await settle()
     expect(e.value).toBe('Two\n\nThree\n\nOne')
-    // Still selected for the keys, with no formatting bar over it.
     expect(block(2).hasAttribute('data-selected')).toBe(true)
     document.dispatchEvent(new Event('selectionchange'))
     await vi.advanceTimersByTimeAsync(1000)
@@ -411,7 +398,6 @@ describe('moving blocks without a handle, on the Drag library', () => {
   it('carries a block in a column to the next column at once, though the press moved along a line', async () => {
     const original = writeColumns(['Words on the left', 'Words on the right'])
     const e = setup(original)
-    // A column's dragging joins the page's engine once the column stands in the page.
     await Promise.resolve()
     const row = host!.querySelector<HTMLElement>('.aa-columns')!
     const columns = [...row.children] as HTMLElement[]
@@ -423,17 +409,14 @@ describe('moving blocks without a handle, on the Drag library', () => {
     })
     const words = columns[0].querySelector('.aa-block')!
     const right = columns[1]
-    // Pressed and moved sideways at once: words, inside its own column.
     pointer('pointerdown', words, 20, { clientX: 20 })
     pointer('pointermove', document, 21, { clientX: 60 })
     expect(columns[0].hasAttribute('data-dragging')).toBe(false)
-    // Into the next column: carried, and let go on the middle of its block the two trade places.
     pointer('pointermove', document, 21, { clientX: 300 })
     expect(columns[0].hasAttribute('data-dragging')).toBe(true)
     pointer('pointermove', document, 50, { clientX: 300 })
     pointer('pointerup', document, 50, { clientX: 300 }); await settle()
     expect(readColumns(parseBlocks(e.value)[0].source)).toEqual(['Words on the right', 'Words on the left'])
-    // The columns traded places as they are: each keeps its element.
     expect([...row.querySelectorAll(':scope > .aa-column')]).toEqual([right, columns[0]])
     e.undo(); expect(e.value).toBe(original)
   })
