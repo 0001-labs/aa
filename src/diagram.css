@@ -1,7 +1,7 @@
 :host {
   --aa-diagram-radius: 4px;
-  --diagram-unit: var(--aa-diagram-unit, var(--ds-grid-unit, calc(20px * var(--sf, 1))));
-  --diagram-ink: var(--aa-diagram-ink, var(--ds-text-color, var(--text-color, light-dark(#1e1e1e, #fff))));
+  --diagram-unit: var(--aa-diagram-unit, var(--ds-grid-unit, calc(20px * var(--ds-sf, 1))));
+  --diagram-ink: var(--aa-diagram-ink, var(--ds-text-color, light-dark(#1e1e1e, #fff)));
   --diagram-stroke: var(--aa-diagram-stroke, 1px);
   display: block;
   position: relative;
@@ -11,11 +11,11 @@
   margin-inline-start: min(0px, round(calc((100% - var(--diagram-columns, 0) * var(--diagram-unit)) / 2), var(--diagram-unit)));
   color: var(--diagram-ink);
   caret-color: light-dark(rgb(0, 0, 0), rgb(255, 255, 255));
-  font-family: var(--ds-typeface-regular, var(--typeface-regular));
+  font-family: var(--ds-typeface-regular);
   font-feature-settings: var(--ds-font-features, normal);
-  font-size: var(--ds-type-size-default, var(--type-size-default));
-  font-weight: var(--ds-type-weight-default, var(--type-weight-default));
-  letter-spacing: var(--ds-type-letterspacing-default, calc(var(--type-letterspacing-default) * var(--sf, 1)));
+  font-size: var(--ds-type-size-default);
+  font-weight: var(--ds-type-weight-default);
+  letter-spacing: var(--ds-type-letterspacing-default, calc(-0.3px * var(--ds-sf, 1)));
   line-height: var(--diagram-unit);
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
@@ -87,7 +87,7 @@
 
 :is(.box, .post-it, .day)[data-carried] {
   background-color: var(--box-fill, var(--aa-diagram-cell, light-dark(#fff, #000)));
-  box-shadow: 0 0 0 1px var(--aa-diagram-rule, light-dark(rgb(0 0 0 / 0.16), rgb(255 255 255 / 0.24))), 0 calc(4px * var(--sf, 1)) calc(12px * var(--sf, 1)) rgb(0 0 0 / 0.18);
+  box-shadow: 0 0 0 1px var(--aa-diagram-rule, light-dark(rgb(0 0 0 / 0.16), rgb(255 255 255 / 0.24))), 0 calc(4px * var(--ds-sf, 1)) calc(12px * var(--ds-sf, 1)) rgb(0 0 0 / 0.18);
 }
 
 .day {
@@ -108,7 +108,7 @@
 
 .day[data-color] {
   background-color: var(--box-fill);
-  color: var(--black, #2a2a2a);
+  color: var(--ds-black, #2a2a2a);
 }
 
 .day[data-head]::after {
@@ -133,7 +133,7 @@
 }
 
 .day[data-row] {
-  font-family: var(--ds-typeface-compressed, var(--typeface-compressed, var(--ds-typeface-regular, var(--typeface-regular))));
+  font-family: var(--ds-typeface-compressed, var(--ds-typeface-regular));
 }
 
 .day[data-edge] {
@@ -156,7 +156,7 @@
 }
 
 .chart-frame {
-  --marker: light-dark(var(--base-darker-grey, #797979), #9a9a9a);
+  --marker: light-dark(var(--ds-grey, #797979), #9a9a9a);
 }
 
 .chart-line,
@@ -175,24 +175,24 @@
 .marker-pass[data-tone="edge"] { fill: color-mix(in oklab, var(--marker) 60%, #000); }
 .marker-pass[data-tone="paper"] { fill: var(--aa-diagram-paper, var(--ds-paper, light-dark(#fff, #1e1e1e))); }
 
-.marker-fill[data-color="light-green"] { --marker: light-dark(color-mix(in oklab, var(--apple-green, #99ff73) 88%, #1e1e1e), var(--ds-apple-green, var(--apple-green, #99ff73))); }
-.marker-fill[data-color="light-blue"] { --marker: light-dark(color-mix(in oklab, var(--zenith-blue, #ccccff) 75%, #4a5ae0), color-mix(in oklab, var(--zenith-blue, #ccccff) 85%, #4a5ae0)); }
-.marker-fill[data-color="pink"] { --marker: light-dark(color-mix(in oklab, var(--pink, #f5aad1) 90%, #1e1e1e), var(--pink, #f5aad1)); }
-.marker-fill[data-color="yellow"] { --marker: light-dark(color-mix(in oklab, var(--yellow, #eaff00) 88%, #1e1e1e), var(--yellow, #eaff00)); }
-.marker-fill[data-color="orange"] { --marker: light-dark(color-mix(in oklab, var(--orange, #fec20d) 85%, #e0602a), var(--orange, #fec20d)); }
-.marker-fill[data-color="red"] { --marker: var(--tuned-red, #ff5f5f); }
+.marker-fill[data-color="light-green"] { --marker: light-dark(color-mix(in oklab, var(--ds-apple-green, #99ff73) 88%, #1e1e1e), var(--ds-apple-green, #99ff73)); }
+.marker-fill[data-color="light-blue"] { --marker: light-dark(color-mix(in oklab, var(--ds-zenith-blue, #ccccff) 75%, #4a5ae0), color-mix(in oklab, var(--ds-zenith-blue, #ccccff) 85%, #4a5ae0)); }
+.marker-fill[data-color="pink"] { --marker: light-dark(color-mix(in oklab, var(--ds-pink, #f5aad1) 90%, #1e1e1e), var(--ds-pink, #f5aad1)); }
+.marker-fill[data-color="yellow"] { --marker: light-dark(color-mix(in oklab, var(--ds-yellow, #eaff00) 88%, #1e1e1e), var(--ds-yellow, #eaff00)); }
+.marker-fill[data-color="orange"] { --marker: light-dark(color-mix(in oklab, var(--ds-orange, #fec20d) 85%, #e0602a), var(--ds-orange, #fec20d)); }
+.marker-fill[data-color="red"] { --marker: var(--ds-tuned-red, #ff5f5f); }
 .marker-fill[data-color="white"] { --marker: light-dark(#cfccc4, #55534e); }
 
 .day[data-marker] {
   background-color: transparent;
 }
 
-.chart-line[data-color="light-green"], .chart-name[data-color="light-green"] { --marker: light-dark(color-mix(in oklab, var(--apple-green, #99ff73) 82%, #1e1e1e), var(--apple-green, #99ff73)); }
-.chart-line[data-color="light-blue"], .chart-name[data-color="light-blue"] { --marker: light-dark(color-mix(in oklab, var(--zenith-blue, #ccccff) 55%, #4a5ae0), color-mix(in oklab, var(--zenith-blue, #ccccff) 80%, #4a5ae0)); }
-.chart-line[data-color="pink"], .chart-name[data-color="pink"] { --marker: light-dark(color-mix(in oklab, var(--pink, #f5aad1) 85%, #1e1e1e), var(--pink, #f5aad1)); }
-.chart-line[data-color="yellow"], .chart-name[data-color="yellow"] { --marker: light-dark(color-mix(in oklab, var(--yellow, #eaff00) 82%, #1e1e1e), var(--yellow, #eaff00)); }
-.chart-line[data-color="orange"], .chart-name[data-color="orange"] { --marker: light-dark(color-mix(in oklab, var(--orange, #fec20d) 72%, #e0602a), var(--orange, #fec20d)); }
-.chart-line[data-color="red"], .chart-name[data-color="red"] { --marker: var(--tuned-red, #ff5f5f); }
+.chart-line[data-color="light-green"], .chart-name[data-color="light-green"] { --marker: light-dark(color-mix(in oklab, var(--ds-apple-green, #99ff73) 82%, #1e1e1e), var(--ds-apple-green, #99ff73)); }
+.chart-line[data-color="light-blue"], .chart-name[data-color="light-blue"] { --marker: light-dark(color-mix(in oklab, var(--ds-zenith-blue, #ccccff) 55%, #4a5ae0), color-mix(in oklab, var(--ds-zenith-blue, #ccccff) 80%, #4a5ae0)); }
+.chart-line[data-color="pink"], .chart-name[data-color="pink"] { --marker: light-dark(color-mix(in oklab, var(--ds-pink, #f5aad1) 85%, #1e1e1e), var(--ds-pink, #f5aad1)); }
+.chart-line[data-color="yellow"], .chart-name[data-color="yellow"] { --marker: light-dark(color-mix(in oklab, var(--ds-yellow, #eaff00) 82%, #1e1e1e), var(--ds-yellow, #eaff00)); }
+.chart-line[data-color="orange"], .chart-name[data-color="orange"] { --marker: light-dark(color-mix(in oklab, var(--ds-orange, #fec20d) 72%, #e0602a), var(--ds-orange, #fec20d)); }
+.chart-line[data-color="red"], .chart-name[data-color="red"] { --marker: var(--ds-tuned-red, #ff5f5f); }
 .chart-line[data-color="white"], .chart-name[data-color="white"] { --marker: light-dark(#8c8c8c, #a8a8a8); }
 
 .chart-name {
@@ -200,7 +200,7 @@
   left: calc(var(--x) * var(--diagram-unit));
   top: calc(var(--y) * var(--diagram-unit));
   height: var(--diagram-unit);
-  font-family: var(--ds-typeface-compressed, var(--typeface-compressed, var(--ds-typeface-regular, var(--typeface-regular))));
+  font-family: var(--ds-typeface-compressed, var(--ds-typeface-regular));
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   color: color-mix(in srgb, var(--diagram-ink) 55%, transparent);
@@ -248,20 +248,20 @@
 }
 
 .box[data-color] {
-  color: var(--black, #2a2a2a);
+  color: var(--ds-black, #2a2a2a);
 }
 
 .box[data-color]::after {
   border-color: var(--box-fill);
 }
 
-:is(.box, .post-it, .day)[data-color="light-green"] { --box-fill: var(--ds-apple-green, var(--apple-green, #99ff73)); }
-:is(.box, .post-it, .day)[data-color="light-blue"] { --box-fill: var(--ds-zenith-blue, var(--zenith-blue, #ccccff)); }
-:is(.box, .post-it, .day)[data-color="pink"] { --box-fill: var(--ds-pink, var(--pink, #f5aad1)); }
-:is(.box, .post-it, .day)[data-color="yellow"] { --box-fill: var(--ds-yellow, var(--yellow, #eaff00)); }
-:is(.box, .post-it, .day)[data-color="orange"] { --box-fill: var(--ds-orange, var(--orange, #fec20d)); }
-:is(.box, .post-it, .day)[data-color="red"] { --box-fill: var(--ds-tuned-red, var(--tuned-red, #ff5f5f)); }
-:is(.box, .post-it, .day)[data-color="white"] { --box-fill: light-dark(var(--slate-light, #e6e6e6), var(--white, #fff)); }
+:is(.box, .post-it, .day)[data-color="light-green"] { --box-fill: var(--ds-apple-green, #99ff73); }
+:is(.box, .post-it, .day)[data-color="light-blue"] { --box-fill: var(--ds-zenith-blue, #ccccff); }
+:is(.box, .post-it, .day)[data-color="pink"] { --box-fill: var(--ds-pink, #f5aad1); }
+:is(.box, .post-it, .day)[data-color="yellow"] { --box-fill: var(--ds-yellow, #eaff00); }
+:is(.box, .post-it, .day)[data-color="orange"] { --box-fill: var(--ds-orange, #fec20d); }
+:is(.box, .post-it, .day)[data-color="red"] { --box-fill: var(--ds-tuned-red, #ff5f5f); }
+:is(.box, .post-it, .day)[data-color="white"] { --box-fill: light-dark(var(--ds-slate-light, #e6e6e6), var(--ds-white, #fff)); }
 
 :is(.box, .day)[data-shared-top] { --box-top-left: 0px; --box-top-right: 0px; }
 :is(.box, .day)[data-shared-right] { --box-top-right: 0px; --box-bottom-right: 0px; }
@@ -283,7 +283,7 @@
   content: '';
   position: absolute;
   inset: calc(-0.5 * var(--diagram-stroke));
-  border: var(--outline-stroke, 1px solid light-dark(#e5e5e5, #333));
+  border: var(--ds-outline-stroke, 1px solid light-dark(#e5e5e5, #333));
   border-width: var(--diagram-stroke);
   border-radius: inherit;
   box-sizing: border-box;

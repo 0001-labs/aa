@@ -90,7 +90,7 @@ function viewportOf(window: Window) {
 export const isCoarse = (window: Window) => !!window.matchMedia?.('(pointer: coarse)').matches
 function scaleOf(host: HTMLElement): number {
   const style = getComputedStyle(host)
-  return parseFloat(style.getPropertyValue('--ds-sf')) || parseFloat(style.getPropertyValue('--sf')) || 1
+  return parseFloat(style.getPropertyValue('--ds-sf')) || 1
 }
 function dock(bar: HTMLElement, selection?: Pick<DOMRect, 'top' | 'bottom'> | null) {
   const window = bar.ownerDocument.defaultView!

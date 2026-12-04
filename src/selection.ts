@@ -90,7 +90,7 @@ export function paintSelection(host: HTMLElement): () => void {
       if (!rects.length) continue
       const x = Math.min(...rects.map(r => r.left)), y = Math.min(...rects.map(r => r.top)) - line / 2
       const width = Math.max(...rects.map(r => r.right)) - x, height = Math.max(...rects.map(r => r.bottom)) - y + line / 2
-      const scale = parseFloat(style.getPropertyValue('--sf')) || 1
+      const scale = parseFloat(style.getPropertyValue('--ds-sf')) || 1
       const path = selectionPath(rects.map(r => ({ left: r.left - x, right: r.right - x, top: r.top - y, bottom: r.bottom - y })), line, 2 * scale)
       if (!path) continue
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><path d="${path}"/></svg>`

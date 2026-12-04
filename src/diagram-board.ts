@@ -19,12 +19,12 @@ type State = { block: number; mode: Mode; target: DiagramTarget | null; renaming
 
 const COLOR_NAMES: Record<DiagramColor, string> = { 'light-green': 'Green', 'light-blue': 'Blue', pink: 'Pink', yellow: 'Yellow', orange: 'Orange', red: 'Red', white: 'White' }
 const CHIPS: Record<DiagramColor, string> = {
-  'light-green': 'var(--ds-apple-green, var(--apple-green, #99ff73))',
-  'light-blue': 'var(--ds-zenith-blue, var(--zenith-blue, #ccccff))',
-  pink: 'var(--ds-pink, var(--pink, #f5aad1))',
-  yellow: 'var(--ds-yellow, var(--yellow, #eaff00))',
-  orange: 'var(--ds-orange, var(--orange, #fec20d))',
-  red: 'var(--ds-tuned-red, var(--tuned-red, #ff5f5f))',
+  'light-green': 'var(--ds-apple-green, #99ff73)',
+  'light-blue': 'var(--ds-zenith-blue, #ccccff)',
+  pink: 'var(--ds-pink, #f5aad1)',
+  yellow: 'var(--ds-yellow, #eaff00)',
+  orange: 'var(--ds-orange, #fec20d)',
+  red: 'var(--ds-tuned-red, #ff5f5f)',
   white: 'light-dark(var(--ds-slate-light, #e6e6e6), var(--ds-white, #fff))',
 }
 const KIND_NAMES: Record<DiagramGroup['kind'], string> = { box: 'item', stack: 'group', 'post-it': 'note', month: 'month', grid: 'grid', chart: 'chart' }

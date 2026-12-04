@@ -1,6 +1,6 @@
 :host {
-  --board-unit: var(--aa-diagram-unit, var(--ds-grid-unit, calc(20px * var(--sf, 1))));
-  --board-sf: var(--ds-sf, var(--sf, 1));
+  --board-unit: var(--aa-diagram-unit, var(--ds-grid-unit, calc(20px * var(--ds-sf, 1))));
+  --board-sf: var(--ds-sf, 1);
   --board-ring: var(--ds-focus-ring, #594dff);
   --board-rule: light-dark(rgb(30 30 30 / 0.1), rgb(255 255 255 / 0.1));
   --board-fill: light-dark(rgb(30 30 30 / 0.06), rgb(255 255 255 / 0.08));
