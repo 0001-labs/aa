@@ -370,3 +370,13 @@ test('a chart\'s line is a marker\'s body with a pass along its middle and a str
   expect(frame).toHaveLength(4)
   expect(frame.every(layer => layer.opacity === 0.3)).toBe(true)
 })
+
+test('a line steps out beside the boxes rather than through a group in its way', () => {
+  const diagram = layoutDiagram('You @ 0 0\n  Records\n  Runs\nFriend @ 0 5\n  Name\n  Own\nBoard @ 0 12\n  Club\n  Race\n  Wins\nRival @ 0 19\n  Name\nYou -> Board\nRival -> Board')
+  expect(diagram.lines[0].segments).toEqual([
+    { x1: 4, y1: 1.5, x2: 5, y2: 1.5 },
+    { x1: 5, y1: 1.5, x2: 5, y2: 14.5 },
+    { x1: 5, y1: 14.5, x2: 4, y2: 14.5 },
+  ])
+  expect(diagram.lines[1].segments).toEqual([{ x1: 2, y1: 19, x2: 2, y2: 16 }])
+})

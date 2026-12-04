@@ -1,71 +1,14 @@
 {
   "sources": {
     "Design system 1": {
-      "icons": {
-        "to": "src/icons",
-        "icons": [
-          "duplicate",
-          "connect",
-          "slash",
-          "cursor",
-          "box",
-          "right",
-          "column",
-          "undo",
-          "chevron-up",
-          "chevron-down",
-          "underline",
-          "color",
-          "tabs"
-        ]
-      },
-      "root": {
-        "to": "public/ds1",
-        "modules": [
-          "scaling",
-          "overlay-swipe",
-          "tooltips",
-          "grid"
-        ],
-        "scriptsTo": "../../src/ds1",
-        "prose": true
-      },
-      "sheets": {
-        "to": "src/ds1",
-        "sheets": [
-          "context.css",
-          "overlay.css"
-        ]
-      },
-      "components": {
-        "to": "src/vendor/ds1",
-        "components": [
-          "table-of-contents",
-          "button",
-          "input",
-          "select",
-          "menu",
-          "overlay",
-          "page",
-          "sidebar",
-          "header"
-        ],
-        "react": false
-      },
       "documentation": {
-        "to": "website/src/vendor/ds1-docs",
-        "componentPath": "../../../../src/vendor/ds1"
+        "to": "website/src/vendor/docs-kit"
       }
     },
     "Drag": {
       "sortable": {
         "to": "src/vendor/drag",
         "grid": true
-      }
-    },
-    "ID 1": {
-      "ids": {
-        "to": "src/vendor/idv1"
       }
     }
   }

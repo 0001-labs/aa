@@ -3,7 +3,7 @@ title: Styling
 description: aa.css, drawn as Design system 1's prose, and every --aa-* property a product changes one measure or colour with.
 ---
 
-import Example from "../../../components/Example.astro";
+import Example from "../../../components/Example";
 
 `aa.css` draws every block as Design system 1's prose sheet draws the same Markdown read on a page: a line a square, a square between two blocks and two before a heading. Every measure and colour is a `--ds-*` token with its value as the fallback, so a page without Design system 1 still gets them, and a page with it gets its theme, scale and accent. One thing changes with an `--aa-*` property.
 
@@ -160,7 +160,7 @@ With forced colours, the selection, the shimmer and the comments' tints give way
 Every measure is multiplied by the page's scale, Design system 1's `--ds-sf`, or `--sf`. On a phone the page sets it with Design system 1's scaling module, and the square, the type, the rows and the menus grow together:
 
 ```ts
-import { startScaling } from './ds1/0-face/scaling'
+import { startScaling } from '@0001-labs/design-system-1/ds1/1-root/scaling'
 
 startScaling()
 ```

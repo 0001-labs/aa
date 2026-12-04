@@ -1,14 +1,14 @@
 import ts from 'typescript'
 
 function dependencyRegions(text) {
-  if (!text.includes('//#region ../')) return text
+  if (!text.includes('//#region ')) return text
   const source = ts.createSourceFile('export.js', text, ts.ScriptTarget.Latest, false, ts.ScriptKind.JS)
   const edits = []
   for (const statement of source.statements) {
     for (const range of ts.getLeadingCommentRanges(text, statement.pos) ?? []) {
       if (range.kind !== ts.SyntaxKind.SingleLineCommentTrivia) continue
       const before = text.slice(range.pos, range.end)
-      const after = before.replace(/^\/\/#region (?:\.\.\/)+(?:[^\r\n]*?\/)?node_modules\//, '//#region node_modules/')
+      const after = before.replace(/^\/\/#region (?:\.\.\/)+(?:[^\r\n]*?\/)?node_modules\//, '//#region node_modules/').replace(/(node_modules\/\.pnpm\/[^/_]+@[^/_]+)_[^/]+\//, '$1/')
       if (before !== after) edits.push({ ...range, after })
     }
   }
@@ -16,7 +16,7 @@ function dependencyRegions(text) {
   return text
 }
 
-const optional = ['react', 'collaboration', 'convex', 'diagram', 'diagram-language', 'marker', 'partial-reader', 'comments-markdown', 'parse']
+const optional = ['collaboration', 'diagram', 'diagram-language', 'marker', 'partial-reader', 'comments-markdown', 'parse']
 const script = text => dependencyRegions(text.toString()).replace(/\n?\/\/# sourceMappingURL=\S*\s*$/, '\n').replace(/from\s*["']@0001(?:-labs)?\/aa["']/g, 'from "./aa.js"')
 const types = text => text.toString().replace(/from\s*["']@0001(?:-labs)?\/aa["']/g, 'from "./index"')
 

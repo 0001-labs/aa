@@ -1,6 +1,6 @@
 ---
 title: Shared editing
-description: Several people in one document at once, on Yjs, through a transport your app gives, with a Convex component for the backend.
+description: Several people in one document at once, on Yjs, through a transport your app gives.
 ---
 
 Shared editing keeps one document in step between editors, on Yjs, through a transport your app gives.
@@ -83,88 +83,5 @@ const transport = {
 ## Selections
 
 With `publishSelection` and `subscribeSelections`, each editor sees where the others are. A selection is `{ id, label, anchor, focus }`, its two ends encoded Yjs relative positions, so they stay on the same words as the text changes. They are drawn on the `presence` [decoration](/building/decorations/) layer. A caret is a line in the accent with the person's initial in a circle over it. A run of selected words carries the class `aa-peer-selection` and the label as its title, drawn behind the words in a faint fill of the accent (`--aa-accent`). An editor never draws its own `id`. Destroying a connection publishes `null`.
-
-## Convex
-
-Aa carries a Convex component that keeps each document as Yjs state, and a transport that talks to it.
-
-```ts
-// convex/convex.config.ts
-import { defineApp } from 'convex/server'
-import aa from '@0001-labs/aa/convex.config'
-
-const app = defineApp()
-app.use(aa)
-export default app
-```
-
-The component has one table, `documents`, a key and a state each, and three functions:
-
-| Function | What it does |
-| --- | --- |
-| `collaboration.get({ key })` | The document's state, or `null` |
-| `collaboration.initialize({ key, markdown })` | Creates the document from the Markdown once; afterwards returns the state already kept |
-| `collaboration.append({ key, update })` | Applies one update and returns the document's Markdown, for your app to store on its note in the same transaction |
-
-| Limit | |
-| --- | --- |
-| A key | At most 200 characters |
-| The Markdown a document starts from | At most 256 KiB |
-| An update, and a document's state | At most 512 KiB each |
-
-An update that cannot be read, or one too large, is refused and changes nothing.
-
-### The permission rules
-
-The component's functions check nobody. They are called only from your app's own functions, which decide who may do what:
-
-- **Wrap all three.** Expose your own `get`, `initialize` and `append`, with the same arguments, and never the component's functions to clients.
-- **Check every call.** Reading needs read access to the note; `initialize` and `append` need write access, and whatever entitlement your app requires.
-- **Store the Markdown.** `append` returns the document as Markdown: write it on your note in the same mutation, so the note and the shared state never disagree.
-- **Reconcile other writers.** Where something else changes the note's Markdown (an import, an API, another app), that change must be written into the shared state too.
-
-```ts
-// convex/notes.ts, a sketch: canRead and canWrite are your app's own checks.
-import { v } from 'convex/values'
-import { mutation, query } from './_generated/server'
-import { components } from './_generated/api'
-
-export const get = query({
-  args: { key: v.string() },
-  handler: async (ctx, { key }) => {
-    await canRead(ctx, key)
-    return await ctx.runQuery(components.aa.collaboration.get, { key })
-  },
-})
-
-export const append = mutation({
-  args: { key: v.string(), update: v.bytes() },
-  handler: async (ctx, { key, update }) => {
-    await canWrite(ctx, key)
-    const markdown = await ctx.runMutation(components.aa.collaboration.append, { key, update })
-    await saveNote(ctx, key, markdown)
-    return markdown
-  },
-})
-```
-
-`initialize` is wrapped the same way, with write access checked.
-
-### The transport
-
-`convexTransport` from `@0001-labs/aa/convex` is a transport for a `ConvexClient`, given your three wrappers and the document's key:
-
-```ts
-import { ConvexClient } from 'convex/browser'
-import { connectCollaboration } from '@0001-labs/aa/collaboration'
-import { convexTransport } from '@0001-labs/aa/convex'
-import { api } from '../convex/_generated/api'
-
-const client = new ConvexClient(url)
-const transport = convexTransport(client, { get: api.notes.get, initialize: api.notes.initialize, append: api.notes.append }, noteId)
-const connection = connectCollaboration(editor, transport, { id: sessionId, label: name })
-```
-
-It carries the document alone: selections and pending updates kept across reloads are your app's to add, beside it, with the optional members above. An app on `ConvexReactClient` implements the same transport with `watchQuery` and `mutation`. Convex is an optional peer dependency, and the core imports neither React nor Yjs.
 
 [Comments](/together/comments/) · [Undo](/editing/undo/) · [Decorations](/building/decorations/) · [Methods and events](/building/methods/)

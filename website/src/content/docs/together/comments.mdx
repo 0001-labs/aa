@@ -3,7 +3,7 @@ title: Comments
 description: Threads on ranges of the text, kept on their words as the text changes, drawn at the words or in a panel.
 ---
 
-import Example from "../../../components/Example.astro";
+import Example from "../../../components/Example";
 
 A comment is a thread on a run of the words, kept on those words as the text around them changes.
 
@@ -219,7 +219,7 @@ const markdown = editor.exportMarkdown()
 const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' })
 ```
 
-For source without an editor, import `exportMarkdown` from `@0001-labs/aa/comments-markdown`. It removes live comment markers and metadata, retaining the prose and literal code examples. It refuses malformed or unsupported comment metadata so a download cannot silently expose it. There is no include-comments switch on Markdown export. Raw editable source includes all comments and is not a private export.
+For source without an editor, import `exportMarkdown` from `@0001-labs/aa/parse`, which loads no DOM. It removes live comment markers and metadata, retaining the prose and literal code examples. It refuses malformed or unsupported comment metadata so a download cannot silently expose it. There is no include-comments switch on Markdown export. Raw editable source includes all comments and is not a private export.
 
 ## CLI
 

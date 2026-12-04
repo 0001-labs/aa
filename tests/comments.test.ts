@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vite-plus/test'
 import { anchorThreads, applyEdit, commentsLabel, countThreads, initialOf, mapRange, mentionQuery, mentionsIn, movedThreads, personColour, relativeTime, relocate, sortThreads, textChange, threadsAt, type AnchoredThread, type CommentThread } from '../src/comments'
 
@@ -112,5 +113,22 @@ describe('the thread model', () => {
     expect(initialOf('高橋 由紀')).toBe('高橋')
     expect(personColour(ann)).toBe(personColour({ ...ann, name: 'Other' }))
     expect(personColour({ ...ann, colour: 'red' })).toBe('red')
+  })
+  it('gives every person an ink readable at 4.5:1 as text and under a white or dark initial', () => {
+    const luminance = (hex: string) => hex.match(/[a-f\d]{2}/gi)!.map(channel => parseInt(channel, 16) / 255)
+      .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
+      .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0)
+    const contrast = (a: string, b: string) => {
+      const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+      return (high + 0.05) / (low + 0.05)
+    }
+    const inks = new Set(Array.from({ length: 200 }, (_, index) => personColour({ id: `person${index}`, name: 'P' })))
+    expect(inks.size).toBe(6)
+    const avatar = readFileSync('src/aa.css', 'utf8').match(/\.aa-avatar \{[^}]*--ds-avatar-color: var\(--aa-person-ink, light-dark\((#[a-f\d]{6}), (#[a-f\d]{6})\)\)/i)!
+    for (const ink of inks) {
+      const [, light, dark] = /light-dark\((#[a-f\d]{6}), (#[a-f\d]{6})\)/i.exec(ink)!
+      for (const paper of ['#ffffff', '#f2f2f2', '#f6f6ff', avatar[1]]) expect(contrast(light, paper)).toBeGreaterThanOrEqual(4.5)
+      for (const paper of ['#000000', '#1e1e1e', '#2a2a2a', avatar[2]]) expect(contrast(dark, paper)).toBeGreaterThanOrEqual(4.5)
+    }
   })
 })

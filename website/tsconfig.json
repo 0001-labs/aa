@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "resolveJsonModule": true,
+    "jsx": "react-jsx",
+    "jsxImportSource": "@0001-labs/docs-kit",
+    "paths": {
+      "@0001-labs/docs-kit": ["./src/vendor/docs-kit/src/index.ts"],
+      "@0001-labs/docs-kit/layout/*": ["./src/vendor/docs-kit/layout/*"],
+      "@0001-labs/docs-kit/*": ["./src/vendor/docs-kit/src/*"],
+      "@ds1/*": ["../node_modules/@0001-labs/design-system-1/dist/*"]
+    }
+  },
+  "include": ["**/*"],
+  "exclude": ["dist"]
+}

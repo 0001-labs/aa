@@ -20,10 +20,8 @@
   "include": [
     "src",
     "tests",
-    "playground.ts",
     "playground-ai.ts",
     "playground-sample.ts",
-    "vite.config*.ts",
-    "convex"
+    "vite.config*.ts"
   ]
 }

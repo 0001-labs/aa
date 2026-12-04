@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
-beforeAll(() => { const r = spawnSync('vp', ['build', '--config', 'vite.config.comments.ts'], { encoding: 'utf8' }); if (r.status) throw Error(r.stderr) })
+beforeAll(() => { const r = spawnSync(process.execPath, ['scripts/build.mjs', 'comments-markdown.js'], { encoding: 'utf8' }); if (r.status) throw Error(r.stderr) })
 const dirs: string[] = []
 afterEach(() => dirs.splice(0).forEach(d => rmSync(d, { recursive: true, force: true })))
 const cli = (...args: string[]) => spawnSync(process.execPath, [resolve('bin/aa.mjs'), ...args], { encoding: 'utf8' })

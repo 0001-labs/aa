@@ -1,0 +1,16 @@
+  .docs-columns { --ds-page-gap: 0px; }
+  .docs-columns::part(page) { padding: 0; min-block-size: var(--docs-pane-height); }
+  .docs-columns::part(aside) { margin-inline-start: 0; padding-inline-start: 0; }
+  .docs-contents { min-width: 0; }
+  .docs-contents :global(.sl-container) { width: auto; max-width: none; }
+  .main-pane { min-width: 0; width: 100%; }
+
+  @container (min-width: 600px) {
+    .docs-contents {
+      position: sticky;
+      inset-block-start: 0;
+      max-block-size: var(--docs-pane-height);
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+  }

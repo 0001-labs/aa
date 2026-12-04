@@ -6,7 +6,7 @@ next:
   link: /start-here/install/
 ---
 
-import Example from "../../../components/Example.astro";
+import Example from "../../../components/Example";
 
 Aa is a text editor for apps. People write formatted text; the app stores Markdown. Nothing is converted on the way and nothing is lost, so what is written in Aa reads the same anywhere Markdown is read.
 
@@ -35,15 +35,13 @@ The [front page](/) is the editor itself: a note, then a page as Notion's are, w
 
 ## Entries
 
-The core imports neither React nor Yjs. Each optional part is its own entry, loaded only by the apps that use it.
+The core does not import Yjs. Each optional part is its own entry, loaded only by the apps that use it.
 
 | Entry | What it holds |
 | --- | --- |
 | `@0001-labs/aa` | The editor, `<aa-editor>`, the Markdown model and comments |
 | `@0001-labs/aa/aa.css` | The editor's stylesheet, which the editor already brings; import it only to have the rules before any script runs, or under a strict Content Security Policy |
-| `@0001-labs/aa/react` | `AaEditor`, for React |
 | `@0001-labs/aa/collaboration` | `connectCollaboration`, shared editing on Yjs |
-| `@0001-labs/aa/convex` and `/convex.config` | A Convex transport and component for shared editing |
 | `@0001-labs/aa/diagram` | Diagrams drawn in the editor, and `<aa-diagram>` |
 | `@0001-labs/aa/diagram-language` | The diagram language alone, for a page or a server that only reads diagrams |
 | `@0001-labs/aa/marker` | Charts in diagrams, loaded only when a diagram has one |

@@ -12,6 +12,7 @@ export type Comment = {
   body: string
   createdAt: number
   editedAt?: number
+  parentCommentId?: string
   mentions?: readonly CommentPerson[]
   reactions?: readonly CommentReaction[]
   internal?: boolean
@@ -38,8 +39,11 @@ export type CommentMove = { id: string; from: number; to: number; quote: string 
 export type CommentStore = {
   subscribe(receive: (threads: readonly CommentThread[]) => void): () => void
   me?: CommentPerson
+  renderAvatar?(person: CommentPerson): HTMLElement
   add(range: CommentRange, body: string, mentions: readonly CommentPerson[]): Promise<unknown>
   reply(threadId: string, body: string, mentions: readonly CommentPerson[]): Promise<unknown>
+  replyToComment?(threadId: string, commentId: string, body: string, mentions: readonly CommentPerson[]): Promise<unknown>
+  canEditComment?(comment: Comment): boolean
   edit?(commentId: string, body: string): Promise<unknown>
   resolve(threadId: string, resolved: boolean): Promise<unknown>
   remove?(threadId: string): Promise<unknown>
@@ -179,12 +183,12 @@ export function initialOf(name: string): string {
 }
 
 const INKS: readonly [string, string][] = [
-  ['#2e9e1f', '#99ff73'],
+  ['#237318', '#99ff73'],
   ['#4b44e6', '#b3aeff'],
-  ['#c4417f', '#f5aad1'],
-  ['#d93b3b', '#ff8f8f'],
-  ['#b27a00', '#fec20d'],
-  ['#6f6b1f', '#d2cd72'],
+  ['#a62d66', '#f5aad1'],
+  ['#b02c2c', '#ff8f8f'],
+  ['#8b5500', '#fec20d'],
+  ['#67631f', '#d2cd72'],
 ]
 
 export function personColour(person: CommentPerson): string {

@@ -27,6 +27,17 @@ describe('a diagram in the editor', () => {
     expect(readBlock(block)).toBe('```diagram\n[A]\n[B] @ 0 3\nA -> B\n```')
     expect(e.value).toBe(SOURCE)
   })
+  it('draws in a copy of its block carried by a drag, without editing there', () => {
+    setup(SOURCE)
+    const page = document.createElement('div')
+    page.className = 'aa'
+    document.body.append(page)
+    const copy = blockElements()[1].cloneNode(true) as HTMLElement
+    page.append(copy)
+    expect(copy.querySelector('aa-diagram-board')!.hasAttribute('data-editable')).toBe(false)
+    expect(drawingIn(copy)?.source).toBe('[A]\n[B] @ 0 3\nA -> B')
+    page.remove()
+  })
   it('never shows its words: the caret come into it gives its board the keys', () => {
     const e = setup(SOURCE)
     e.selectRange(SOURCE.indexOf('[B]'))

@@ -3,7 +3,7 @@ title: Correction while writing
 description: Words corrected in place as they are written, with no suggestions or underlines, each correction one step to undo.
 ---
 
-import Example from "../../../components/Example.astro";
+import Example from "../../../components/Example";
 
 Give the editor a `correct` call and it corrects the person's words as they write, in place: the corrected text simply replaces what was written.
 
@@ -46,7 +46,6 @@ While it corrects, the editor turns the browser's own spelling marks off, and pu
 | At the start | `correcting: false` in the options. |
 | From code | `editor.correcting = false`, and `true` to turn it on again. |
 | On the element | `<aa-editor correct="off">`. |
-| In React | The `correcting` prop. See [React](/start-here/react/). |
 
 Without `correct`, nothing is corrected and `editor.correcting` is always `false`.
 

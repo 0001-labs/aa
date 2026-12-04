@@ -1,5 +1,5 @@
 import { readYaml, writeYaml } from './comment-yaml'
-import { codeCandidate, isCodeOf } from './vendor/idv1/shapes'
+import { codeCandidate, isCodeOf } from '@0001-labs/idv1'
 import { mapRange, textChange } from './comments'
 
 export type SourceComment = {

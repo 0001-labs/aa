@@ -8,3 +8,5 @@ site/
 .env
 .env.local
 .vitest/
+src/ds1/
+public/ds1/

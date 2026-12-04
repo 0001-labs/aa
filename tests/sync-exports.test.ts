@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 const { default: exports } = await import(pathToFileURL(resolve('sync.exports.mjs')).href);
-const entries = ['react', 'collaboration', 'convex', 'diagram', 'partial-reader', 'comments-markdown', 'parse'];
+const entries = ['collaboration', 'diagram', 'partial-reader', 'comments-markdown', 'parse'];
 function files(script: string) {
   return exports.exports.build.files({
     options: { entries }, exists: () => true,
@@ -25,8 +25,12 @@ test('normalizes each dependency region without changing its package-relative id
   const content = '//#region ../../../Aa/node_modules/.pnpm/a@1/node_modules/a/index.js\nconst a = 1;\n//#endregion\n//#region ../../node_modules/b/index.js\nconst b = 2;\n//#endregion\n';
   expect(files(content).get('aa.js')).toBe(content.replace('../../../Aa/', '').replace('../../node_modules/', 'node_modules/'));
 });
+test('drops the peer-dependency suffix of a store path so every checkout names the same region', () => {
+  const region = (store: string) => `//#region node_modules/.pnpm/${store}/node_modules/@0001-labs/design-system-1/dist/a.js\nconst a = 1;\n//#endregion\n`;
+  expect(files(region('@0001-labs+design-system-1@0.4.2_convex@1.46.0_react@19.2.4__lit@3.3.3')).get('aa.js')).toBe(region('@0001-labs+design-system-1@0.4.2'));
+});
 test('retains existing map removal and local optional-entry imports', () => {
   const content = 'export { editor } from "@0001-labs/aa";\n//# sourceMappingURL=entry.js.map\n';
-  expect(files(content).get('react.js')).toBe('export { editor } from "./aa.js";\n');
+  expect(files(content).get('collaboration.js')).toBe('export { editor } from "./aa.js";\n');
   expect(files(content).get('fonts/LICENSE.md')).toEqual(Buffer.from('src/fonts/LICENSE.md'));
 });

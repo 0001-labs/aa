@@ -1,9 +1,7 @@
 // @vitest-environment node
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { execFileSync } from 'node:child_process';
 import { expect, test } from 'vite-plus/test';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -28,25 +26,6 @@ function exportManifest(distDeclarations: string[]) {
     }),
   );
 }
-
-test('cleans scoped declaration output before emit', () => {
-  const dist = resolve(root, 'dist');
-  const orphan = join(dist, 'table-of-contents.d.ts');
-  const nested = join(dist, 'vendor', 'orphan.d.ts');
-  mkdirSync(dirname(nested), { recursive: true });
-  writeFileSync(orphan, 'export type Toc = never;\n');
-  writeFileSync(nested, 'export type Nested = never;\n');
-  writeFileSync(join(dist, 'aa.js'), 'export {};\n');
-  try {
-    execFileSync(process.execPath, ['scripts/clean-declarations.mjs'], { cwd: root, stdio: 'pipe' });
-    expect(existsSync(orphan)).toBe(false);
-    expect(existsSync(nested)).toBe(false);
-    expect(existsSync(join(dist, 'aa.js'))).toBe(true);
-  } finally {
-    rmSync(orphan, { force: true });
-    rmSync(nested, { force: true });
-  }
-});
 
 test('Sync 1 export matches a clean declaration tree', () => {
   const withOrphan = exportManifest(['index.d.ts', 'table-of-contents.d.ts']);

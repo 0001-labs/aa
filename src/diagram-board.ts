@@ -3,12 +3,12 @@ import { addGroup, addJoin, colorTarget, deleteTarget, freeName, joinKind, moveG
 import { openPrompt, type OpenPrompt } from './prompt'
 import { createGrid, type GridController, type GridGesture, type GridPoint, type GridPress } from './vendor/drag/grid'
 import styles from './diagram-board.css?inline'
-import boxIcon from './icons/box.svg?raw'
+import boxIcon from '@0001-labs/design-system-1/ds1/x-icon/box.svg?raw'
 import noteIcon from './icons/note.svg?raw'
-import connectIcon from './icons/connect.svg?raw'
-import arrowIcon from './icons/right.svg?raw'
+import connectIcon from '@0001-labs/design-system-1/ds1/x-icon/connect.svg?raw'
+import arrowIcon from '@0001-labs/design-system-1/ds1/x-icon/right.svg?raw'
 import deleteIcon from './icons/delete.svg?raw'
-import wrapIcon from './icons/column.svg?raw'
+import wrapIcon from '@0001-labs/design-system-1/ds1/x-icon/column.svg?raw'
 import { word } from './words'
 
 type DrawingElement = HTMLElement & { source?: string; diagram: Diagram; drawn?: () => void; updateComplete: Promise<boolean> }
@@ -84,7 +84,7 @@ export class AaDiagramBoardElement extends Base {
     this.#layout = layoutDiagram(this.#source)
     if (!this.shadowRoot) this.#build(value.tag)
     this.#drawing!.toggleAttribute('wrap', diagramWraps(this.#open))
-    this.#drawing!.source = this.#source
+    this.#drawing!.setAttribute('source', this.#source)
   }
 
   #build(tag: string) {
@@ -159,7 +159,7 @@ export class AaDiagramBoardElement extends Base {
   connectedCallback() {
     const host = this.#host()
     const block = this.#blockElement()
-    const editable = !!host && !!block && block.dataset.readonly !== 'true'
+    const editable = !!this.shadowRoot && !!host && !!block && block.dataset.readonly !== 'true'
     this.toggleAttribute('data-editable', editable)
     this.toggleAttribute('data-aa-interactive', editable)
     if (!editable || !host || !block) return
@@ -211,6 +211,7 @@ export class AaDiagramBoardElement extends Base {
   }
 
   disconnectedCallback() {
+    if (!this.shadowRoot) return
     this.#stop.forEach(stop => stop())
     this.#stop = []
     this.#grid = null

@@ -1,6 +1,6 @@
 import { BUTTON_PARTIAL, readButtonPartial, paintButton } from './button-partial'
-import './vendor/ds1/2-core/ds-button'
-import { configureI18n } from './vendor/ds1/0-face/i18n'
+import '@0001-labs/design-system-1/ds1/2-core/ds-button'
+import { configureI18n } from '@0001-labs/design-system-1/ds1/1-root/i18n'
 import { word } from './words'
 export { BUTTON_STATES, readButtonPartial, writeButtonPartial, type ButtonState, type ButtonPartial } from './button-partial'
 

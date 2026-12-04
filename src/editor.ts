@@ -42,6 +42,7 @@ export type EditorOptions = {
   commands?: readonly Command[]
   blockCommands?: readonly Command[]
   menus?: boolean
+  colors?: boolean
   reordering?: boolean
   placing?: boolean
   drawEquation?: (element: HTMLElement, source: string, display: boolean) => void | (() => void)
@@ -195,6 +196,7 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
 
   host.classList.add('aa')
   host.toggleAttribute('data-block-hints', !!blockPlaceholder)
+  host.toggleAttribute('data-colorless', options.colors === false)
   if (word('Heading') !== 'Heading') host.style.setProperty('--aa-heading-word', JSON.stringify(word('Heading')))
   host.setAttribute('role', 'textbox')
   host.setAttribute('aria-multiline', 'true')
@@ -896,6 +898,15 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
       const read = readSelection(), [first, final] = read ? order(read.anchor, read.focus) : []
       if (!first || !final || first.block !== 0 || first.offset > startOf(0) || comparePos(final, end) !== 0) selectBlocks(0, last)
       else applyReveal()
+      return
+    }
+    const toStart = isMac ? event.key === 'ArrowUp' : event.key === 'Home', toEnd = isMac ? event.key === 'ArrowDown' : event.key === 'End'
+    if (mod && !event.altKey && !(isMac && event.shiftKey) && (toStart || toEnd)) {
+      event.preventDefault()
+      const last = blocks.length - 1
+      const edge = toStart ? { block: 0, offset: startOf(0) } : { block: last, offset: blocks[last].source.length }
+      clearBlocks()
+      setSelection(event.shiftKey ? selection.anchor : edge, edge); applyReveal(); keepCaretInView()
       return
     }
     const range = selected ?? select(blocks, selection.anchor.block, selection.focus.block)

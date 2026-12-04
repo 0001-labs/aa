@@ -1,4 +1,4 @@
-import { bindOverlaySwipe } from './ds1/0-face/overlay-swipe'
+import { bindOverlaySwipe } from '@0001-labs/design-system-1/ds1/1-root/overlay-swipe'
 import { iconElement } from './icons'
 import { word } from './words'
 

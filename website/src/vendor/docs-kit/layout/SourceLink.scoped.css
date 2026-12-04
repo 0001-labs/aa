@@ -1,0 +1,3 @@
+  .docs-source { display: inline-flex; flex: none; align-items: center; justify-content: center; width: var(--ds-unit); height: var(--ds-unit); color: var(--ds-text-color); }
+  .docs-source svg { display: block; width: calc(16px * var(--ds-sf, 1)); height: calc(16px * var(--ds-sf, 1)); fill: currentColor; }
+  .docs-source:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

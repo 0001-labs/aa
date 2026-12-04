@@ -518,9 +518,10 @@ export function layoutDiagram(source: string, measure?: DiagramMeasure, options:
   }
   const lines: DiagramLine[] = []
   const written: DiagramJoin[] = []
+  const solids = [...rects].filter(([group]) => !group.postIt).map(([, rect]) => rect)
   for (const { join, a, b } of ends) {
     if (!a || !b || a === b) { unread.push(join.line); continue }
-    lines.push({ segments: route(a, b, nameMiddle, stems.get(a)), arrow: join.arrow })
+    lines.push({ segments: around(route(a, b, nameMiddle, stems.get(a)), a, b, solids.filter(rect => rect !== a && rect !== b)), arrow: join.arrow })
     written.push({ line: join.line, from: join.from, to: join.to })
   }
 
@@ -615,6 +616,27 @@ function route(a: Rect, b: Rect, name: (rect: Rect) => number | undefined, stem?
     return [{ x1: x, y1: from, x2: x, y2: to }]
   }
   return turning(out ?? start ?? middle(a.x, a.x + a.w), from, into ?? middle(b.x, b.x + b.w), to)
+}
+
+function crosses(segments: DiagramSegment[], rect: Rect): boolean {
+  return segments.some(s => Math.min(s.x1, s.x2) < rect.x + rect.w && Math.max(s.x1, s.x2) > rect.x && Math.min(s.y1, s.y2) < rect.y + rect.h && Math.max(s.y1, s.y2) > rect.y)
+}
+
+function around(segments: DiagramSegment[], a: Rect, b: Rect, solids: Rect[]): DiagramSegment[] {
+  if (!solids.some(rect => crosses(segments, rect))) return segments
+  const from = a.y + Math.floor(a.h / 2) + 0.5, to = b.y + Math.floor(b.h / 2) + 0.5
+  let x = Math.max(a.x + a.w, b.x + b.w) + 1
+  for (let tries = 0; tries <= solids.length; tries++) {
+    const bracket = [
+      { x1: a.x + a.w, y1: from, x2: x, y2: from },
+      { x1: x, y1: from, x2: x, y2: to },
+      { x1: x, y1: to, x2: b.x + b.w, y2: to },
+    ]
+    const hit = solids.find(rect => crosses(bracket, rect))
+    if (!hit) return bracket
+    x = Math.max(x, hit.x + hit.w + 1)
+  }
+  return segments
 }
 
 function turning(x1: number, from: number, x2: number, to: number): DiagramSegment[] {

@@ -1,0 +1,37 @@
+  /* Design system 1's text tabs: the words alone, 4px padded and 4px apart, the run 4px back so the
+     first word starts on the edge, the chosen one in the ink and the rest muted, on one square's sixteen. */
+  .tabs { display: flex; align-items: flex-end; gap: calc(4px * var(--sf, 1)); height: var(--grid); margin: 0 0 var(--grid) calc(-4px * var(--sf, 1)); line-height: calc(16px * var(--sf, 1)); }
+  .tabs [role="tab"] { height: calc(16px * var(--sf, 1)); padding: 0 calc(4px * var(--sf, 1)); background: none; color: var(--ds-text-color-muted); line-height: calc(16px * var(--sf, 1)); }
+  .tabs [role="tab"][aria-selected="true"], .tabs [role="tab"]:hover { background: none; color: var(--ds-text-color); }
+  [role="tabpanel"][hidden] { display: none; }
+  .hint { margin: 0 0 var(--grid); }
+  .hint, .label { color: var(--ds-text-color-muted); }
+  .shared { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(2 * var(--grid)); margin-top: calc(3 * var(--grid)); }
+  @media (max-width: 1100px) { .shared { grid-template-columns: minmax(0, 1fr); } }
+  .shared .name { margin: 0; font-family: var(--typeface-medium, var(--ds-typeface-medium)); }
+  .label { margin: 0 0 var(--grid); }
+  /* The page and what it stores start on the same line; the label stands over the Markdown alone. */
+  /* Design system 1's split, as Reach has it: its divider moves, on whole squares. The page's own padding is the site's. */
+  .panes { display: block; min-width: 0; }
+  .panes::part(page) { padding: 0; }
+  .front-editor { min-width: 0; min-height: calc(20 * var(--grid)); }
+  .front-comments { margin-bottom: calc(2 * var(--grid)); color: var(--ds-text-color); }
+  .front-comments[hidden] { display: none; }
+  .front-source { margin: 0; padding: 0; background: none; color: var(--ds-text-color-muted); font-family: var(--typeface-mono); font-size: calc(13px * var(--sf, 1)); line-height: var(--grid); letter-spacing: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  /* A row of one square, its buttons on the lower sixteen, a square apart. */
+  .bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 var(--grid); min-height: var(--grid); margin-bottom: var(--grid); }
+  button { display: inline-flex; align-items: center; height: var(--ds-control-height); padding: 0 calc(5px * var(--sf, 1)); border: 0; border-radius: var(--ds-radius); background: var(--ds-fill); color: var(--ds-text-color); font: inherit; line-height: var(--ds-control-height); white-space: nowrap; cursor: pointer; }
+  button:hover { background: var(--ds-fill-hover); }
+  button[aria-pressed="true"] { background: var(--ds-accent-color); color: var(--ds-button-text-color-on-accent); }
+  button:focus-visible { outline: 2px solid var(--ds-focus-ring); outline-offset: 1px; position: relative; }
+  /* Undo and Redo as Design system 1's split button: one control, a pixel between its halves, corners at its ends alone. */
+  .split { display: inline-flex; gap: 1px; }
+  .split button { border-radius: 0; }
+  .split button:first-child { border-start-start-radius: var(--ds-radius); border-end-start-radius: var(--ds-radius); }
+  .split button:last-child { border-start-end-radius: var(--ds-radius); border-end-end-radius: var(--ds-radius); }
+  /* An icon with its words: the icon's own room replaces the padding on its side. */
+  .with-icon { padding-inline-start: 0; }
+  .icon { display: inline-flex; width: var(--ds-control-height); height: var(--ds-control-height); align-items: center; justify-content: center; }
+  .icon :global(svg) { width: calc(16px * var(--sf, 1)); height: calc(16px * var(--sf, 1)); }
+  /* The front page takes the width a page and its Markdown need, with no On this page beside it. */
+  :global(:root:has(.front)) { --docs-content-width: calc(56 * var(--grid)); }

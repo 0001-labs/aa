@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createEditor, type Editor } from '../src/editor'
 import { memoryCommentStore, type MemoryCommentStore } from '../src/comments-memory'
+import { createCommentsView } from '../src/comments-view'
 import type { CommentThread } from '../src/comments'
 
 const ann = { id: 'ann', name: 'Ann' }, bo = { id: 'bo', name: 'Bo' }
@@ -22,12 +23,50 @@ const marks = () => Array.from(host!.querySelectorAll<HTMLElement>('[data-commen
 const enter = (field: HTMLTextAreaElement) => field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
 afterEach(() => { editor?.destroy(); host?.remove(); document.querySelectorAll('.aa-comments, .aa-controls').forEach(node => node.remove()); editor = undefined; host = undefined; store = undefined; window.getSelection()?.removeAllRanges(); vi.useRealTimers() })
 
+it('shows a single discussion and its reply composer without a text selection', async () => {
+  host = document.createElement('section')
+  document.body.append(host)
+  store = memoryCommentStore({ me: ann, threads: [{ ...threads()[0], from: 0, to: 0, quote: '', canDelete: true }] })
+  store.panel = host
+  const view = createCommentsView(host, {
+    store, conversation: true, value: () => '', selection: () => null,
+    decorate() {}, selectRange() {}, readOnly: () => false,
+  })
+  try {
+    expect(host.querySelector('.aa-comments-tabs')).toBeNull()
+    expect(host.querySelector('.aa-thread-quote')).toBeNull()
+    expect(host.querySelector('.aa-thread-head')).toBeNull()
+    expect(host.querySelector('.aa-comment-entry > .aa-avatar')).not.toBeNull()
+    expect(host.querySelector('.aa-conversation-bubble .aa-comment-author')?.textContent).toBe('Bo')
+    expect(host.querySelector('.aa-comment-body')?.textContent).toBe('Why two?')
+    const field = host.querySelector<HTMLTextAreaElement>('textarea')!
+    field.value = 'Two is enough'
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+    enter(field)
+    await tick()
+    expect([...host.querySelectorAll('.aa-comment-body')].map(node => node.textContent)).toEqual(['Why two?', 'Two is enough'])
+    expect([...host.querySelectorAll('.aa-comment-entry')].map(node => node.hasAttribute('data-own'))).toEqual([false, true])
+    expect(host.querySelector('[data-own] .aa-avatar, [data-own] .aa-comment-author')).toBeNull()
+    const thread = store.threads[0]
+    store.put({ ...thread, resolvedAt: 3000, resolvedBy: ann })
+    expect(host.querySelector('[data-resolved], .aa-thread-reopen, .aa-thread-resolved')).toBeNull()
+    expect(host.querySelector('textarea')).not.toBeNull()
+    host.querySelector<HTMLButtonElement>('.aa-conversation-bubble [aria-label="Add reaction"]')!.click()
+    document.querySelector<HTMLButtonElement>('.aa-reaction-picker [aria-label="React with 👍"]')!.click()
+    await tick()
+    expect(host.querySelector('.aa-reaction[aria-pressed="true"]')?.textContent).toBe('👍1')
+  } finally {
+    view.destroy()
+  }
+})
+
 describe('comments in the text', () => {
-  it('marks the open threads’ words, not the resolved ones', () => {
+  it('marks open and resolved threads with their respective states', () => {
     setup()
-    expect(marks().map(span => span.textContent)).toEqual(['two'])
+    expect(marks().map(span => span.textContent)).toEqual(['two', 'Four'])
     expect(marks()[0].getAttribute('data-comment')).toBe('t1')
     expect(marks()[0].classList.contains('aa-comment')).toBe(true)
+    expect(marks()[1].classList.contains('aa-comment--resolved')).toBe(true)
     expect(editor!.comments!.threads.map(thread => thread.id)).toEqual(['t1', 't2'])
   })
   it('keeps a thread on its words as the text before, inside and around it changes', () => {
@@ -39,7 +78,7 @@ describe('comments in the text', () => {
     expect(e.comments!.threads[0]).toMatchObject({ from: 9, to: 15, quote: 'twoish' })
     e.replace(9, 15, 'gone')
     expect(e.comments!.threads[0].orphaned).toBe(true)
-    expect(marks()).toEqual([])
+    expect(marks().map(span => span.getAttribute('data-comment'))).toEqual(['t2'])
   })
   it('finds an orphaned thread’s words again when they come back, or when the document arrives after the threads', () => {
     const e = setup({}, '')
@@ -121,20 +160,20 @@ describe('the popover', () => {
     expect(popover()!.querySelectorAll('.aa-comment-entry')).toHaveLength(2)
     expect(popover()!.querySelector<HTMLTextAreaElement>('.aa-composer textarea')!.value).toBe('')
   })
-  it('resolves a thread, taking its mark away, and reopens it', async () => {
+  it('resolves a thread and keeps its replies accessible on the marked words', async () => {
     setup()
     marks()[0].dispatchEvent(new MouseEvent('click', { bubbles: true }))
     popover()!.querySelector<HTMLButtonElement>('[aria-label="Resolve"]')!.click()
     await tick()
     expect(store!.threads[0].resolvedAt).toBeTypeOf('number')
-    expect(marks()).toEqual([])
+    expect(marks()[0].classList.contains('aa-comment--resolved')).toBe(true)
     expect(popover()).toBeNull()
-    editor!.comments!.open('t1')
+    marks()[0].dispatchEvent(new MouseEvent('click', { bubbles: true }))
     expect(popover()!.querySelector('.aa-thread-resolved')?.textContent).toBe('Resolved by Ann.')
     popover()!.querySelector<HTMLButtonElement>('.aa-thread-reopen')!.click()
     await tick()
     expect(store!.threads[0].resolvedAt).toBeUndefined()
-    expect(marks().map(span => span.textContent)).toEqual(['two'])
+    expect(marks()[0].classList.contains('aa-comment--resolved')).toBe(false)
   })
   it('starts a thread on the selected words, from the toolbar too', async () => {
     const e = setup()
@@ -153,7 +192,7 @@ describe('the popover', () => {
     expect(added).toMatchObject({ from: 20, to: 24 })
     expect(added.comments[0]).toMatchObject({ author: ann, body: 'Five what?' })
     expect(popover()!.querySelector('.aa-comment-body')?.textContent).toBe('Five what?')
-    expect(marks().map(span => span.getAttribute('data-comment'))).toEqual(['t1', added.id])
+    expect(marks().map(span => span.getAttribute('data-comment'))).toEqual(['t1', 't2', added.id])
   })
   it('refuses to start with nothing selected, or with nobody to write as', () => {
     const e = setup()

@@ -3,7 +3,7 @@ title: On a phone
 description: On touch the bar docks above the keyboard, blocks are inserted from a sheet, and every measure follows the page's scale.
 ---
 
-import Example from "../../../components/Example.astro";
+import Example from "../../../components/Example";
 
 On a phone or a tablet there are no keys for the kinds of block and no ⌘/, so the bar above the keyboard holds them.
 
@@ -44,7 +44,7 @@ A kind inserted from the sheet takes the place of an empty paragraph, or starts 
 Every measure in `aa.css` is a size multiplied by `--aa-sf`, which follows the page's `--ds-sf`, or `--sf`. Design system 1's scaling module works the scale out for a phone or a tablet and puts it on the page before it is drawn:
 
 ```ts
-import { startScaling } from './DS1/0-face/scaling'
+import { startScaling } from '@0001-labs/design-system-1/ds1/1-root/scaling'
 
 startScaling({ snap: 'layout' }) // before anything is drawn, so a phone's first paint is to scale
 ```

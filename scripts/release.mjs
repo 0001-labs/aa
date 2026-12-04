@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process'
-import { readFileSync, writeFileSync } from 'node:fs'
-import { homedir } from 'node:os'
-import { relative, resolve } from 'node:path'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 
 const args = process.argv.slice(2).filter((arg) => arg !== '--')
 const dryRun = args.includes('--dry-run')
@@ -80,68 +80,122 @@ try {
   fail(error.message)
 }
 if (compare(to, from) < 0) fail(`${to} is lower than ${from}`)
+if (from.startsWith('0.') && to.split('.').slice(0, 2).join('.') !== from.split('.').slice(0, 2).join('.') && !args.includes('--allow-minor')) fail(`Before 1.0 every release is a patch: ${from} → ${next(from, 'patch')}. A minor or major needs Joachim's word; then pass --allow-minor.`)
 const pre = SEMVER.exec(to)[4]
 const tag = pre ? pre.split('.')[0] : 'latest'
+if (!/^[a-z][a-z0-9-]*$/i.test(tag)) fail(`Invalid npm distribution tag: ${tag}`)
 
-const gitRoot = must('git', ['rev-parse', '--show-toplevel'], { quiet: true })
-const nested = resolve(gitRoot) !== resolve(root)
-const gitTag = nested ? `${pkg.name.split('/').pop()}-v${to}` : `v${to}`
+const gitTag = `v${to}`
+const tagRef = `refs/tags/${gitTag}`
 
 console.log(`${pkg.name}: ${from} → ${to} (npm tag ${tag})${dryRun ? ', dry run' : ''}`)
 
 step('Checking')
-if (run('git', ['status', '--porcelain', '--', '.'], { quiet: true }).out) {
-  fail(`${nested ? relative(gitRoot, root) : 'The repository'} has uncommitted changes: commit them first, so the release holds only what is committed.`)
+if (resolve(must('git', ['rev-parse', '--show-toplevel'], { quiet: true })) !== root) {
+  fail('Run the release from the package repository root.')
 }
-const tagged = run('git', ['rev-parse', '-q', '--verify', `refs/tags/${gitTag}`], { quiet: true }).ok
-if (tagged && to !== from) fail(`The tag ${gitTag} already exists`)
-const published = run('npm', ['view', `${pkg.name}@${to}`, 'version'], { quiet: true, cwd: homedir() })
-if (published.ok && published.out) fail(`${pkg.name}@${to} is already on npm`)
-if (!dryRun) {
-  const user = run('npm', ['whoami'], { quiet: true, cwd: homedir() })
-  if (!user.ok) fail('Not signed in to npm: run `vp pm login`, then release again.')
-  console.log(`Signed in to npm as ${user.out}`)
+if (must('git', ['branch', '--show-current'], { quiet: true }) !== 'main') {
+  fail('Release from main.')
+}
+if (must('git', ['status', '--porcelain'], { quiet: true })) {
+  fail('The repository has uncommitted changes. Commit them before preparing a release.')
+}
+const tagged = run('git', ['rev-parse', '-q', '--verify', `${tagRef}^{commit}`], { quiet: true })
+const head = must('git', ['rev-parse', 'HEAD'], { quiet: true })
+if (tagged.ok) {
+  const tagMessage = must('git', ['for-each-ref', '--format=%(contents)', tagRef], { quiet: true })
+  const legacyMessage = must('git', ['log', '-1', '--format=%B', tagged.out], { quiet: true })
+  const source = `Source commit: ${head}`
+  if (to !== from || ![tagMessage, legacyMessage].some((message) => message.split('\n').includes(source))) {
+    fail(`The tag ${gitTag} already points to another release. Check the tag and its GitHub Actions run.`)
+  }
 }
 
-let touched = []
-const changedFiles = () => must('git', ['diff', '--name-only', '--relative', '--', '.'], { quiet: true }).split('\n').filter(Boolean)
+const registry = 'https://registry.npmjs.org'
+try {
+  const response = await globalThis.fetch(`${registry}/${encodeURIComponent(pkg.name)}/${to}`, {
+    signal: globalThis.AbortSignal.timeout(15000),
+  })
+  if (response.ok) fail(`${pkg.name}@${to} is already on npm`)
+  if (response.status !== 404) fail(`npm returned HTTP ${response.status} while checking ${pkg.name}@${to}.`)
+} catch (error) {
+  fail(`Could not check ${pkg.name}@${to} on npm: ${error.message}`)
+}
 
-function restore() {
-  if (touched.length) run('git', ['checkout', '--', ...touched], { quiet: true })
+function prepareRelease() {
+  const archiveDirectory = mkdtempSync(join(tmpdir(), 'npm-release-'))
+  const changedFiles = () => must('git', ['diff', '--name-only', '-z'], { quiet: true }).split('\0').filter(Boolean)
+  let touched = []
+  try {
+    if (to !== from) {
+      step(`Writing ${to}`)
+      pkg.version = to
+      writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + (pkgText.endsWith('\n') ? '\n' : ''))
+      touched = ['package.json']
+    }
+    const env = { CI: 'true', RELEASE_FROM: from, RELEASE_TO: to }
+    if (pkg.scripts?.['release:sync']) {
+      step('vp run release:sync')
+      try {
+        must('vp', ['run', 'release:sync'], { env })
+      } finally {
+        touched = changedFiles()
+      }
+    }
+    const check = pkg.scripts?.['release:check'] ? 'release:check' : 'check'
+    for (const script of [check, 'test', 'build', 'prepublishOnly']) {
+      if (!pkg.scripts?.[script]) continue
+      step(`vp run ${script}`)
+      must('vp', ['run', script], { env })
+    }
+    step(`Packing ${pkg.name}@${to}`)
+    must('pnpm', ['pack', '--pack-destination', archiveDirectory])
+    const archives = readdirSync(archiveDirectory).filter(file => file.endsWith('.tgz'))
+    if (archives.length !== 1) throw new Error('Packing must produce exactly one npm archive.')
+
+    if (dryRun) return
+    const subject = `release ${pkg.name} ${to}`.toLowerCase()
+    if (touched.length) {
+      step(`Committing ${to}`)
+      must('git', ['commit', '-m', subject, '--', ...touched])
+      const message = must('git', ['log', '-1', '--format=%B'], { quiet: true })
+      if (/^Co-authored-by:/im.test(message)) throw new Error('Remove the Co-authored-by trailer before continuing.')
+    }
+
+    const index = { quiet: true, env: { GIT_INDEX_FILE: join(archiveDirectory, 'index') } }
+    const workflow = '.github/workflows/release.yml'
+    const archive = must('git', ['hash-object', '-w', '--no-filters', join(archiveDirectory, archives[0])], index)
+    const revision = must('git', ['rev-parse', 'HEAD'], index)
+    const workflowBlob = must('git', ['rev-parse', `${revision}:${workflow}`], index)
+    must('git', ['update-index', '--add', '--cacheinfo', `100644,${archive},package.tgz`], index)
+    must('git', ['update-index', '--add', '--cacheinfo', `100644,${workflowBlob},${workflow}`], index)
+    const tree = must('git', ['write-tree'], index)
+    const release = must('git', ['commit-tree', tree, '-m', subject], index)
+    must('git', ['tag', '-a', gitTag, release, '-m', `${pkg.name} ${to}`, '-m', `Source commit: ${revision}`])
+  } finally {
+    rmSync(archiveDirectory, { recursive: true, force: true })
+    if (touched.length) must('git', ['restore', '--worktree', '--', ...touched])
+  }
 }
 
 try {
-  if (to !== from) {
-    step(`Writing ${to}`)
-    pkg.version = to
-    writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + (pkgText.endsWith('\n') ? '\n' : ''))
-    touched = ['package.json']
-  }
-  const check = pkg.scripts?.['release:check'] ? 'release:check' : 'check'
-  for (const script of ['release:sync', check, 'test', 'build']) {
-    if (pkg.scripts?.[script]) {
-      step(`vp run ${script}`)
-      must('vp', ['run', script], { env: { CI: 'true', RELEASE_FROM: from, RELEASE_TO: to } })
-    }
-    if (script === 'release:sync') touched = changedFiles()
-  }
-  step(`Publishing ${pkg.name}@${to}`)
-  must('pnpm', ['publish', '--access', 'public', '--tag', tag, '--no-git-checks', ...(dryRun ? ['--dry-run'] : [])])
+  if (!tagged.ok || dryRun) prepareRelease()
 } catch (error) {
-  restore()
-  fail(`${error.message}\nNothing was published; the version is back at ${from}.`)
+  fail(error.message)
 }
 
 if (dryRun) {
-  restore()
-  console.log(`\n✓ Dry run passed. \`vp run release ${bump}\` publishes ${pkg.name}@${to}.`)
+  console.log(`\n✓ Dry run passed. \`vp run release ${bump}\` queues ${pkg.name}@${to} for publishing.`)
   process.exit(0)
 }
 
-step(tagged ? `Committing (${gitTag} is tagged already)` : `Committing and tagging ${gitTag}`)
-const product = { aa: 'AA', 'design-system-1': 'DS1', idv1: 'IDv1', drag: 'DRAG', worktrees: 'Worktrees' }[pkg.name.split('/').pop()]
-if (touched.length) must('git', ['commit', '-m', `${product}: Release ${pkg.name} ${to}`, '--', ...touched])
-if (!tagged) must('git', ['tag', '-a', gitTag, '-m', `${pkg.name} ${to}`])
+try {
+  step(`Pushing ${gitTag}`)
+  must('git', ['push', '--no-follow-tags', 'origin', tagRef])
+} catch (error) {
+  fail(`${error.message}\nAfter fixing the error, retry with \`vp run release current\`.`)
+}
 
-console.log(`\n✓ Published ${pkg.name}@${to} under "${tag}": https://www.npmjs.com/package/${pkg.name}/v/${to}`)
-console.log(`  Update a product with: vp add ${pkg.name}@${tag === 'latest' ? to : tag}`)
+console.log(`\n✓ Pushed ${gitTag}. GitHub Actions publishes ${pkg.name}@${to} under "${tag}".`)
+console.log(`  Watch the publish: gh run list --workflow release.yml --branch ${gitTag}`)
+console.log(`  Verify the version: npm view ${pkg.name}@${to} version`)

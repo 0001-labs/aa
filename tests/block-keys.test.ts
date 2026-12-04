@@ -74,6 +74,17 @@ describe('block keyboard commands', () => {
     expect(editor.value).toBe('')
     expect(host.children).toHaveLength(1)
   })
+  it('moves the caret to the start and end of the whole writing, not of its block', () => {
+    setup('# one\n\ntwo\n\nthree')
+    const [start, end] = /Mac|iPhone|iPad/.test(navigator.platform) ? ['ArrowUp', 'ArrowDown'] : ['Home', 'End']
+    key(end, mod)
+    expect(editor.selection()).toEqual({ start: 17, end: 17 })
+    key(start, mod)
+    expect(editor.selection()).toEqual({ start: 2, end: 2 })
+    caret(1, 1)
+    key(end, { ...mod, shiftKey: !/Mac|iPhone|iPad/.test(navigator.platform) })
+    expect(editor.selection()).toEqual(/Mac|iPhone|iPad/.test(navigator.platform) ? { start: 17, end: 17 } : { start: 8, end: 17 })
+  })
   it('turns into a box and ticks it; read-only and composition prevent edits', () => {
     setup()
     key('4', { ...mod, altKey: true })

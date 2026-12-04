@@ -7,7 +7,7 @@ import { openSheet, type SheetGroup } from './sheet'
 import { iconElement } from './icons'
 import { BACKGROUND_COLORS, CALLOUT_COLORS, TEXT_COLORS, type CalloutColor } from './markdown'
 import { REACTION_EMOJIS } from './comments'
-import { initTooltips } from './ds1/0-face/tooltips'
+import { initTooltips } from '@0001-labs/design-system-1/ds1/1-root/tooltips'
 import { word } from './words'
 export type ToolbarAction = { id: string; label: string; icon: string; shortcut?: string; run(editor: Editor): void }
 export type Command = ToolbarAction & { keywords?: string; ink?: string; swatch?: CalloutColor; enabled?(editor: Editor): boolean; preview?(element: HTMLElement, context: { input: 'pointer' | 'keyboard' }): void | (() => void) }
@@ -148,7 +148,8 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
   const turn: ToolbarAction = { id: 'turn', icon: 'text', label: 'Turn into', run: () => {
     restore(); if (editor.activeBlock()) sheet('Turn into', [{ rows: kindRows(kind => editor.turnInto(kind)) }])
   } }
-  const phoneMarks = ['color', 'bold', 'italic', 'underline', 'strike', 'link']
+  if (options.colors === false) toolbar.actions = toolbar.actions.filter(action => action.id !== 'color' && action.id !== 'background')
+  const phoneMarks = ['color', 'bold', 'italic', 'underline', 'strike', 'link', 'comment']
   if (coarse()) toolbar.actions = toolbar.actions.filter(action => phoneMarks.includes(action.id))
   if (options.prompt) {
     const ask = document.createElement('form')
