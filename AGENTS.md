@@ -67,9 +67,7 @@ Toolbar, slash menu, block selection, block dragging with no handle on Drag's so
 
 ## Scripts
 
-- `vp run dev` — the documentation site (`website/`) at http://localhost:5196, its front page the playground, built by Design system 1's docs kit (Sync 1 `documentation` export in `website/src/vendor/docs-kit`)
-- `vp run site:build` — the documentation and playground built into `site/` (`dist/` stays the library's)
-- `vp run deploy` — publishes the playground to https://aa.0001.dev, the `aa-playground` Cloudflare Worker of static assets (`wrangler.jsonc`). The former `aa` Worker is retained for rollback after its asset-upload service began returning Cloudflare error 10013; the public domain stays the same
+- Edit and publish [Aa documentation](https://aa.0001.dev) in the [Consistency editor](https://consistency.site/?open=11GZHK). The front-page playground and its runtime source remain in the site. The former static source is recoverable from Git commit 80dfe0f.
 - `vp run build` — type declarations and `dist/aa.js`
 - `vp run check` — type check
 - `vp test` — the tests, among them `tests/sturdiness.test.ts`: thousands of seeded random edits against a model of its own, every letter with the marks it should wear

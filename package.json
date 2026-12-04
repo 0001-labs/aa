@@ -58,9 +58,6 @@
     "./dist/aa.js"
   ],
   "scripts": {
-    "dev": "cd website && vp run dev",
-    "site:build": "cd website && vp run build && cd .. && rm -rf site && cp -R website/dist site",
-    "deploy": "sync1 guard && vp run site:build && CLOUDFLARE_ACCOUNT_ID=ce6189d5ac975158991e207a3c4e1cd5 vp exec wrangler deploy",
     "prepare": "node scripts/ds1-sheets.mjs",
     "build": "rm -rf dist && node scripts/ds1-sheets.mjs && vp exec tsc -p tsconfig.build.json && node scripts/build.mjs",
     "check": "sync1 check && vp exec tsc --noEmit",

@@ -2,10 +2,6 @@
   "name": "aa-website",
   "private": true,
   "type": "module",
-  "scripts": {
-    "dev": "tsx src/vendor/docs-kit/src/cli.ts dev . --port 5196",
-    "build": "tsx src/vendor/docs-kit/src/cli.ts build ."
-  },
   "dependencies": {
     "@mdx-js/mdx": "3.1.1",
     "github-slugger": "2.0.0",
