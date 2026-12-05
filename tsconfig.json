@@ -13,15 +13,11 @@
     "skipLibCheck": true,
     "isolatedModules": true,
     "noEmit": true,
-    "types": [
-      "vitest/globals"
-    ]
+    "types": []
   },
   "include": [
     "src",
-    "tests",
     "playground-ai.ts",
-    "playground-sample.ts",
-    "vite.config*.ts"
+    "playground-sample.ts"
   ]
 }
