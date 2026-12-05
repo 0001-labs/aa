@@ -66,7 +66,7 @@ Toolbar, slash menu, block selection, block dragging with no handle on Drag's so
 
 ## Scripts
 
-- Edit and publish [Aa documentation](https://aa.0001.dev) in the [Consistency editor](https://consistency.site/?open=11GZHK). The front-page playground and its runtime source remain in the site. The former static source is recoverable from Git commit 80dfe0f.
+- Aa is internal at https://aa.0001.dev, without tracking. Retained docs are in the [Consistency editor](https://consistency.site/?open=11GZHK).
 - `vp run build` — type declarations and `dist/aa.js`
 - `vp run check` — type check
 
