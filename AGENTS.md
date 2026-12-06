@@ -8,7 +8,7 @@ Aa is the text editor of 0001's products: Ezo's notes and writing blocks, Link's
 
 ## System parts
 
-System node: `aa` ([map](https://system.0001.dev/system?focus=aa)). Follow the studio’s Selecting System requirements workflow; inspect current edges for Stack dependencies and their evidence.
+System node: `aa` ([map](https://sy.0001.dev/system?focus=aa)). Follow the studio’s Selecting System requirements workflow; inspect current edges for Stack dependencies and their evidence.
 
 - Recorded relationships — dependency: `stack-lit` (Design system 1 controls), `stack-ga` (public website traffic); shared: `ds1` (including its table-of-contents component); local: `editing`; shared: `sharing`, `documentation`.
 - Decisions/exceptions: What it is and Using it in a product below own Markdown storage and optional adapters; uploads, permissions and authenticated transport stay in the consuming product.
