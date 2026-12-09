@@ -1,5 +1,5 @@
 import { parseBlocks, serialize, codeClosed, QUOTE, readCallout, writeCallout, DEFAULT_ATOMS, type AtomSyntax, type Block, type CalloutColor } from './markdown'
-import { inOneCell, tableRows } from './table'
+import { cellRange, cellSource, inOneCell, tableRows } from './table'
 import { backgroundMark, colorMark, editBlock, HIGHLIGHT, isWritten, joinBlocks, markOf, markRange, partBlock, rangeWears, sliceBlock, type Carry } from './rich'
 
 export type Pos = { block: number; offset: number }
@@ -43,6 +43,16 @@ export function replaceRange(blocks: readonly Block[], from: Pos, to: Pos, text:
   const [a, b] = order(from, to)
   const cells = a.block === b.block && overCells(blocks[a.block], a.offset, b.offset)
   if (cells) { const { source, caret } = clearCells(blocks[a.block], a.offset, b.offset, text, atoms); return rewrite(blocks, a.block, a.block, source, caret) }
+  if (a.block === b.block && blocks[a.block].kind === 'table' && inOneCell(blocks[a.block].source, a.offset, b.offset)) text = cellSource(text)
+  const first = blocks[a.block], last = blocks[b.block]
+  const keepFirst = a.block !== b.block && first.kind === 'table' && a.offset > 0
+  const keepLast = a.block !== b.block && last.kind === 'table' && b.offset < last.source.length
+  if (keepFirst || keepLast) {
+    const head = keepFirst ? clearCells(first, a.offset, first.source.length, text, atoms) : null
+    const before = head ? { blocks: [{ ...first, source: head.source }], caret: { block: 0, offset: head.caret } } : replaceRange([first], { block: 0, offset: a.offset }, { block: 0, offset: first.source.length }, text, atoms)
+    const after = keepLast ? [{ ...last, source: clearCells(last, 0, b.offset, '', atoms).source }] : b.offset >= last.source.length ? [] : replaceRange([last], { block: 0, offset: 0 }, { block: 0, offset: b.offset }, '', atoms).blocks
+    return { blocks: [...blocks.slice(0, a.block), ...before.blocks, ...after, ...blocks.slice(b.block + 1)], caret: { block: a.block + before.caret.block, offset: before.caret.offset } }
+  }
   const edit = a.block === b.block
     ? editBlock(blocks[a.block], a.offset, b.offset, text, atoms)
     : joinBlocks(blocks[a.block], a.offset, blocks[b.block], b.offset, text, atoms)
@@ -55,11 +65,12 @@ export function replaceRange(blocks: readonly Block[], from: Pos, to: Pos, text:
 const overCells = (block: Block, from: number, to: number) => block.kind === 'table' && !(from === 0 && to === block.source.length) && !inOneCell(block.source, from, to)
 
 function clearCells(block: Block, from: number, to: number, text: string, atoms: readonly AtomSyntax[]) {
-  const cells = tableRows(block.source).flat().filter(cell => cell.to > from && cell.from < to)
-  const words = text.replace(/\s*\n\s*/g, ' ').replace(/(?<!\\)\|/g, '\\|')
+  const range = cellRange(block.source, from, to)
+  const cells = range ? range.flat() : tableRows(block.source).flat().filter(cell => cell.to > from && cell.from < to)
+  const words = cellSource(text)
   let source = block.source, caret = from
   for (let index = cells.length - 1; index >= 0; index--) {
-    const start = Math.max(from, cells[index].from), end = Math.min(to, cells[index].to), put = index ? '' : words
+    const start = range ? cells[index].from : Math.max(from, cells[index].from), end = range ? cells[index].to : Math.min(to, cells[index].to), put = index ? '' : words
     const edit = editBlock({ ...block, source }, start, end, put, atoms)
     source = edit?.source ?? source.slice(0, start) + put + source.slice(end)
     caret = edit?.caret ?? start + put.length

@@ -39,7 +39,7 @@ The backdrop, three by two metres, hung before the doors open.
 
 | **Capability** | **Try it** |
 | --- | --- |
-| Tables | Tab moves between cells; Enter leaves the table |
+| Tables | Tab moves between cells; Enter goes down, Shift-Enter breaks a line |
 | Menus | Space for AI, / for commands, ⌘/ for the block's commands |
 
 ==Highlight a thought==, or write an equation: $E = mc^2$.

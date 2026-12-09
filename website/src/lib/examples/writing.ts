@@ -193,7 +193,7 @@ Sign the book by the door.`,
 
   'tables-basic': {
     title: 'A table',
-    hint: 'Tab moves to the next cell and Enter leaves the table. ⌘/ has Add row and Add column.',
+    hint: 'Tab moves to the next cell, Enter to the one below; Enter on an empty last row leaves the table. ⌘/ has Add row and Add column.',
     markdown: `| Room | Seats | Floor |
 | --- | --- | --- |
 | Lake | 8 | 1 |

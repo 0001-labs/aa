@@ -227,6 +227,18 @@ function renderCarets(element: HTMLElement, decorations: readonly Decoration[]) 
   }
 }
 
+function hidePipeEscapes(element: HTMLElement): HTMLElement {
+  if (!element.textContent?.includes('\\|')) return element
+  const walker = element.ownerDocument.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+  const texts: Text[] = []
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) if ((node as Text).data.includes('\\|') && !isHidden(node)) texts.push(node as Text)
+  for (const text of texts) {
+    const parts = text.data.split('\\|')
+    text.replaceWith(...parts.flatMap((part, index) => index ? [hiddenSyntax(element.ownerDocument, '\\'), element.ownerDocument.createTextNode('|' + part)] : [element.ownerDocument.createTextNode(part)]))
+  }
+  return element
+}
+
 function renderTable(element: HTMLElement, block: Block, reveal: Reveal, decorations: readonly Decoration[], atoms: readonly AtomSyntax[]) {
   const document = element.ownerDocument
   element.contentEditable = 'false'
@@ -252,14 +264,21 @@ function renderTable(element: HTMLElement, block: Block, reveal: Reveal, decorat
       const leading = hiddenSyntax(document, block.source.slice(offset, cell.from))
       const content = document.createElement('span')
       if (row === 0 && !cell.text && element.dataset.readonly !== 'true') content.dataset.tablePlaceholder = word('Header')
-      for (const run of blockRuns({ kind: 'paragraph', source: cell.text, prefix: 0 }, atoms)) {
-        const text = cell.text.slice(run.from, run.to)
-        if (!text) continue
-        if (run.kind === 'syntax') content.append(hiddenSyntax(document, text))
-        else if (run.kind === 'text') content.append(wordsOf(document, run, text, decorations, cell.from, touches(reveal, cell.from + run.from, cell.from + run.to) ? null : addressFold(run, text)))
-        else content.append(document.createTextNode(text))
+      const filler = () => { const br = document.createElement('br'); br.dataset.filler = ''; return br }
+      let at = 0
+      for (const part of cell.text.split(/(<br\s*\/?>)/i)) {
+        const base = cell.from + at
+        at += part.length
+        if (/^<br\s*\/?>$/i.test(part)) { content.append(filler(), hiddenSyntax(document, part)); continue }
+        for (const run of blockRuns({ kind: 'paragraph', source: part, prefix: 0 }, atoms)) {
+          const text = part.slice(run.from, run.to)
+          if (!text) continue
+          if (run.kind === 'syntax') content.append(hiddenSyntax(document, text))
+          else if (run.kind === 'text') content.append(hidePipeEscapes(wordsOf(document, run, text, decorations, base, touches(reveal, base + run.from, base + run.to) ? null : addressFold(run, text))))
+          else content.append(document.createTextNode(text))
+        }
       }
-      if (!cell.text) { const br = document.createElement('br'); br.dataset.filler = ''; content.append(br) }
+      if (!cell.text || /<br\s*\/?>$/i.test(cell.text)) content.append(filler())
       if (row === 0) {
         const handle = document.createElement('span')
         handle.className = 'ds-table-column-resize'

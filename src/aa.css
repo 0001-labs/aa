@@ -368,6 +368,8 @@ dialog.aa-sheet::backdrop { background: color-mix(in srgb, var(--ds-black, #2a2a
 .aa-table-cell[data-align="center"] { text-align: center; }
 .aa-table-cell[data-align="end"] { text-align: end; }
 .aa-table-row:first-child { color: var(--aa-table-header, inherit); }
+.aa-block[data-cell-range] ::selection { background: transparent; }
+.aa-table-cell[data-cell-selected] { background: var(--aa-cell-selected, color-mix(in srgb, var(--aa-accent, #2383e2) 16%, transparent)); }
 .aa-atom video, .aa-atom audio { display: block; max-width: 100%; }
 .aa-caption { display: block; font: inherit; font-size: var(--ds-type-size-small, calc(10px * var(--aa-sf))); color: var(--ds-text-color-muted, inherit); min-height: 1lh; outline: none; cursor: text; }
 .aa-caption:not([contenteditable="false"]) { -webkit-user-modify: read-write-plaintext-only; }

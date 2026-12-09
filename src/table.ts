@@ -8,11 +8,9 @@ export function tableRows(source: string): Cell[][] {
     base += line.length + 1
     if (index === 1) return []
     const boundaries = [-1]
-    let ticks = false
     for (let i = 0; i < line.length; i++) {
       if (line[i] === '\\') { i++; continue }
-      if (line[i] === '`') ticks = !ticks
-      if (line[i] === '|' && !ticks) boundaries.push(i)
+      if (line[i] === '|') boundaries.push(i)
     }
     boundaries.push(line.length)
     const cells: Cell[] = []
@@ -29,6 +27,15 @@ export function tableRows(source: string): Cell[][] {
 }
 export const cellAt = (source: string, offset: number) => tableRows(source).flat().find(cell => offset >= cell.from && offset <= cell.to)
 
+export const cellSource = (text: string) => text.replace(/\r\n?|\n/g, '<br>').replace(/(?<!\\)\|/g, '\\|')
+export function cellRange(source: string, from: number, to: number): Cell[][] | null {
+  const rows = tableRows(source)
+  const locate = (offset: number) => { for (let r = 0; r < rows.length; r++) for (let c = 0; c < rows[r].length; c++) if (rows[r][c].to >= offset) return [r, c]; return [rows.length - 1, Math.max(0, (rows.at(-1)?.length ?? 1) - 1)] }
+  const [ra, ca] = locate(Math.min(from, to)), [rb, cb] = locate(Math.max(from, to))
+  if (ra === rb) return null
+  const left = Math.min(ca, cb), right = Math.max(ca, cb)
+  return rows.slice(ra, rb + 1).map(row => row.slice(left, right + 1))
+}
 export const inOneCell = (source: string, from: number, to: number) => tableRows(source).flat().some(cell => from >= cell.from && to <= cell.to)
 export type Alignment = 'start' | 'center' | 'end' | null
 export function tableAlignments(source: string): Alignment[] {
@@ -56,7 +63,7 @@ export function setTableWidths(source: string, widths: readonly (number | null)[
 }
 export function writeTable(rows: readonly (readonly string[])[], alignments: readonly Alignment[] = [], widths: readonly (number | null)[] = []): string {
   const width = Math.max(1, ...rows.map(row => row.length))
-  const line = (row: readonly string[]) => `| ${Array.from({ length: width }, (_, i) => (row[i] ?? '').replace(/\r?\n/g, ' ').replace(/(?<!\\)\|/g, '\\|')).join(' | ')} |`
+  const line = (row: readonly string[]) => `| ${Array.from({ length: width }, (_, i) => cellSource(row[i] ?? '')).join(' | ')} |`
   const delimiter = `| ${Array.from({ length: width }, (_, i) => delimiterOf(alignments[i], widths[i])).join(' | ')} |`
   return [line(rows[0] ?? ['']), delimiter, ...rows.slice(1).map(line)].join('\n')
 }

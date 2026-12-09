@@ -8,7 +8,7 @@ import { History, type ChangeKind, type Snapshot } from './history'
 import { isWritten, markOf, wordEdges, wornAt, editBlock, type Carry } from './rich'
 import { renderBlock, readBlock, offsetIn, pointAt, revealKey, stillShows, atomElement, type Reveal, type Decoration } from './render'
 import { indentBlocks, renumber, toggleCallout, setCallout } from './document'
-import { cellAt, editTable, fromTSV, inOneCell, setTableWidths, tableAlignments, tableRows, tableWidths, writeTable, type TableAction } from './table'
+import { cellAt, cellRange, cellSource, editTable, fromTSV, inOneCell, setTableWidths, tableAlignments, tableRows, tableWidths, writeTable, type Cell, type TableAction } from './table'
 import { resizeColumns } from './table-resize'
 import { createControls, type Command, type ToolbarAction } from './controls'
 import { paintSelection } from './selection'
@@ -477,9 +477,44 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     carry = { ...change, block: blocks[focus.block], offset: focus.offset }
   }
 
+  const readTableBack = (element: HTMLElement, index: number) => {
+    const old = blocks[index], rows = tableRows(old.source), selection = window.getSelection()
+    const focusNode = selection?.focusNode
+    const focusCell = (focusNode ? (focusNode.nodeType === 1 ? focusNode as Element : focusNode.parentElement)?.closest('[data-cell]') : null) as HTMLElement | null
+    const changed: { cell: Cell; r: number; c: number; text: string; caret: number }[] = []
+    for (const node of element.querySelectorAll<HTMLElement>('[data-cell]')) {
+      const [r, c] = node.dataset.cell!.split(':').map(Number), cell = rows[r]?.[c]
+      if (!cell) continue
+      const copy = node.cloneNode(true) as HTMLElement
+      const lead = copy.querySelector<HTMLElement>(':scope > .aa-syntax')?.textContent?.length ?? 0
+      copy.querySelectorAll(':scope > .aa-syntax, :scope > .ds-table-column-resize').forEach(each => each.remove())
+      const raw = readBlock(copy)
+      const typed = raw.replace(/\n/g, '<br>')
+      if (typed === cell.text) continue
+      const shown = node === focusCell && focusNode ? Math.max(0, offsetIn(node, focusNode, selection!.focusOffset) - lead) : raw.length
+      const at = shown + 3 * (raw.slice(0, shown).match(/\n/g)?.length ?? 0)
+      const change = textChange(cell.text, typed, at)
+      const edit = editBlock({ kind: 'paragraph', source: cell.text, prefix: 0 }, change.from, change.to, change.text, atoms)
+      const text = edit?.source ?? typed, end = edit?.caret ?? change.from + change.text.length
+      changed.push({ cell, r, c, text: cellSource(text), caret: node === focusCell ? cellSource(text.slice(0, end)).length : -1 })
+    }
+    carry = null
+    if (!changed.length) { draw(element, old, revealFor(index, readSelection())); return }
+    let source = old.source
+    for (const { cell, text } of [...changed].sort((x, y) => y.cell.from - x.cell.from)) {
+      const pad = /(^|[^\\])(\\\\)*\\$/.test(text) && source[cell.to] === '|' ? ' ' : ''
+      source = source.slice(0, cell.from) + text + pad + source.slice(cell.to)
+    }
+    const focused = changed.find(each => each.caret >= 0) ?? changed[0]
+    const offset = (tableRows(source)[focused.r]?.[focused.c]?.from ?? 0) + Math.max(0, focused.caret >= 0 ? focused.caret : focused.text.length)
+    const { blocks: next, caret } = setSource(blocks, index, source, offset)
+    commit(next, caret, caret, source.length < old.source.length ? 'delete' : 'type')
+  }
+
   const readBack = (element: HTMLElement) => {
     const index = elements().indexOf(element)
     if (index < 0) return
+    if (blocks[index].kind === 'table') { readTableBack(element, index); return }
     const raw = readBlock(element)
     let text = raw.replace(/^\[\] /, '- [ ] ')
     const old = blocks[index]
@@ -634,13 +669,13 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     if (block.kind === 'table') {
       const cell = cellAt(block.source, a.offset)
       if (cell && collapsed && ((type === 'deleteContentBackward' && a.offset === cell.from) || (type === 'deleteContentForward' && a.offset === cell.to))) { event.preventDefault(); return }
-      if (!collapsed && !spanning && type === 'insertText' && !inOneCell(block.source, a.offset, b.offset)) { event.preventDefault(); insert(selection, event.data ?? ''); return }
+      if (!collapsed && !spanning && type === 'insertText') { event.preventDefault(); insert(selection, event.data ?? ''); return }
     }
     switch (type) {
       case 'insertParagraph':
       case 'insertLineBreak':
         event.preventDefault()
-        enter(selection)
+        enter(selection, type === 'insertLineBreak' && block.kind === 'table')
         return
       case 'insertFromPaste': {
         event.preventDefault()
@@ -695,20 +730,93 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     if (element && element.parentElement === host) readBack(element)
   }
 
+  const toCell = (index: number, r: number, c: number, at: 'from' | 'to') => {
+    const cell = tableRows(blocks[index].source)[r]?.[c]
+    if (!cell) return
+    const pos = { block: index, offset: cell[at] }
+    elements()[index].querySelector<HTMLElement>(`[data-cell="${r}:${c}"]`)?.focus({ preventScroll: true })
+    setSelection(pos)
+  }
+  const addRow = (index: number, column: number) => {
+    const block = blocks[index], rows = tableRows(block.source)
+    const source = editTable(block, 'add-row', rows.length - 1, 0)
+    const change = replaceRange(blocks, { block: index, offset: 0 }, { block: index, offset: block.source.length }, source)
+    const added = tableRows(source).at(-1)!
+    const pos = { block: index, offset: (added[column] ?? added[0]).from }
+    commit(change.blocks, pos, pos, 'edit')
+  }
+  const caretPoint = () => {
+    const selection = window.getSelection()
+    if (!selection?.rangeCount) return null
+    const range = selection.getRangeAt(0).cloneRange(); range.collapse(false)
+    const container = range.startContainer
+    let edge: DOMRect | undefined
+    for (let index = container.nodeType === 1 ? range.startOffset - 1 : -1; index >= 0 && !edge; index--) {
+      const beside = document.createRange(); beside.selectNodeContents(container.childNodes[index])
+      const rects = beside.getClientRects(); edge = rects[rects.length - 1]
+    }
+    const rect = range.getClientRects()[0] ?? edge ?? (container.nodeType === 1 ? container as Element : container.parentElement)?.getBoundingClientRect()
+    return rect ? { x: rect === edge ? rect.right : rect.left, top: rect.top, bottom: rect.bottom } : null
+  }
+  const caretToPoint = (target: HTMLElement, x: number, up: boolean) => {
+    const box = target.getBoundingClientRect()
+    const px = Math.min(Math.max(x, box.left + 1), box.right - 2), py = up ? box.bottom - 4 : box.top + 4
+    const hit = (document as Document & { caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null }).caretPositionFromPoint?.(px, py)
+    const range = hit ? null : document.caretRangeFromPoint?.(px, py)
+    const node = hit?.offsetNode ?? range?.startContainer, offset = hit?.offset ?? range?.startOffset ?? 0
+    if (!node || !target.contains(node)) return false
+    ;(target.closest<HTMLElement>('[data-cell]') ?? target).focus({ preventScroll: true })
+    window.getSelection()?.collapse(node, offset)
+    return true
+  }
+  const verticalInTable = (index: number, rows: Cell[][], cell: Cell, up: boolean) => {
+    const element = elements()[index]
+    const r = rows.findIndex(row => row.includes(cell)), c = rows[r].indexOf(cell)
+    const node = element.querySelector<HTMLElement>(`[data-cell="${r}:${c}"]`), caret = caretPoint()
+    if (node && caret) {
+      const box = ((node.lastElementChild as HTMLElement | null) ?? node).getBoundingClientRect()
+      const line = parseFloat(window.getComputedStyle(node).lineHeight) || caret.bottom - caret.top || 1
+      if (up ? caret.top - box.top >= line * 0.8 : box.bottom - caret.bottom >= line * 0.8) return false
+    }
+    const x = caret?.x ?? node?.getBoundingClientRect().left ?? 0
+    const row = r + (up ? -1 : 1), target = rows[row]
+    if (target) {
+      const column = Math.min(c, target.length - 1)
+      const place = element.querySelector<HTMLElement>(`[data-cell="${row}:${column}"]`)
+      if (!place || !caretToPoint((place.lastElementChild as HTMLElement | null) ?? place, x, up)) toCell(index, row, column, up ? 'to' : 'from')
+      return true
+    }
+    const other = elements()[index + (up ? -1 : 1)]
+    return !!other && other.isContentEditable && caretToPoint(other, x, up)
+  }
+  let rangeTable: HTMLElement | null = null
+  const markCells = () => {
+    if (rangeTable) { rangeTable.removeAttribute('data-cell-range'); rangeTable.querySelectorAll('[data-cell-selected]').forEach(cell => cell.removeAttribute('data-cell-selected')); rangeTable = null }
+    const selection = readSelection()
+    if (!selection || selection.anchor.block !== selection.focus.block || blocks[selection.focus.block].kind !== 'table') return
+    const range = cellRange(blocks[selection.focus.block].source, selection.anchor.offset, selection.focus.offset)
+    if (!range) return
+    const element = elements()[selection.focus.block], rows = tableRows(blocks[selection.focus.block].source)
+    element.setAttribute('data-cell-range', '')
+    for (const cell of range.flat()) { const r = rows.findIndex(row => row.some(each => each.from === cell.from)), c = rows[r].findIndex(each => each.from === cell.from); element.querySelector(`[data-cell="${r}:${c}"]`)?.setAttribute('data-cell-selected', '') }
+    rangeTable = element
+  }
   const enter = (selection: Selection2, soft = false) => {
     if (blocks[selection.focus.block].kind === 'table') {
       const index = selection.focus.block
       const block = blocks[index], rows = tableRows(block.source)
-      const last = rows.at(-1)?.at(-1)
-      if (!soft && comparePos(selection.anchor, selection.focus) === 0 && last && selection.focus.offset >= last.from && selection.focus.offset <= last.to) {
-        const source = editTable(block, 'add-row', rows.length - 1, 0)
+      if (soft) { insert(selection, '<br>'); return }
+      const r = rows.findIndex(row => row.some(cell => selection.focus.offset >= cell.from && selection.focus.offset <= cell.to))
+      const c = r < 0 ? 0 : rows[r].findIndex(cell => selection.focus.offset >= cell.from && selection.focus.offset <= cell.to)
+      if (r >= 0 && r < rows.length - 1) { toCell(index, r + 1, c, 'to'); return }
+      if (r > 0 && rows[r].every(cell => !cell.text.trim())) {
+        const source = editTable(block, 'delete-row', r, 0)
         const change = replaceRange(blocks, { block: index, offset: 0 }, { block: index, offset: block.source.length }, source)
-        const pos = { block: index, offset: tableRows(source).at(-1)![0].from }
-        commit(change.blocks, pos, pos, 'edit'); return
+        const next = [...change.blocks.slice(0, index + 1), { kind: 'paragraph' as const, source: '', prefix: 0 }, ...change.blocks.slice(index + 1)]
+        const pos = { block: index + 1, offset: 0 }
+        commit(next, pos, pos, 'edit'); return
       }
-      const next = [...blocks.slice(0, index + 1), { kind: 'paragraph' as const, source: '', prefix: 0 }, ...blocks.slice(index + 1)]
-      const pos = { block: index + 1, offset: 0 }
-      commit(next, pos, pos, 'edit'); return
+      addRow(index, c); return
     }
     if (blocks[selection.focus.block].kind === 'callout' && !soft) { insert(selection, '\n> '); return }
     if (soft) { const line = lineBreakIn(blocks[selection.focus.block]); if (line) insert(selection, line); return }
@@ -877,6 +985,8 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     }
     if (mod && event.shiftKey && key === 'v') { plainPaste = true; return }
     if (mod && event.shiftKey && !event.altKey && key === 'm' && comments) { event.preventDefault(); comments.start(); return }
+    const tableHere = blocks[selection.focus.block].kind === 'table' && selection.anchor.block === selection.focus.block && selection.anchor.offset !== selection.focus.offset
+    if (tableHere && !selected && !mod && !event.altKey && !event.isComposing && (event.key.length === 1 || event.key === 'Backspace' || event.key === 'Delete')) { event.preventDefault(); if (event.key.length === 1 || !deleteTable(selection)) insert(selection, event.key.length === 1 ? event.key : ''); return }
     if (event.key === ' ' && options.prompt && !mod && !event.altKey && !event.shiftKey && !selected && comparePos(selection.anchor, selection.focus) === 0 && askFromSpace(selection)) { event.preventDefault(); return }
     if ((event.key === 'Backspace' || event.key === 'Delete') && !selected && !mod && !event.altKey && !event.shiftKey) {
       const direction = event.key === 'Backspace' ? 'backward' : 'forward'
@@ -918,7 +1028,7 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
       let next: typeof cell | undefined
       if (cell && event.key === 'ArrowLeft' && selection.focus.offset === cell.from) next = cells[index - 1]
       if (cell && event.key === 'ArrowRight' && selection.focus.offset === cell.to) next = cells[index + 1]
-      if (cell && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) next = cells[index + (event.key === 'ArrowUp' ? -rows[0].length : rows[0].length)]
+      if (cell && (event.key === 'ArrowUp' || event.key === 'ArrowDown') && verticalInTable(selection.focus.block, rows, cell, event.key === 'ArrowUp')) { event.preventDefault(); return }
       if (next) { event.preventDefault(); const pos = { block: selection.focus.block, offset: event.key === 'ArrowLeft' ? next.to : next.from }; elements()[pos.block].querySelectorAll<HTMLElement>('[data-cell]')[cells.indexOf(next)]?.focus(); setSelection(pos); return }
     }
     if (event.key === 'Tab' && !mod && !event.altKey) {
@@ -929,7 +1039,7 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
         const current = cells.findIndex(cell => selection.focus.offset >= cell.from && selection.focus.offset <= cell.to)
         const next = cells[current + (event.shiftKey ? -1 : 1)]
         if (next) { const pos = { block: selection.focus.block, offset: next.from }; setSelection(pos); elements()[pos.block].querySelectorAll<HTMLElement>('[data-cell]')[cells.indexOf(next)]?.focus(); setSelection(pos) }
-        else if (!event.shiftKey) enter(selection)
+        else if (!event.shiftKey) addRow(selection.focus.block, 0)
         return
       }
       if (block.kind === 'bullet') { event.preventDefault(); const change = indentBlocks(blocks, range, event.shiftKey ? -1 : 1); apply(change); return }
@@ -1030,7 +1140,8 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     const selection = readSelection()
     if (!selection || !event.clipboardData || comparePos(selection.anchor, selection.focus) === 0) return
     event.preventDefault()
-    event.clipboardData.setData('text/plain', sliceMarkdown(blocks, selection.anchor, selection.focus, atoms))
+    const range = selection.anchor.block === selection.focus.block && blocks[selection.focus.block].kind === 'table' ? cellRange(blocks[selection.focus.block].source, selection.anchor.offset, selection.focus.offset) : null
+    event.clipboardData.setData('text/plain', range ? range.map(row => row.map(cell => cell.text).join('\t')).join('\n') : sliceMarkdown(blocks, selection.anchor, selection.focus, atoms))
     if (event.type === 'cut' && !readOnly) {
       if (selected) changeBlocks('delete', selected)
       else insert(selection, '')
@@ -1114,7 +1225,7 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     if (element && element.parentElement === host) readBack(element)
     if (pendingDecorations) redecorate(pendingDecorations)
   }
-  const onSelectionChange = () => { if (!destroyed && !composing && !settingSelection && !ownControl() && !(window.getSelection()?.anchorNode?.parentElement?.closest('.aa-caption'))) { if (carry) { const at = readSelection(); if (!at || at.focus.offset !== carry.offset || at.anchor.offset !== carry.offset || blocks[at.focus.block] !== carry.block) carry = null } if (holdingAcross(host) && !selected) { const at = readSelection(); if (at && at.anchor.block === at.focus.block) setSelection(at.anchor, at.focus) } applyReveal(); showPlaceholder(); host.dispatchEvent(new Event('aa-selectionchange')); correction?.moved() } }
+  const onSelectionChange = () => { if (!destroyed && !composing && !settingSelection && !ownControl() && !(window.getSelection()?.anchorNode?.parentElement?.closest('.aa-caption'))) { if (carry) { const at = readSelection(); if (!at || at.focus.offset !== carry.offset || at.anchor.offset !== carry.offset || blocks[at.focus.block] !== carry.block) carry = null } if (holdingAcross(host) && !selected) { const at = readSelection(); if (at && at.anchor.block === at.focus.block) setSelection(at.anchor, at.focus) } applyReveal(); showPlaceholder(); markCells(); host.dispatchEvent(new Event('aa-selectionchange')); correction?.moved() } }
   const onAtomChange = (event: Event) => {
     const source = (event as CustomEvent<{ source?: unknown }>).detail?.source
     const element = (event.target as HTMLElement | null)?.closest?.('.aa-block') as HTMLElement | null
