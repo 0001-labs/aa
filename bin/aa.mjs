@@ -79,7 +79,7 @@ export async function run(args) {
     return
   }
   const author = flags.get('--author') ?? process.env.AA_AUTHOR
-  if (!author) throw Error('Use --author with an IDv1 account code, or set AA_AUTHOR.')
+  if (!author) throw Error('Use --author with an ID-1 account code, or set AA_AUTHOR.')
   const body = flags.get('--body')
   let action
   if (command === 'add') {

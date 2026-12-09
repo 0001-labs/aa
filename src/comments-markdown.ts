@@ -1,5 +1,5 @@
 import { readYaml, writeYaml } from './comment-yaml'
-import { codeCandidate, isCodeOf } from '@0001-labs/idv1'
+import { codeCandidate, isCodeOf } from '@0001-labs/id-1'
 import { mapRange, textChange } from './comments'
 
 export type SourceComment = {
@@ -25,7 +25,7 @@ const object = (value: unknown): value is Record<string, any> => !!value && type
 function validate(value: unknown): SourceThread[] {
   if (!object(value) || !Array.isArray(value.threads) || value.threads.length > 10000) throw Error('Expected threads array (at most 10000 threads).')
   const ids = new Set<string>()
-  const unique = (id: unknown) => { if (!item(id) || ids.has(id)) throw Error('Thread and comment IDs must be unique IDv1 item codes.'); ids.add(id) }
+  const unique = (id: unknown) => { if (!item(id) || ids.has(id)) throw Error('Thread and comment IDs must be unique ID-1 item codes.'); ids.add(id) }
   for (const t of value.threads) {
     if (!object(t)) throw Error('Invalid thread.')
     unique(t.id)
@@ -170,7 +170,7 @@ export type CommentAction =
   | { type: 'react'; comment: string; emoji: string }
 
 export function changeCommentSource(source: string, author: string, action: CommentAction, now = new Date().toISOString()): string {
-  if (!account(author)) throw Error('Author must be an IDv1 account code.')
+  if (!account(author)) throw Error('Author must be an ID-1 account code.')
   if (!date(now)) throw Error('Invalid UTC timestamp.')
   const doc = readCommentSource(source)
   if (doc.diagnostics.length) throw Error(doc.diagnostics.join(' '))

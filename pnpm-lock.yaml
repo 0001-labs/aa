@@ -27,7 +27,7 @@ importers:
       '@0001-labs/design-system-1':
         specifier: 0.6.28
         version: 0.6.28(lit@3.3.3)
-      '@0001-labs/idv1':
+      '@0001-labs/id-1':
         specifier: 0.3.5
         version: 0.3.5
       '@types/node':
@@ -105,8 +105,8 @@ packages:
     peerDependencies:
       lit: ^3.0.0
 
-  '@0001-labs/idv1@0.3.5':
-    resolution: {integrity: sha512-ZgGat4zvZiAogDzLaYdRt9muatfGm+J6jg/IoWflY4Io4LpOItfLa09NU2ay5nno17YJCP18LtBblAuyzXgnrQ==}
+  '@0001-labs/id-1@0.3.5':
+    resolution: {integrity: sha512-TJ3JYK/lO3BXBBcW4Hi1nHvsbicbXjxBdmu/IVPD9WkzRMl8PvWuFWfxZTywUV3vW7M0o3WQtmODgFlY2AnF+w==}
 
   '@babel/code-frame@7.29.7':
     resolution: {integrity: sha512-Aup7aUOfpbAUg2ROOJN6Iw5f9DMBlzu0mIkm/malLQFN/YQgO48wCj0Kxa3sEHJvPVFg7siR+qRInwXd2qhQKw==}
@@ -2160,7 +2160,7 @@ snapshots:
       '@lit-labs/signals': 0.1.3
       lit: 3.3.3
 
-  '@0001-labs/idv1@0.3.5': {}
+  '@0001-labs/id-1@0.3.5': {}
 
   '@babel/code-frame@7.29.7':
     dependencies:

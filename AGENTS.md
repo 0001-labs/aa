@@ -99,7 +99,7 @@ Products copy the built editor with Sync 1 (`/Users/joachim/0001/Sync 1`): `"Aa"
 
 ## Releasing to npm
 
-One command publishes a new version, with semantic versioning (`scripts/release.mjs`, the same file in Aa, Design system 1, Drag and IDv1):
+One command publishes a new version, with semantic versioning (`scripts/release.mjs`, the same file in Aa, Design system 1, Drag and ID-1):
 
 - `vp run release patch` — fixes, nothing changes for products (0.2.0 → 0.2.1)
 - `vp run release minor` — something new, nothing breaks (0.2.0 → 0.3.0)
@@ -130,9 +130,9 @@ The page and its columns share one drag engine (`surfaceFor` in `src/drag.ts`, k
 
 `src/comments-markdown.ts` owns the versioned `aa-comments v1` YAML fence and paired HTML anchors. `sourceComments` opts an editor into document-backed threads; existing embedded threads are read automatically. `editor.value` and `onChange` retain comments. Markdown downloads must use `editor.exportMarkdown()` or the DOM-free `exportMarkdown(source)`, which strip live markers and metadata and refuse unreadable comment metadata. Never download `editor.value` directly.
 
-IDv1 account validation and item-code generation come from `@0001-labs/idv1` on npm, pinned exactly in `devDependencies` and bundled into the built files. `src/comments-editor.ts` projects source onto prose while keeping public offsets in the editable source. External source replacement resets local undo. Source comments do not support the optional Yjs text adapter yet, nor anchors inside nested columns/tabs; consumers must use revision-checked saves and enforce authenticated authors/permissions themselves. Existing product-backed stores are not migrated automatically.
+ID-1 account validation and item-code generation come from `@0001-labs/id-1` on npm, pinned exactly in `devDependencies` and bundled into the built files. `src/comments-editor.ts` projects source onto prose while keeping public offsets in the editable source. External source replacement resets local undo. Source comments do not support the optional Yjs text adapter yet, nor anchors inside nested columns/tabs; consumers must use revision-checked saves and enforce authenticated authors/permissions themselves. Existing product-backed stores are not migrated automatically.
 
-After `vp run build`, `node bin/aa.mjs` (installed as `aa`) provides `comments list`, `add`, `reply`, `edit`, `resolve`, `reopen`, `remove`, `export`, and `completion bash`; `--help` lists flags and all operations support `--json`. `AA_AUTHOR` or `--author` supplies a local IDv1 account, not a credential. `--from`/`--to` address UTF-16 offsets in clean Markdown. `export` always strips comments and never overwrites an existing output. CLI checks build the DOM-free entry before running against temporary files.
+After `vp run build`, `node bin/aa.mjs` (installed as `aa`) provides `comments list`, `add`, `reply`, `edit`, `resolve`, `reopen`, `remove`, `export`, and `completion bash`; `--help` lists flags and all operations support `--json`. `AA_AUTHOR` or `--author` supplies a local ID-1 account, not a credential. `--from`/`--to` address UTF-16 offsets in clean Markdown. `export` always strips comments and never overwrites an existing output. CLI checks build the DOM-free entry before running against temporary files.
 
 System selections for this feature: `editing`, `documentation`, `sharing`, `id1`, `platform-cli`, `platform-web`. CLI exceptions: Aa is a local-file library command in its existing package, with no remote API, device sign-in or credential storage. Web hosting remains the existing documentation Worker; no product backend or authentication changes are shipped here.
 
