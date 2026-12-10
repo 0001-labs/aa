@@ -174,6 +174,13 @@ export function relativeTime(at: number, now = Date.now(), locale?: string): str
   return then.toLocaleDateString(language.startsWith('en') ? locale : language, { day: 'numeric', month: 'short', ...(then.getFullYear() === today.getFullYear() ? {} : { year: 'numeric' }) })
 }
 
+export function momentLabel(at: number, now = Date.now(), locale?: string): string {
+  const relative = relativeTime(at, now, locale)
+  const sameDay = new Date(at).toDateString() === new Date(now).toDateString()
+  if (sameDay || now - at >= 7 * 86400000) return relative
+  return `${relative} ${new Date(at).toLocaleTimeString(locale ?? aaLanguage(), { hour: 'numeric', minute: '2-digit' })}`
+}
+
 const IDEOGRAPHIC = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u
 
 export function initialOf(name: string): string {

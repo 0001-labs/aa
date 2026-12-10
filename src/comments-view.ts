@@ -1,6 +1,6 @@
 import { menuCell } from './controls'
 import { watchLayout } from './selection'
-import { anchorThreads, applyEdit, countThreads, initialOf, mapRange, mentionQuery, mentionsIn, movedThreads, personColour, REACTION_EMOJIS, relativeTime, relocate, sortThreads, textChange, threadsAt, type AnchoredThread, type Comment, type CommentMove, type CommentPerson, type CommentRange, type CommentStore, type CommentThread } from './comments'
+import { anchorThreads, applyEdit, countThreads, initialOf, mapRange, mentionQuery, mentionsIn, movedThreads, personColour, REACTION_EMOJIS, momentLabel, relocate, sortThreads, textChange, threadsAt, type AnchoredThread, type Comment, type CommentMove, type CommentPerson, type CommentRange, type CommentStore, type CommentThread } from './comments'
 import type { Decoration } from './render'
 import { breatheDot, canDictate, dictate } from './dictation'
 import type { Prompter } from './prompt'
@@ -459,7 +459,7 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     const own = !!store.me && comment.author.id === store.me.id
     const name = el('span', 'aa-comment-author'); name.textContent = comment.author.name
     const time = el('time', 'aa-comment-time'); time.dateTime = new Date(comment.createdAt).toISOString()
-    const timeLabel = rows ? new Date(comment.createdAt).toLocaleTimeString(aaLanguage(), { hour: 'numeric', minute: '2-digit' }) : relativeTime(comment.createdAt)
+    const timeLabel = rows ? new Date(comment.createdAt).toLocaleTimeString(aaLanguage(), { hour: 'numeric', minute: '2-digit' }) : momentLabel(comment.createdAt)
     time.textContent = `${timeLabel}${editing === comment.id ? ` · ${word('Editing')}` : comment.editedAt ? ` · ${word('Edited')}` : ''}`
     time.title = new Date(comment.createdAt).toLocaleString(aaLanguage())
     const message = conversation ? el('div', rows ? 'aa-conversation-message' : 'aa-conversation-bubble') : row
