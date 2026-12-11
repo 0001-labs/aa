@@ -278,7 +278,7 @@ a.aa-link { text-decoration-line: underline; text-decoration-thickness: 1px; tex
 .aa-menu button .aa-icon { order: 2; }
 .aa-menu button > span:not(.aa-icon) { order: 1; flex: 1; min-width: 0; overflow: hidden; }
 .aa-menu button > span:not(.aa-icon)[data-cut] { mask-image: linear-gradient(to right, black calc(100% - var(--aa-square)), transparent 100%); }
-.aa-menu button > .aa-comment-avatar { order: 0; flex: 0 0 auto; }
+.aa-menu button > span:is(.aa-avatar, .aa-comment-avatar) { order: 0; flex: 0 0 auto; }
 .aa-menu-empty { display: block; height: calc(var(--aa-square) - 1px); padding: calc(3px * var(--aa-sf)) calc(4px * var(--aa-sf)) 0; box-sizing: border-box; background: var(--aa-menu-fill); }
 dialog.aa-sheet {
   --aa-sf: var(--ds-sf, 1);
