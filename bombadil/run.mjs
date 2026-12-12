@@ -5,6 +5,7 @@ import { homedir, tmpdir } from 'node:os'
 import { extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'vite-plus'
+import { cli, words } from './static.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const system = join(root, '../../System')
@@ -80,7 +81,8 @@ async function main() {
   for (const spec of readdirSync(join(root, 'bombadil')).filter(name => name.endsWith('.ts') && name !== 'page.ts')) copyFileSync(join(root, 'bombadil', spec), join(specs, spec))
   if (!args.includes('--no-build')) await bundle()
   const server = await serve()
-  const found = []
+  const found = [...words(), ...cli()].map(detail => ({ run: 'static', detail }))
+  for (const { detail } of found) console.log('static: ' + detail)
   const failed = []
   await Promise.all(Array.from({ length: Math.min(Number(value('--parallel', '4')), queue.length) }, async () => {
     for (let run = queue.shift(); run; run = queue.shift()) {
