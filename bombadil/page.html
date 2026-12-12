@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self'; frame-src 'none'; form-action 'none'">
+<title>Aa under Bombadil</title>
+<link rel="stylesheet" href="/ds1/one.css">
+<style>
+  body { margin: 0; padding: 40px 20px 200px; background: Canvas; color: CanvasText; font-family: system-ui, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; }
+  #shadow-copy { position: fixed; left: -10000px; top: 0; opacity: 0; pointer-events: none; }
+  #comments { margin-top: 40px; }
+</style>
+</head>
+<body>
+<main><div id="editor"></div><aside id="comments" hidden></aside></main>
+<div id="shadow-copy" aria-hidden="true" inert></div>
+<script type="module" src="./page.ts"></script>
+</body>
+</html>
