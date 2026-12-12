@@ -68,5 +68,7 @@ export const SCENARIOS: Scenario[] = [
   { name: "backspace in an empty paragraph after an equation removes the paragraph alone", doc: "$$\na^2\n$$\n\nAfter", steps: [at(".aa-block:last-child", -1), press(13), press(8)], expect: "const blocks = aa.parse(editor.value); return (blocks.length === 2 && blocks[0].source === aa.parse(aa.start)[0].source) || editor.value" },
   { name: "backspace after a code block keeps it closed", doc: "```\ncode\n```\n\nAfter", steps: [at(".aa-block:last-child", 0), press(8)], expect: "const blocks = aa.parse(editor.value); return (blocks.length === 2 && blocks[0].source === aa.parse(aa.start)[0].source) || editor.value" },
   { name: "backspace after a table leaves its rows alone", doc: "| A | B |\n| --- | --- |\n| one | two |\n\nAfter", steps: [at(".aa-block:last-child", 0), press(8)], expect: "const blocks = aa.parse(editor.value); return (blocks.length === 2 && blocks[0].source === aa.parse(aa.start)[0].source) || editor.value" },
+  { name: "enter at the start of a broken line in a list item parts the item without an empty line", doc: "- [ ] Leave the key with Ann", steps: [at(".aa-block", 11), key("Enter", true, false, false), press(13)], expect: "return editor.value === '- [ ] Leave the k\\n- [ ] ey with Ann' || editor.value" },
+  { name: "enter at the start of a broken line in a paragraph parts it without an empty line", doc: "Leave the key", steps: [at(".aa-block", 11), key("Enter", true, false, false), press(13)], expect: "return editor.value === 'Leave the k\\n\\ney' || editor.value" },
 ];
 void key; void press;
