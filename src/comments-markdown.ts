@@ -181,7 +181,9 @@ export function changeCommentSource(source: string, author: string, action: Comm
   const comment = (): SourceComment => ({ id: id(), author, created: now, body })
   if (action.type === 'add') {
     const { from, to } = action
-    if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to <= from || to > doc.markdown.length) throw Error('Invalid comment range.')
+    if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0) throw Error(`A comment range takes whole offsets from 0 (from ${from}, to ${to}).`)
+    if (to <= from) throw Error(`A comment range must end after it starts (from ${from}, to ${to}).`)
+    if (to > doc.markdown.length) throw Error(`A comment range ends past the Markdown (to ${to}, length ${doc.markdown.length}).`)
     const { protectedAt } = scan(doc.markdown)
     const nestedAt = (at: number) => {
       const prefix = doc.markdown.slice(0, at)

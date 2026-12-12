@@ -31,6 +31,7 @@ export async function run(args) {
     const words = [...new Set([...Object.keys(declarations).flatMap(k => k.split(' ')), ...Object.values(declarations).flat(), 'completion', '--help'])].join(' ')
     console.log(`complete -W '${words}' aa`); return
   }
+  if (args.length === 1 && args[0] === '--version') { console.log(JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')).version); return }
   if (!args.length || args.includes('--help') || args.includes('-h')) { console.log(help + '\n\nDeclared options:\n' + Object.entries(declarations).map(([name, flags]) => name + ': ' + flags.join(' ')).join('\n') + '\n\naa completion bash'); return }
   const positional = [], flags = new Map()
   for (let i = 0; i < args.length; i++) {
@@ -45,10 +46,12 @@ export async function run(args) {
   }
   const [group, command, file, identifier] = positional
   const exporting = group === 'export'
+  if (!exporting && group !== 'comments') throw Error(group ? `Unknown command ${group}. Use comments or export; see --help.` : 'Name a command: comments or export. See --help.')
+  if (!exporting && !declarations[`comments ${command}`]) throw Error(`${command ? `Unknown comments command ${command}.` : 'Name a comments command.'} Use list, add, reply, edit, resolve, reopen or remove.`)
   let path = resolve(exporting ? command ?? '' : file ?? '')
   if (!(exporting ? command : file)) throw Error('A file is required.')
   if (exporting ? positional.length !== 2 : positional.length < 3 || positional.length > 4) throw Error('Unexpected positional arguments.')
-  const stat = await lstat(path)
+  const stat = await lstat(path).catch(error => { throw error.code === 'ENOENT' ? Object.assign(Error(`No file at ${path}.`), { code: error.code }) : error })
   if (!stat.isFile() || stat.isSymbolicLink() || stat.nlink > 1) throw Error('Use a regular file, not a symlink or hard-linked file.')
   path = await realpath(path)
   const original = await readFile(path, 'utf8')
@@ -72,6 +75,7 @@ export async function run(args) {
     if (identifier) throw Error('list takes only a file.')
     const threads = doc.threads.map(t => ({ ...t, anchor: doc.anchors[t.id] ?? null, orphaned: !doc.anchors[t.id] }))
     if (flags.has('--json')) console.log(JSON.stringify(threads, null, 2))
+    else if (!threads.length) console.log('No comments.')
     else for (const t of threads) {
       console.log(`${t.id}  ${t.status}${t.orphaned ? ' · orphaned' : ''}  ${JSON.stringify(t.quote)}`)
       for (const c of t.comments) console.log(`  ${c.id}  ${c.author}  ${c.created}\n    ${c.body.replace(/\n/g, '\n    ')}`)
@@ -93,6 +97,7 @@ export async function run(args) {
       to = from + quote.length
     } else {
       if (!flags.has('--from') || !flags.has('--to')) throw Error('Use --quote or --from and --to.')
+      if (![flags.get('--from'), flags.get('--to')].every(value => /^\d+$/.test(value))) throw Error('--from and --to take whole numbers.')
       from = Number(flags.get('--from')); to = Number(flags.get('--to'))
     }
     action = { type: 'add', from, to, body }
