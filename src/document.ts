@@ -136,12 +136,17 @@ export function liftPrefix(blocks: readonly Block[], index: number): Change | nu
   return replaceRange(blocks, { block: index, offset: 0 }, { block: index, offset: block.prefix }, '')
 }
 
+const WHOLE = new Set<Block['kind']>(['code', 'table', 'equation', 'columns', 'tabs', 'toc'])
+const blank = (block: Block) => !block.source.slice(block.prefix).trim()
+
 export function joinWithPrevious(blocks: readonly Block[], index: number, atoms: readonly AtomSyntax[] = DEFAULT_ATOMS): Change | null {
   if (index === 0) return null
-  const previous = blocks[index - 1]
+  const previous = blocks[index - 1], current = blocks[index]
   const end = { block: index - 1, offset: previous.source.length }
   if (previous.kind === 'divider') return replaceRange(blocks, { block: index - 1, offset: 0 }, { block: index, offset: 0 }, '', atoms)
-  if (previous.kind === 'code' && blocks[index].source) return { blocks: [...blocks], caret: end }
+  if (WHOLE.has(current.kind) && !WHOLE.has(previous.kind) && blank(previous)) return { blocks: blocks.filter((_, at) => at !== index - 1), caret: { block: index - 1, offset: 0 } }
+  if (WHOLE.has(previous.kind) && !WHOLE.has(current.kind) && blank(current)) return { blocks: blocks.filter((_, at) => at !== index), caret: end }
+  if (WHOLE.has(previous.kind) || WHOLE.has(current.kind)) return { blocks: [...blocks], caret: end }
   const prefix = ['heading', 'bullet', 'quote', 'callout'].includes(blocks[index].kind) ? blocks[index].prefix : 0
   const change = replaceRange(blocks, end, { block: index, offset: prefix }, '', atoms)
   return { ...change, caret: end }
@@ -151,6 +156,8 @@ export function joinWithNext(blocks: readonly Block[], index: number, atoms: rea
   if (index + 1 >= blocks.length) return null
   const next = blocks[index + 1]
   if (next.kind === 'divider') return replaceRange(blocks, { block: index, offset: blocks[index].source.length }, { block: index + 1, offset: next.source.length }, '', atoms)
+  if (WHOLE.has(next.kind) && !WHOLE.has(blocks[index].kind) && blank(blocks[index])) return { blocks: blocks.filter((_, at) => at !== index), caret: { block: index, offset: 0 } }
+  if (WHOLE.has(next.kind) || WHOLE.has(blocks[index].kind)) return { blocks: [...blocks], caret: { block: index, offset: blocks[index].source.length } }
   const change = joinWithPrevious(blocks, index + 1, atoms)
   return change && { ...change, caret: { block: index, offset: blocks[index].source.length } }
 }
