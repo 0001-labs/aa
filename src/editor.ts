@@ -339,9 +339,10 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     const a = blockIndexOf(anchorNode), f = blockIndexOf(focusNode)
     if (a < 0 || f < 0) return null
     const els = elements()
+    const whole = (block: number, offset: number) => blockRuns(blocks[block], atoms).find(run => run.escape && run.to === offset)?.from ?? offset
     const read = {
-      anchor: { block: a, offset: offsetIn(els[a], anchorNode, anchorOffset) },
-      focus: { block: f, offset: offsetIn(els[f], focusNode, focusOffset) },
+      anchor: { block: a, offset: whole(a, offsetIn(els[a], anchorNode, anchorOffset)) },
+      focus: { block: f, offset: whole(f, offsetIn(els[f], focusNode, focusOffset)) },
     }
     lastRead = { blocks, anchorNode, anchorOffset, focusNode, focusOffset, read }
     return read
@@ -386,7 +387,7 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     for (const element of [...revealed]) {
       const index = els.indexOf(element)
       if (index < 0) revealed.delete(element)
-      else if (index < first || index > last) refresh(index)
+      else if ((index < first || index > last) && !element.contains(document.activeElement)) refresh(index)
     }
     for (let index = first; index <= last; index++) refresh(index)
     if (changed) {
@@ -1225,7 +1226,7 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     if (element && element.parentElement === host) readBack(element)
     if (pendingDecorations) redecorate(pendingDecorations)
   }
-  const onSelectionChange = () => { if (!destroyed && !composing && !settingSelection && !ownControl() && !(window.getSelection()?.anchorNode?.parentElement?.closest('.aa-caption'))) { if (carry) { const at = readSelection(); if (!at || at.focus.offset !== carry.offset || at.anchor.offset !== carry.offset || blocks[at.focus.block] !== carry.block) carry = null } if (holdingAcross(host) && !selected) { const at = readSelection(); if (at && at.anchor.block === at.focus.block) setSelection(at.anchor, at.focus) } applyReveal(); showPlaceholder(); markCells(); host.dispatchEvent(new Event('aa-selectionchange')); correction?.moved() } }
+  const onSelectionChange = () => { if (!destroyed && !composing && !settingSelection && document.activeElement?.closest('[data-aa-interactive]') && host.contains(document.activeElement)) applyReveal(null); if (!destroyed && !composing && !settingSelection && !ownControl() && !(window.getSelection()?.anchorNode?.parentElement?.closest('.aa-caption'))) { if (carry) { const at = readSelection(); if (!at || at.focus.offset !== carry.offset || at.anchor.offset !== carry.offset || blocks[at.focus.block] !== carry.block) carry = null } if (holdingAcross(host) && !selected) { const at = readSelection(); if (at && at.anchor.block === at.focus.block) setSelection(at.anchor, at.focus) } applyReveal(); showPlaceholder(); markCells(); host.dispatchEvent(new Event('aa-selectionchange')); correction?.moved() } }
   const onAtomChange = (event: Event) => {
     const source = (event as CustomEvent<{ source?: unknown }>).detail?.source
     const element = (event.target as HTMLElement | null)?.closest?.('.aa-block') as HTMLElement | null
