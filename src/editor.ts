@@ -1510,7 +1510,15 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     }
     if (!plain && a.block === b.block && a.offset !== b.offset && /^https?:\/\/[^\s<>]+$/i.test(text.trim())) {
       wrap(selection, '[', `](${text.trim().replace(/\(/g, '%28').replace(/\)/g, '%29')})`)
-    } else insert(selection, (!plain ? fromTSV(text) : null) ?? text.replace(/\r\n?/g, '\n'))
+    } else {
+      const table = !plain && block.kind !== 'code' ? fromTSV(text) : null
+      if (!table) { insert(selection, text.replace(/\r\n?/g, '\n')); return }
+      const last = blocks[b.block]
+      const words = (of: Block, from: number, to: number) => blockRuns(of, atoms).some(run => run.kind !== 'syntax' && run.to > from && run.from < to)
+      const head = words(block, 0, a.offset), tail = words(last, b.offset, last.source.length)
+      const from = head ? a : { block: a.block, offset: 0 }, to = tail ? b : { block: b.block, offset: last.source.length }
+      insert({ anchor: from, focus: to }, (head ? '\n\n' : '') + table + (tail ? '\n\n' : ''))
+    }
   }
   const onDrop = (event: DragEvent) => {
     event.preventDefault()
