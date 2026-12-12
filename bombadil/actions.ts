@@ -42,7 +42,7 @@ export const place = registerCustomAction("place", async (document: Document, wi
   selection.addRange(range);
 });
 
-export const at = registerCustomAction("at", async (document: Document, window: Window, selector: string, where: number) => {
+export const at = registerCustomAction("at", async (document: Document, window: Window, selector: string, where: number, after = false) => {
   const element = document.querySelector<HTMLElement>("#editor " + selector);
   if (!element) { ((window as unknown as { aaLog?: string[] }).aaLog ??= []).push("nothing matches " + selector); return; }
   const editable = (element.isContentEditable ? element : element.querySelector<HTMLElement>("[contenteditable=true]")) ?? element;
@@ -52,12 +52,39 @@ export const at = registerCustomAction("at", async (document: Document, window: 
   for (let node = walker.nextNode(); node; node = walker.nextNode()) if (!node.parentElement?.closest(".aa-syntax")) texts.push(node as Text);
   const range = document.createRange();
   if (!texts.length) { range.selectNodeContents(editable); range.collapse(where === 0); }
-  else if (where === 0) range.setStart(texts[0], 0);
-  else range.setStart(texts[texts.length - 1], texts[texts.length - 1].length);
+  else {
+    let left = where < 0 ? Infinity : where, node = texts[texts.length - 1], offset = node.length;
+    for (const [index, text] of texts.entries()) {
+      if (left < text.length || (left === text.length && !(after && texts[index + 1]))) { node = text; offset = left; break; }
+      left -= text.length;
+    }
+    range.setStart(node, offset);
+  }
   range.collapse(true);
   window.getSelection()!.removeAllRanges();
   window.getSelection()!.addRange(range);
 });
+
+export const press_on = registerCustomAction("press_on", async (document: Document, window: Window, selector: string) => {
+  const element = document.querySelector<HTMLElement>("#editor " + selector);
+  if (!element) { ((window as unknown as { aaLog?: string[] }).aaLog ??= []).push("nothing matches " + selector); return; }
+  element.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, composed: true }));
+  element.click();
+});
+
+export const click_at = registerCustomAction("click_at", async (document: Document, _window: Window, x: number, y: number) => {
+  const target = document.elementFromPoint(x, y) as HTMLElement | null;
+  if (!target) return;
+  const at = { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, button: 0 };
+  target.dispatchEvent(new PointerEvent("pointerdown", at));
+  target.dispatchEvent(new MouseEvent("mousedown", at));
+  (target.closest("[contenteditable=true], button, a, input, [tabindex]") as HTMLElement | null)?.focus({ preventScroll: true });
+  target.dispatchEvent(new PointerEvent("pointerup", at));
+  target.dispatchEvent(new MouseEvent("mouseup", at));
+  target.click();
+});
+
+export const scroll_by = registerCustomAction("scroll_by", async (_document: Document, window: Window, distance: number) => { window.scrollBy(0, distance); });
 
 export const span = registerCustomAction("span", async (document: Document, window: Window, from: number, to: number) => {
   const all = blocks(document);
