@@ -46,7 +46,7 @@ export const at = registerCustomAction("at", async (document: Document, window: 
   const element = document.querySelector<HTMLElement>("#editor " + selector);
   if (!element) { ((window as unknown as { aaLog?: string[] }).aaLog ??= []).push("nothing matches " + selector); return; }
   const editable = (element.isContentEditable ? element : element.querySelector<HTMLElement>("[contenteditable=true]")) ?? element;
-  editable.focus();
+  (editable.closest<HTMLElement>("[contenteditable=true]") ?? editable).focus();
   const walker = document.createTreeWalker(editable, NodeFilter.SHOW_TEXT);
   const texts: Text[] = [];
   for (let node = walker.nextNode(); node; node = walker.nextNode()) if (!node.parentElement?.closest(".aa-syntax")) texts.push(node as Text);

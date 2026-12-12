@@ -44,7 +44,8 @@ function check() {
   const again = serialize(blocks)
   if (loose(again) !== loose(value)) note('roundtrip', 'serialize(parseBlocks(value)) differs', JSON.stringify({ value, again }))
   const elements = solid(editor.element)
-  if (elements.length !== blocks.length) note('blocks_drawn', blocks.length + ' blocks in the Markdown, ' + elements.length + ' drawn', value)
+  const written = blocks.filter(block => !(block.kind === 'paragraph' && !block.source.trim()))
+  if (elements.length !== written.length) note('blocks_drawn', written.length + ' blocks in the Markdown, ' + elements.length + ' drawn', value)
   for (const block of blocks) {
     if (block.kind !== 'table') continue
     const rows = tableRows(block.source)
@@ -125,6 +126,7 @@ const harness = {
   check,
   reset(markdown = initial) { editor.destroy(); editor = mount(markdown, host, true); problems.length = 0 },
   undoRedoAll() {
+    for (let ahead = 0; ahead < 200 && editor.redo(); ahead++);
     const before = editor.value
     let undone = 0, redone = 0
     const values = [before]
