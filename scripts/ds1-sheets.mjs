@@ -24,5 +24,5 @@ function copy(entries, to, flat) {
   for (const entry of entries) take(join(root, entry))
 }
 
-copy(['context.css', 'overlay.css'], join(here, 'src/ds1'), true)
+copy(['context.css', 'overlay.css', 'inter-arrows.css'], join(here, 'src/ds1'), true)
 copy(['one.css', 'prose.css'], join(here, 'public/ds1'), false)

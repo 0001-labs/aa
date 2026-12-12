@@ -1,15 +1,7 @@
 @import "./ds1/context.css";
 @import "./ds1/overlay.css";
+@import "./ds1/inter-arrows.css";
 :where(:root) { --aa-accent: var(--ds-sharp-blue, #594dff); --aa-on-accent: #fff; }
-@font-face {
-  font-family: "Inter Arrows";
-  src: url("./fonts/inter-arrows.woff2") format("woff2");
-  unicode-range: U+2190-21FF, U+27F0-27FF, U+2900-297F, U+2B00-2BFF;
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-}
-
 @font-face {
   font-family: "Aa Mono";
   src: url("./fonts/aa-mono.woff2") format("woff2");

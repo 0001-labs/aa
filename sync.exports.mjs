@@ -38,7 +38,6 @@ export default {
           ['aa-drag.js', script(read('dist/aa-drag.js'))],
           ['aa.css', read('src/aa.css')],
           ['fonts/aa-mono.woff2', read('src/fonts/aa-mono.woff2')],
-          ['fonts/inter-arrows.woff2', read('src/fonts/inter-arrows.woff2')],
           ['fonts/LICENSE.md', read('src/fonts/LICENSE.md')],
           ['aa.d.ts', "export * from './index';\n"],
         ])
