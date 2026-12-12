@@ -122,6 +122,7 @@ export function splitAt(blocks: readonly Block[], pos: Pos, atoms: readonly Atom
     if (!line.trim() && !tail.trim()) { head = source.slice(0, Math.max(0, lineStart - 1)); tail = '' }
     else return replaceRange(blocks, pos, pos, '\n> ', atoms)
   }
+  if (block.kind !== 'code') head = head.replace(/\n[ \t>]*$/, '')
   const before = blocksOf(head)
   const after = blocksOf(tail)
   const next = [...blocks.slice(0, pos.block), ...before, ...after, ...blocks.slice(pos.block + 1)]
