@@ -1,4 +1,4 @@
-import { parseBlocks, serialize, codeClosed, QUOTE, readCallout, writeCallout, DEFAULT_ATOMS, type AtomSyntax, type Block, type CalloutColor } from './markdown'
+import { parseBlocks, serialize, codeClosed, FENCE, QUOTE, readCallout, writeCallout, DEFAULT_ATOMS, type AtomSyntax, type Block, type CalloutColor } from './markdown'
 import { cellRange, cellSource, inOneCell, tableRows } from './table'
 import { backgroundMark, colorMark, editBlock, HIGHLIGHT, isWritten, joinBlocks, markOf, markRange, partBlock, rangeWears, sliceBlock, type Carry } from './rich'
 
@@ -296,9 +296,17 @@ export function moveBlocks(blocks: readonly Block[], selection: BlockSelection, 
   return { blocks: next, caret: { block: first + direction, offset: moved[0].prefix } }
 }
 
+function sealed(block: Block): Block {
+  const lines = block.source.split('\n')
+  if (block.kind === 'code' && !codeClosed(block)) return { ...block, source: `${block.source}\n${FENCE.exec(lines[0])![1]}` }
+  if (block.kind === 'equation' && !(lines.length > 1 && lines[lines.length - 1].trim() === '$$')) return { ...block, source: `${block.source}\n$$` }
+  return block
+}
+
 export function renumber(blocks: readonly Block[]): Block[] {
   const counters = new Map<number, number>()
-  return blocks.map(block => {
+  return blocks.map((block, index) => {
+    if (index < blocks.length - 1) block = sealed(block)
     if (block.kind !== 'bullet') { counters.clear(); return block }
     const depth = block.indent ?? 0
     for (const key of counters.keys()) if (key > depth) counters.delete(key)
