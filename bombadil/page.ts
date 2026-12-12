@@ -47,7 +47,7 @@ function check() {
   const again = serialize(blocks)
   if (loose(again) !== loose(value)) note('roundtrip', 'serialize(parseBlocks(value)) differs', JSON.stringify({ value, again }))
   const elements = solid(editor.element)
-  const written = blocks.filter(block => !(block.kind === 'paragraph' && !block.source.trim()))
+  const written = blocks.filter(block => !(block.kind === 'paragraph' && !block.source.trim()) && !block.source.startsWith('```aa-comments'))
   if (elements.length !== written.length) note('blocks_drawn', written.length + ' blocks in the Markdown, ' + elements.length + ' drawn', value)
   for (const block of blocks) {
     if (block.kind !== 'table') continue
