@@ -33,6 +33,7 @@ const prompt: EditorOptions['prompt'] = async said => { await new Promise(done =
 const correct: EditorOptions['correct'] = async text => text
 
 function note(kind: string, detail: string, value = '') {
+  detail = detail.toWellFormed(); value = value.toWellFormed()
   if (problems.length >= 30 || problems.some(problem => problem.kind === kind && problem.detail === detail)) return
   problems.push({ kind, detail: detail.slice(0, 400), value: value.slice(0, 600) })
 }
@@ -46,6 +47,7 @@ function check() {
   const blocks = parseBlocks(value)
   const again = serialize(blocks)
   if (loose(again) !== loose(value)) note('roundtrip', 'serialize(parseBlocks(value)) differs', JSON.stringify({ value, again }))
+  if (!value.isWellFormed()) note('half_character', 'the Markdown holds half of a character (a lone surrogate)', JSON.stringify(value.toWellFormed()))
   const elements = solid(editor.element)
   const written = blocks.filter(block => !(block.kind === 'paragraph' && !block.source.trim()) && !block.source.startsWith('```aa-comments'))
   if (elements.length !== written.length) note('blocks_drawn', written.length + ' blocks in the Markdown, ' + elements.length + ' drawn', value)
@@ -115,7 +117,8 @@ function access() {
   const active = document.activeElement as HTMLElement | null
   if (active && active.matches(CONTROLS) && active.matches(':focus-visible') && visible(active)) {
     const style = getComputedStyle(active)
-    if ((style.outlineStyle === 'none' || parseFloat(style.outlineWidth) === 0) && style.boxShadow === 'none') note('focus_unseen', (active.getAttribute('aria-label') ?? active.textContent?.trim() ?? active.localName) + ' takes the keyboard focus with no ring', active.outerHTML.slice(0, 300))
+    const drawn = (pseudo: string) => { const part = getComputedStyle(active, pseudo); return part.content !== 'none' && Number(part.opacity) > 0.5 && (part.backgroundColor !== 'rgba(0, 0, 0, 0)' || part.outlineStyle !== 'none' || part.boxShadow !== 'none') }
+    if ((style.outlineStyle === 'none' || parseFloat(style.outlineWidth) === 0) && style.boxShadow === 'none' && !drawn('::after') && !drawn('::before')) note('focus_unseen', (active.getAttribute('aria-label') ?? active.textContent?.trim() ?? active.localName) + ' takes the keyboard focus with no ring', active.outerHTML.slice(0, 300))
   }
   for (const control of document.querySelectorAll<HTMLElement>('[role=toolbar] button, [role=menu] [role=menuitem], [role=listbox] [role=option], [role=tooltip], .aa-placeholder, [data-placeholder]')) {
     if (!visible(control) || !control.textContent?.trim()) continue

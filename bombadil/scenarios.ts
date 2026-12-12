@@ -1,5 +1,5 @@
 import type { ActionTemplate } from "@antithesishq/bombadil/browser";
-import { at, expect, key, paste, place, press, press_on, typed } from "./actions.ts";
+import { at, expect, key, paste, pick, place, press, press_on, typed } from "./actions.ts";
 
 export type Scenario = { name: string; doc: string; steps: ActionTemplate[]; expect: string };
 
@@ -70,5 +70,8 @@ export const SCENARIOS: Scenario[] = [
   { name: "backspace after a table leaves its rows alone", doc: "| A | B |\n| --- | --- |\n| one | two |\n\nAfter", steps: [at(".aa-block:last-child", 0), press(8)], expect: "const blocks = aa.parse(editor.value); return (blocks.length === 2 && blocks[0].source === aa.parse(aa.start)[0].source) || editor.value" },
   { name: "enter at the start of a broken line in a list item parts the item without an empty line", doc: "- [ ] Leave the key with Ann", steps: [at(".aa-block", 11), key("Enter", true, false, false), press(13)], expect: "return editor.value === '- [ ] Leave the k\\n- [ ] ey with Ann' || editor.value" },
   { name: "enter at the start of a broken line in a paragraph parts it without an empty line", doc: "Leave the key", steps: [at(".aa-block", 11), key("Enter", true, false, false), press(13)], expect: "return editor.value === 'Leave the k\\n\\ney' || editor.value" },
+  { name: "backspace after an emoji takes the whole emoji", doc: "a📅b", steps: [at(".aa-block", 3), press(8)], expect: "return editor.value === 'ab' || editor.value" },
+  { name: "delete before an emoji takes the whole emoji", doc: "a📅b", steps: [at(".aa-block", 1), press(46)], expect: "return editor.value === 'ab' || editor.value" },
+  { name: "an emoji typed over another keeps both halves", doc: "a📅b", steps: [pick(".aa-block", 1, 3), typed("🎤")], expect: "return editor.value === 'a🎤b' || editor.value" },
 ];
 void key; void press;

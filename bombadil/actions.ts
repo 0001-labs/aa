@@ -65,6 +65,25 @@ export const at = registerCustomAction("at", async (document: Document, window: 
   window.getSelection()!.addRange(range);
 });
 
+export const pick = registerCustomAction("pick", async (document: Document, window: Window, selector: string, from: number, to: number) => {
+  const element = document.querySelector<HTMLElement>("#editor " + selector);
+  if (!element) { ((window as unknown as { aaLog?: string[] }).aaLog ??= []).push("nothing matches " + selector); return; }
+  const editable = (element.isContentEditable ? element : element.querySelector<HTMLElement>("[contenteditable=true]")) ?? element;
+  (editable.closest<HTMLElement>("[contenteditable=true]") ?? editable).focus();
+  const walker = document.createTreeWalker(editable, NodeFilter.SHOW_TEXT);
+  const texts: Text[] = [];
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) if (!node.parentElement?.closest(".aa-syntax")) texts.push(node as Text);
+  const point = (where: number): [Text, number] => {
+    let left = where;
+    for (const text of texts) { if (left <= text.length) return [text, left]; left -= text.length; }
+    const last = texts[texts.length - 1];
+    return [last, last.length];
+  };
+  if (!texts.length) return;
+  const [a, b] = [point(from), point(to)];
+  window.getSelection()!.setBaseAndExtent(a[0], a[1], b[0], b[1]);
+});
+
 export const press_on = registerCustomAction("press_on", async (document: Document, window: Window, selector: string) => {
   const element = document.querySelector<HTMLElement>("#editor " + selector);
   if (!element) { ((window as unknown as { aaLog?: string[] }).aaLog ??= []).push("nothing matches " + selector); return; }
