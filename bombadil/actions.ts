@@ -84,6 +84,14 @@ export const pick = registerCustomAction("pick", async (document: Document, wind
   window.getSelection()!.setBaseAndExtent(a[0], a[1], b[0], b[1]);
 });
 
+export const aa_select = registerCustomAction("aa_select", async (_document: Document, window: Window, fromBlock: number, fromOffset: number, toBlock: number, toOffset: number) => {
+  const aa = (window as unknown as { aa: { editor: { focus(): void; selectRange(start: number, end?: number): void; value: string } } }).aa;
+  const blocks = aa.editor.value.split("\n\n");
+  const at = (block: number, offset: number) => blocks.slice(0, block).reduce((sum, each) => sum + each.length + 2, 0) + offset;
+  aa.editor.focus();
+  aa.editor.selectRange(at(fromBlock, fromOffset), at(toBlock, toOffset));
+});
+
 export const press_on = registerCustomAction("press_on", async (document: Document, window: Window, selector: string) => {
   const element = document.querySelector<HTMLElement>("#editor " + selector);
   if (!element) { ((window as unknown as { aaLog?: string[] }).aaLog ??= []).push("nothing matches " + selector); return; }

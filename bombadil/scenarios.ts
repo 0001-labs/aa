@@ -1,5 +1,5 @@
 import type { ActionTemplate } from "@antithesishq/bombadil/browser";
-import { at, expect, key, paste, pick, place, press, press_on, typed } from "./actions.ts";
+import { aa_select, at, compose, expect, key, paste, pick, place, press, press_on, typed } from "./actions.ts";
 
 export type Scenario = { name: string; doc: string; steps: ActionTemplate[]; expect: string };
 
@@ -73,5 +73,12 @@ export const SCENARIOS: Scenario[] = [
   { name: "backspace after an emoji takes the whole emoji", doc: "a📅b", steps: [at(".aa-block", 3), press(8)], expect: "return editor.value === 'ab' || editor.value" },
   { name: "delete before an emoji takes the whole emoji", doc: "a📅b", steps: [at(".aa-block", 1), press(46)], expect: "return editor.value === 'ab' || editor.value" },
   { name: "an emoji typed over another keeps both halves", doc: "a📅b", steps: [pick(".aa-block", 1, 3), typed("🎤")], expect: "return editor.value === 'a🎤b' || editor.value" },
+  { name: "backspace over a selection across blocks joins the two ends", doc: "First line here\n\nSecond line there\n\nThird", steps: [aa_select(0, 5, 1, 6), press(8)], expect: "return editor.value === 'First line there\\n\\nThird' || editor.value" },
+  { name: "typing over a selection across blocks writes in the first", doc: "First line here\n\nSecond line there\n\nThird", steps: [aa_select(0, 5, 1, 6), typed("X")], expect: "return editor.value === 'FirstX line there\\n\\nThird' || editor.value" },
+  { name: "paste over a selection across blocks replaces it", doc: "First line here\n\nSecond line there\n\nThird", steps: [aa_select(0, 5, 1, 6), paste("Y", "")], expect: "return editor.value === 'FirstY line there\\n\\nThird' || editor.value" },
+  { name: "bold across blocks then undo comes back whole", doc: "First line here\n\nSecond line there\n\nThird", steps: [aa_select(0, 6, 1, 6), key("b", false, true, false), key("z", false, true, false)], expect: "return editor.value === aa.start || editor.value" },
+  { name: "a word composed in a table cell lands in that cell", doc: "| A | B |\n| --- | --- |\n| one | two |", steps: [at("[data-cell='1:0']", -1), compose("日本")], expect: "return editor.value.split('\\n')[2] === '| one日本 | two |' || editor.value" },
+  { name: "a word composed then undone leaves the words as they were", doc: "Words", steps: [at(".aa-block", -1), compose("日本"), key("z", false, true, false)], expect: "return editor.value === 'Words' || editor.value" },
+  { name: "a word composed at the start of a bullet stays in the bullet", doc: "- item", steps: [at(".aa-block", 0), compose("日本")], expect: "return editor.value === '- 日本item' || editor.value" },
 ];
 void key; void press;
