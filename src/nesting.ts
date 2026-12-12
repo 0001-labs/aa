@@ -149,7 +149,7 @@ export function createNesting(nested: Nested, state: () => { readOnly: boolean; 
         if (event.key === 'Enter') { event.preventDefault(); finish(true) }
         if (event.key === 'Escape') { event.preventDefault(); finish(false) }
       })
-      words.addEventListener('blur', () => finish(true))
+      words.addEventListener('blur', () => queueMicrotask(() => { if (element.isConnected) finish(true) }))
       words.focus({ preventScroll: true })
       const selection = document.getSelection(), range = document.createRange()
       range.selectNodeContents(words)
