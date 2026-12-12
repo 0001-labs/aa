@@ -1,6 +1,6 @@
 import { caretAt, sidePlacement } from './placement'
 import type { Editor, EditorOptions } from './editor'
-import { createSortable, type SortableController, type SortableResult, type SortableStart } from './vendor/drag/sortable'
+import { createSortable, type SortableController, type SortableResult, type SortableStart } from '@0001-labs/drag/sortable'
 import { besideChange, parseBlocks, readColumns, serialize, writeColumns, type Block } from './markdown'
 
 export const HOLD = 400

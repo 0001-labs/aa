@@ -1,7 +1,7 @@
 import { DIAGRAM_COLORS, diagramFenceWrapped, diagramWraps, layoutDiagram, type Diagram, type DiagramColor, type DiagramGroup } from './diagram-language'
 import { addGroup, addJoin, colorTarget, deleteTarget, freeName, joinKind, moveGroup, referenceOf, renameTarget, resizeGroup, type DiagramTarget } from './diagram-edit'
 import { openPrompt, type OpenPrompt } from './prompt'
-import { createGrid, type GridController, type GridGesture, type GridPoint, type GridPress } from './vendor/drag/grid'
+import { createGrid, type GridController, type GridGesture, type GridPoint, type GridPress } from '@0001-labs/drag/grid'
 import styles from './diagram-board.css?inline'
 import boxIcon from '@0001-labs/design-system-1/ds1/x-icon/box.svg?raw'
 import noteIcon from './icons/note.svg?raw'

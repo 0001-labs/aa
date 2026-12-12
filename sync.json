@@ -4,12 +4,6 @@
       "documentation": {
         "to": "website/src/vendor/docs-kit"
       }
-    },
-    "Drag": {
-      "sortable": {
-        "to": "src/vendor/drag",
-        "grid": true
-      }
     }
   }
 }
