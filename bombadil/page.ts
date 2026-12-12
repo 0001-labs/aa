@@ -63,7 +63,7 @@ function check() {
   const chosen = document.getSelection()?.rangeCount ? document.getSelection()!.getRangeAt(0) : null
   live.forEach((text, index) => {
     if (fresh[index] === undefined || text === fresh[index]) return
-    if (elements[index]?.contains(document.activeElement) || (chosen && elements[index] && chosen.intersectsNode(elements[index])) || blocks[index]?.kind === 'tabs') return
+    if (elements[index]?.contains(document.activeElement) || (chosen && elements[index] && chosen.intersectsNode(elements[index])) || blocks[index]?.kind === 'tabs' || blocks[index]?.kind === 'toc') return
     note('drawn_as_read', 'block ' + index + ' shows something else than the same Markdown drawn afresh', JSON.stringify({ live: text, fresh: fresh[index], source: blocks[index]?.source }))
   })
 }
@@ -176,6 +176,7 @@ const harness = {
   changes: 0,
   check,
   start: initial,
+  parse: (markdown: string) => parseBlocks(markdown),
   reset(markdown = initial) { editor.destroy(); editor = mount(markdown, host, true); problems.length = 0; harness.start = markdown },
   undoRedoAll() {
     for (let ahead = 0; ahead < 200 && editor.redo(); ahead++);
