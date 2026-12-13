@@ -92,8 +92,9 @@ export const aa_select = registerCustomAction("aa_select", async (_document: Doc
   aa.editor.selectRange(at(fromBlock, fromOffset), at(toBlock, toOffset));
 });
 
-export const press_on = registerCustomAction("press_on", async (document: Document, window: Window, selector: string) => {
-  const element = document.querySelector<HTMLElement>("#editor " + selector);
+export const press_on = registerCustomAction("press_on", async (document: Document, window: Window, selector: string, inside = "") => {
+  const host = document.querySelector<HTMLElement>("#editor " + selector);
+  const element = inside ? host?.shadowRoot?.querySelector<HTMLElement>(inside) : host;
   if (!element) { ((window as unknown as { aaLog?: string[] }).aaLog ??= []).push("nothing matches " + selector); return; }
   element.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, composed: true }));
   element.click();
@@ -105,7 +106,7 @@ export const click_at = registerCustomAction("click_at", async (document: Docume
   const at = { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, button: 0 };
   target.dispatchEvent(new PointerEvent("pointerdown", at));
   target.dispatchEvent(new MouseEvent("mousedown", at));
-  (target.closest("[contenteditable=true], button, a, input, [tabindex]") as HTMLElement | null)?.focus({ preventScroll: true });
+  target.closest<HTMLElement>("[contenteditable=true], button, a, input, textarea, select, [tabindex]")?.focus({ preventScroll: true });
   target.dispatchEvent(new PointerEvent("pointerup", at));
   target.dispatchEvent(new MouseEvent("mouseup", at));
   target.click();

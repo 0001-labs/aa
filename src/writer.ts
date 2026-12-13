@@ -1,5 +1,5 @@
 import { createEditor, type Editor, type EditorOptions } from './editor'
-import { button, inserting, insertBlock, isCoarse, kinds, type Command, type ToolbarAction } from './controls'
+import { button, inserting, insertBlock, isCoarse, kinds, positionMenu, type Command, type ToolbarAction } from './controls'
 import { blockRuns } from './markdown'
 import type { TurnKind } from './document'
 import { iconElement } from './icons'
@@ -128,6 +128,7 @@ export function createWriter(host: HTMLElement, options: WriterOptions = {}): Wr
   const act = (run: () => void) => () => { if (!editor.readOnly) { here(); run() } }
   const overlay = host.closest('dialog') ?? document.body
   let openMenu: { panel: HTMLElement; anchor: HTMLElement } | null = null
+  const moveMenu = () => { if (openMenu) positionMenu(openMenu.panel, openMenu.anchor.getBoundingClientRect()) }
   const closeMenu = () => { if (!openMenu) return; openMenu.panel.remove(); openMenu.anchor.setAttribute('aria-expanded', 'false'); openMenu = null }
   const menu = (anchor: HTMLElement, title: string, rows: readonly Row[], keyboard: boolean) => {
     if (openMenu?.anchor === anchor) { closeMenu(); return }
@@ -142,12 +143,9 @@ export function createWriter(host: HTMLElement, options: WriterOptions = {}): Wr
       list.append(node)
     }
     panel.append(list); overlay.append(panel)
-    const box = anchor.getBoundingClientRect()
-    panel.style.left = `${Math.round(box.left)}px`; panel.style.top = `${Math.round(box.bottom)}px`
-    const width = panel.getBoundingClientRect().width
-    if (box.left + width > window.innerWidth) panel.style.left = `${Math.round(Math.max(0, window.innerWidth - width))}px`
     anchor.setAttribute('aria-expanded', 'true')
     openMenu = { panel, anchor }
+    moveMenu()
     if (keyboard) list.querySelector('button')?.focus()
     panel.addEventListener('keydown', event => {
       const items = [...list.querySelectorAll('button')], at = items.indexOf(document.activeElement as HTMLButtonElement)
@@ -225,6 +223,10 @@ export function createWriter(host: HTMLElement, options: WriterOptions = {}): Wr
   element.addEventListener('keydown', keys, { capture: true, signal })
   document.addEventListener('pointerdown', outside, { signal })
   document.addEventListener('visibilitychange', hidden, { signal })
+  window.addEventListener('resize', moveMenu, { signal })
+  window.addEventListener('scroll', moveMenu, { capture: true, signal })
+  window.visualViewport?.addEventListener('resize', moveMenu, { signal })
+  window.visualViewport?.addEventListener('scroll', moveMenu, { signal })
   window.addEventListener('pagehide', leave, { signal })
 
   element.toggleAttribute('data-read-only', !!options.readOnly)

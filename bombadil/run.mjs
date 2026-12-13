@@ -57,7 +57,7 @@ function replaySteps(trace, until, skip) {
     if (!action || skip.has(index)) continue
     const custom = (name, ...args) => steps.push({ Custom: { name, args } })
     if (action.TypeText) steps.push({ TypeText: { text: { Regexp: action.TypeText.text.replace(/[\\|*()[\]{}.+?^$]/g, match => '\\' + match) } } })
-    else if (action.PressKey) steps.push(action)
+    else if (action.PressKey || action.SetViewport) steps.push(action)
     else if (action.Custom) custom(action.Custom.name, ...(action.Custom.arguments ?? action.Custom.args))
     else if (action.Click || action.DoubleClick) custom('click_at', (action.Click ?? action.DoubleClick).point.x, (action.Click ?? action.DoubleClick).point.y)
     else if (action.ScrollDown || action.ScrollUp) custom('scroll_by', (action.ScrollDown ? 1 : -1) * (action.ScrollDown ?? action.ScrollUp).distance)

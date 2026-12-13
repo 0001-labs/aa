@@ -70,7 +70,7 @@ Toolbar, slash menu, block selection, block dragging with no handle on Drag's so
 ## Scripts
 
 - Aa is internal at https://aa.0001.dev, without tracking. Retained docs are in the [Consistency editor](https://consistency.site/?open=11GZHK).
-- `vp run build` — rebuild the editor and CLI before running `node bombadil/run.mjs`. Use `regressions` for the editing scenarios, including Backspace at block boundaries.
+- `vp run build` — rebuild the editor and CLI before `node bombadil/run.mjs`. Use `regressions` for block boundaries and undo during tab or diagram renames.
 - `vp run check` — type check
 
 ## Product expansions

@@ -190,7 +190,7 @@ export class AaDiagramBoardElement extends Base {
     listen(this, 'keydown', event => this.#key(event))
     listen(this, 'focusin', () => { if (!this.#state.active && this.#editable()) { this.#state.active = true; this.#show(true) } })
     listen(this, 'focusout', event => this.#focusOut(event))
-    listen(this.#rename, 'blur', () => { if (!this.#rename.hidden) this.#finishRename(true) })
+    listen(this.#rename, 'blur', () => queueMicrotask(() => { if (this.isConnected && !this.#rename.hidden) this.#finishRename(true) }))
     listen(this.#colors, 'pointerdown', event => { event.preventDefault(); event.stopPropagation() })
     listen(this.#colors, 'keydown', event => this.#colourKey(event))
     listen(window, 'scroll', () => this.#closeColours(), { capture: true, passive: true })

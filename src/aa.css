@@ -598,7 +598,7 @@ dialog.aa-sheet::backdrop { background: color-mix(in srgb, var(--ds-black, #2a2a
 .aa-comments-tabs [role="tab"] { height: calc(16px * var(--aa-sf, 1)); margin: 0; padding: 0 calc(4px * var(--aa-sf, 1)); border: 0; border-radius: var(--ds-radius, calc(4px * var(--aa-sf, 1))); background: none; color: var(--aa-muted); font: inherit; letter-spacing: inherit; line-height: calc(16px * var(--aa-sf, 1)); white-space: nowrap; cursor: pointer; }
 .aa-comments-tabs [role="tab"][aria-selected="true"] { color: inherit; }
 .aa-comments-tabs [role="tab"]:hover { color: inherit; }
-.aa-comments-tabs [role="tab"]:focus-visible { outline: 2px solid var(--ds-focus-ring, #594dff); outline-offset: -2px; }
+.aa-comments-tabs [role="tab"]:focus-visible, .aa-composer textarea:focus-visible, .aa-comment-editing:focus-visible { outline: 2px solid var(--ds-focus-ring, #594dff); outline-offset: -2px; }
 .aa-comments-tab-count { font-variant-numeric: tabular-nums; }
 .aa-comments-empty { color: var(--aa-muted); }
 .aa-comments[data-mode="panel"] .aa-comments-tabs + .aa-thread { margin-top: 0; }

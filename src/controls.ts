@@ -87,6 +87,14 @@ function viewportOf(window: Window) {
   const view = window.visualViewport
   return { top: view?.offsetTop ?? 0, left: view?.offsetLeft ?? 0, width: view?.width ?? window.innerWidth, height: view?.height ?? window.innerHeight }
 }
+export function positionMenu(menu: HTMLElement, rect: DOMRect, fallbackHeight = 0) {
+  const view = viewportOf(menu.ownerDocument.defaultView!)
+  const box = menu.getBoundingClientRect(), height = box.height || fallbackHeight
+  menu.style.left = `${Math.max(view.left, Math.min(rect.left, view.left + view.width - box.width))}px`
+  const under = rect.bottom, over = rect.top - height
+  const room = under + height <= view.top + view.height
+  menu.style.top = `${room || over < view.top ? Math.max(view.top, Math.min(under, view.top + view.height - height)) : over}px`
+}
 export const isCoarse = (window: Window) => !!window.matchMedia?.('(pointer: coarse)').matches
 function scaleOf(host: HTMLElement): number {
   const style = getComputedStyle(host)
@@ -292,13 +300,8 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
   let timer: ReturnType<typeof setTimeout> | undefined
   let disposed = false
   const moveMenu = (rect: DOMRect) => {
-    const size = 20 * scaleOf(host), view = visible()
-    const box = menu.getBoundingClientRect(), height = box.height || (Math.min(choices.length, 8) + 1) * size
+    positionMenu(menu, rect, (Math.min(choices.length, 8) + 1) * 20 * scaleOf(host))
     for (const words of Array.from(list.querySelectorAll<HTMLElement>('button > span:not(.aa-icon)'))) words.toggleAttribute('data-cut', words.scrollWidth > words.clientWidth + 1)
-    menu.style.left = `${Math.max(view.left, Math.min(rect.left, view.left + view.width - box.width))}px`
-    const under = rect.bottom, over = rect.top - height
-    const room = under + height <= view.top + view.height
-    menu.style.top = `${room || over < view.top ? Math.max(view.top, Math.min(under, view.top + view.height - height)) : over}px`
   }
   const dismissToolbar = () => { clearTimeout(timer); if (toolbar.contains(document.activeElement)) (document.activeElement as HTMLElement).blur(); toolbar.hidden = true; const selection = editor.selection(); dismissedSelection = selection ? { ...selection } : null }
   const close = () => { if (menu.hidden) return; delete menu.dataset.palette; clearPreview(); menu.hidden = true; slash = null; list.replaceChildren(); menu.replaceChildren(); host.removeAttribute('aria-controls') }

@@ -177,7 +177,7 @@ const harness = {
   get editor() { return editor },
   problems,
   changes: 0,
-  check,
+  check() { check(); layout(); access() },
   start: initial,
   parse: (markdown: string) => parseBlocks(markdown),
   reset(markdown = initial) { editor.destroy(); editor = mount(markdown, host, true); problems.length = 0; harness.start = markdown },

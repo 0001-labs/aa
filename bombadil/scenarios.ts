@@ -4,12 +4,16 @@ import { aa_select, at, compose, expect, key, paste, pick, place, press, press_o
 export type Scenario = { name: string; doc: string; steps: ActionTemplate[]; expect: string };
 
 const lastBlock = "> .aa-block:last-child";
+const diagram = "```diagram\n[Start] @ 0 0\n```";
+const addNote = press_on("aa-diagram-board", '[aria-label="Note (N)"]');
 const comesBack = "aa.undoRedoAll(); const p = aa.problems.find(p => p.kind === 'undo_redo'); return !p || p.detail + ' ' + p.value";
 const is = (value: string) => "return editor.value === " + JSON.stringify(value) + " || editor.value";
 
 export const SCENARIOS: Scenario[] = [
   { name: "typing lands at the caret", doc: "One two", steps: [place(0, 2), typed(" three")], expect: is("One two three") },
   { name: "undo and redo come back: paragraphs", doc: "One\n\nTwo", steps: [at(".aa-block", -1), typed(" more words"), press(13), typed("new line")], expect: comesBack },
+  { name: "undo with a diagram name still open", doc: diagram, steps: [addNote, typed("Draft")], expect: "if (document.activeElement?.shadowRoot?.activeElement?.value !== 'Draft') return 'missing draft'; " + comesBack },
+  { name: "leaving the diagram saves the name", doc: diagram + "\n\nAfter", steps: [addNote, typed("Draft"), at(lastBlock, -1)], expect: "return editor.value.includes('{Draft}') || editor.value" },
   { name: "undo and redo come back: tabs", doc: '<tabs>\n<tab name="A">\nFirst tab\n</tab>\n<tab name="B">\nSecond\n</tab>\n</tabs>', steps: [at("[data-kind=tabs] .aa-block", -1), typed(" more")], expect: comesBack },
   { name: "undo and redo come back: columns", doc: "<columns>\n<column>\nLeft\n</column>\n<column>\nRight\n</column>\n</columns>", steps: [at("[data-kind=columns] .aa-block", -1), typed(" more")], expect: comesBack },
   { name: "undo and redo come back: callout", doc: "> [!💡] Title\n> Body", steps: [at(".aa-block", -1), typed(" more")], expect: comesBack },
