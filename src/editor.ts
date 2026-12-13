@@ -132,7 +132,7 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
   let reordering = options.reordering !== false, placing = options.placing !== false
   let placeholder = options.placeholder ?? ''
   const blockPlaceholder = options.menus === false ? '' : options.blockPlaceholder ?? ''
-  let composing = false
+  let composing: HTMLElement | null = null
   let destroyed = false
   let selected: BlockSelection | null = null
   let plainPaste = false
@@ -585,7 +585,7 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
       blocks: () => blocks,
       atoms,
       selection: readSelection,
-      busy: () => readOnly || composing || destroyed || transactionDepth > 0,
+      busy: () => readOnly || !!composing || destroyed || transactionDepth > 0,
       apply: correctBlock,
       value: () => toMarkdown(blocks),
     }, options.correct!, correcting)
@@ -709,9 +709,13 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
   }
 
   const onInput = (event: Event) => {
+    const target = event.target as HTMLElement
+    if (composing) { composing = target; return }
+    if (!('isComposing' in event && event.isComposing)) readInput(target)
+  }
+  const readInput = (target: HTMLElement) => {
     if (destroyed || readOnly) return
-    if (composing || ('isComposing' in event && event.isComposing)) return
-    const caption = (event.target as HTMLElement).closest?.('.aa-caption') as HTMLElement | null
+    const caption = target.closest<HTMLElement>('.aa-caption')
     if (caption) {
       const atom = caption.closest('.aa-atom') as HTMLElement
       const blockElement = atom.closest('.aa-block') as HTMLElement
@@ -727,7 +731,7 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
       recorded(pos, pos, 'type')
       return
     }
-    const element = (event.target as HTMLElement | null)?.closest?.('.aa-block') as HTMLElement | null
+    const element = target.closest<HTMLElement>('.aa-block')
     if (element && element.parentElement === host) readBack(element)
   }
 
@@ -803,7 +807,7 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     rangeTable = element
   }
   const enter = (selection: Selection2, soft = false) => {
-    if (blocks[selection.focus.block].kind === 'table') {
+    if (selection.anchor.block === selection.focus.block && blocks[selection.focus.block].kind === 'table') {
       const index = selection.focus.block
       const block = blocks[index], rows = tableRows(block.source)
       if (soft) { insert(selection, '<br>'); return }
@@ -1218,12 +1222,15 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     sweep()
   }
 
-  const onCompositionStart = (event: CompositionEvent) => { composing = true; const element = (event.target as HTMLElement | null)?.closest?.('.aa-block') as HTMLElement | null; if (element) delete element.dataset.placeholder }
+  const onCompositionStart = (event: CompositionEvent) => {
+    composing = event.target as HTMLElement
+    const element = composing.closest<HTMLElement>('.aa-block')
+    if (element) delete element.dataset.placeholder
+  }
   const onCompositionEnd = (event: CompositionEvent) => {
-    composing = false
-    if ((event.target as HTMLElement).closest?.('.aa-caption')) { onInput(event); return }
-    const element = (event.target as HTMLElement | null)?.closest?.('.aa-block') as HTMLElement | null
-    if (element && element.parentElement === host) readBack(element)
+    const target = composing ?? event.target as HTMLElement
+    composing = null
+    readInput(target)
     if (pendingDecorations) redecorate(pendingDecorations)
   }
   const onSelectionChange = () => { if (!destroyed && !composing && !settingSelection && document.activeElement?.closest('[data-aa-interactive]') && host.contains(document.activeElement)) applyReveal(null); if (!destroyed && !composing && !settingSelection && !ownControl() && !(window.getSelection()?.anchorNode?.parentElement?.closest('.aa-caption'))) { if (carry) { const at = readSelection(); if (!at || at.focus.offset !== carry.offset || at.anchor.offset !== carry.offset || blocks[at.focus.block] !== carry.block) carry = null } if (holdingAcross(host) && !selected) { const at = readSelection(); if (at && at.anchor.block === at.focus.block) setSelection(at.anchor, at.focus) } applyReveal(); showPlaceholder(); markCells(); host.dispatchEvent(new Event('aa-selectionchange')); correction?.moved() } }

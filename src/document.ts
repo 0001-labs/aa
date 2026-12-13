@@ -7,13 +7,13 @@ export type Pos = { block: number; offset: number }
 export type Change = { blocks: Block[]; caret: Pos; carry?: Carry }
 
 export function fromMarkdown(text: string): Block[] {
-  return parseBlocks(text.replace(/\r\n?/g, '\n').replace(/^\n+|\n+$/g, '')).map(({ start: _start, ...block }) => block)
+  return parseBlocks(text).map(({ start: _start, ...block }) => block)
 }
 
 const EMPTY: Block = { kind: 'paragraph', source: '', prefix: 0 }
 
 function blocksOf(text: string): Block[] {
-  return text.trim() ? fromMarkdown(text) : [EMPTY]
+  return text.trim() ? fromMarkdown(text.replace(/^\n+|\n+$/g, '')) : [EMPTY]
 }
 
 export const toMarkdown = serialize
@@ -108,6 +108,11 @@ function nextMarker(block: Block): string {
 
 export function splitAt(blocks: readonly Block[], pos: Pos, atoms: readonly AtomSyntax[] = DEFAULT_ATOMS): Change {
   const block = blocks[pos.block]
+  if (block.kind === 'table') {
+    const next = [...blocks], after = pos.block + 1
+    if (next[after]?.kind !== 'paragraph') next.splice(after, 0, EMPTY)
+    return { blocks: next, caret: { block: after, offset: 0 } }
+  }
   const source = block.source
   const parted = block.kind === 'quote' ? null : partBlock(block, pos.offset, atoms)
   let head = parted ? parted[0] : source.slice(0, pos.offset)

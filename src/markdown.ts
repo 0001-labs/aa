@@ -143,7 +143,8 @@ function continues(line: string): boolean {
 }
 
 export function parseBlocks(text: string): Placed[] {
-  const lines = text.replace(/\r\n?/g, '\n').split('\n')
+  text = text.replace(/\r\n?/g, '\n')
+  const lines = text.split('\n')
   const starts: number[] = []
   let at = 0
   for (const line of lines) { starts.push(at); at += line.length + 1 }
@@ -191,7 +192,7 @@ export function parseBlocks(text: string): Placed[] {
       } else if (indent) depth = Math.floor(indent / (bullet[2] ? 3 : 2))
       const words = ' '.repeat(itemIndent(line))
       let j = i
-      while (j + 1 < lines.length && lines[j + 1].startsWith(words) && lines[j + 1].trim() && !BULLET.test(lines[j + 1])) j++
+      while (j + 1 < lines.length && lines[j + 1].startsWith(words) && !BULLET.test(lines[j + 1])) j++
       push('bullet', i, j, { prefix: bullet[0].length, indent, depth, checked: bullet[3] === undefined ? undefined : bullet[3] !== ' ', number: bullet[2] ? Number(bullet[2]) : undefined })
       i = j + 1
       continue
@@ -209,7 +210,9 @@ export function parseBlocks(text: string): Placed[] {
     }
     let j = i
     while (j + 1 < lines.length && continues(lines[j + 1])) j++
-    push('paragraph', i, j)
+    let from = i
+    if (blocks.length) while (from > 1 && lines[from - 1] === '' && lines[from - 2] === '') from--
+    push('paragraph', from, j)
     i = j + 1
   }
   if (!blocks.length) blocks.push({ kind: 'paragraph', source: '', prefix: 0, start: 0 })
@@ -218,10 +221,6 @@ export function parseBlocks(text: string): Placed[] {
   const first = blocks[0], last = blocks[blocks.length - 1]
   if (lead && first.kind === 'paragraph') { first.source = lead + first.source; first.start = 0 }
   if (trail && last.kind === 'paragraph') last.source += trail
-  if (last.kind === 'bullet') {
-    const words = '\n' + ' '.repeat(itemIndent(last.source.split('\n')[0]))
-    if (text.endsWith(words) && !last.source.endsWith(words)) last.source += words
-  }
   return blocks
 }
 
