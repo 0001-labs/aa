@@ -111,6 +111,8 @@ One command publishes a new version, with semantic versioning (`scripts/release.
 - `vp run release current` — publishes the version already in `package.json`, for the first release
 - `--dry-run` after any of them goes through every step without publishing
 
+**Release immediately.** When a change is done and its checks pass, commit, push and release it at once, without asking.
+
 Run `vp run release patch --dry-run` from a clean `main` to check, build and pack the proposed version locally. Drop `--dry-run` to commit the version locally and push a tag containing the npm archive and its publish workflow. GitHub Actions publishes that archive through npm trusted publishing. Watch the workflow and confirm the version with `npm view`. Use `current` to retry a failed push of a prepared release. Rerun a failed workflow from GitHub Actions.
 
 ## Git commits
