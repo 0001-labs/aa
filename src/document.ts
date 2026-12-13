@@ -45,6 +45,10 @@ export function replaceRange(blocks: readonly Block[], from: Pos, to: Pos, text:
   if (cells) { const { source, caret } = clearCells(blocks[a.block], a.offset, b.offset, text, atoms); return rewrite(blocks, a.block, a.block, source, caret) }
   if (a.block === b.block && blocks[a.block].kind === 'table' && inOneCell(blocks[a.block].source, a.offset, b.offset)) text = cellSource(text)
   const first = blocks[a.block], last = blocks[b.block]
+  if (text && a.block === b.block && a.offset === b.offset && first.kind !== 'table' && WHOLE.has(first.kind)) {
+    if (!a.offset) return rewrite(blocks, a.block, a.block - 1, text, text.length)
+    if (a.offset === first.source.length && (first.kind !== 'code' || codeClosed(first))) return rewrite(blocks, a.block + 1, a.block, text, text.length)
+  }
   const keepFirst = a.block !== b.block && first.kind === 'table' && a.offset > 0
   const keepLast = a.block !== b.block && last.kind === 'table' && b.offset < last.source.length
   if (keepFirst || keepLast) {
@@ -147,7 +151,7 @@ export function joinWithPrevious(blocks: readonly Block[], index: number, atoms:
   if (previous.kind === 'divider') return replaceRange(blocks, { block: index - 1, offset: 0 }, { block: index, offset: 0 }, '', atoms)
   if (WHOLE.has(current.kind) && !WHOLE.has(previous.kind) && blank(previous)) return { blocks: blocks.filter((_, at) => at !== index - 1), caret: { block: index - 1, offset: 0 } }
   if (WHOLE.has(previous.kind) && !WHOLE.has(current.kind) && blank(current)) return { blocks: blocks.filter((_, at) => at !== index), caret: end }
-  if (WHOLE.has(previous.kind) || WHOLE.has(current.kind)) return { blocks: [...blocks], caret: end }
+  if (WHOLE.has(previous.kind) || WHOLE.has(current.kind)) return null
   const prefix = ['heading', 'bullet', 'quote', 'callout'].includes(blocks[index].kind) ? blocks[index].prefix : 0
   const change = replaceRange(blocks, end, { block: index, offset: prefix }, '', atoms)
   return { ...change, caret: end }
@@ -158,7 +162,7 @@ export function joinWithNext(blocks: readonly Block[], index: number, atoms: rea
   const next = blocks[index + 1]
   if (next.kind === 'divider') return replaceRange(blocks, { block: index, offset: blocks[index].source.length }, { block: index + 1, offset: next.source.length }, '', atoms)
   if (WHOLE.has(next.kind) && !WHOLE.has(blocks[index].kind) && blank(blocks[index])) return { blocks: blocks.filter((_, at) => at !== index), caret: { block: index, offset: 0 } }
-  if (WHOLE.has(next.kind) || WHOLE.has(blocks[index].kind)) return { blocks: [...blocks], caret: { block: index, offset: blocks[index].source.length } }
+  if (WHOLE.has(next.kind) || WHOLE.has(blocks[index].kind)) return null
   const change = joinWithPrevious(blocks, index + 1, atoms)
   return change && { ...change, caret: { block: index, offset: blocks[index].source.length } }
 }

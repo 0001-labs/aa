@@ -70,7 +70,7 @@ Toolbar, slash menu, block selection, block dragging with no handle on Drag's so
 ## Scripts
 
 - Aa is internal at https://aa.0001.dev, without tracking. Retained docs are in the [Consistency editor](https://consistency.site/?open=11GZHK).
-- `vp run build` — type declarations and `dist/aa.js`
+- `vp run build` — rebuild the editor and CLI before running `node bombadil/run.mjs`. Use `regressions` for the editing scenarios, including Backspace at block boundaries.
 - `vp run check` — type check
 
 ## Product expansions
@@ -98,7 +98,7 @@ defineAaEditor()
 
 Aa brings its own styles (`src/styles.ts`): `aa.css` with its fonts and the Design system 1 sheets it imports is built into `aa.js` (`?inline`, with `cssTarget` keeping `light-dark()`), and the first editor in a document or shadow root puts it first in the head or that root, before it draws. A product imports nothing beside the script, as with a Design system 1 component. A page that imports `aa.css` itself keeps it and gets no second copy (`--aa-sheet` on `:root` says it is there); one whose Content Security Policy allows no inline style or `data:` fonts must. The fonts ride as data in the script, so they cost every product about 70 kB gzipped whether or not it shows code.
 
-Products copy the built editor with Sync 1 (`/Users/joachim/0001/Sync 1`): `"Aa": { "build": { "to": "client/vendor/aa", "entries": ["diagram"] } }` in their `sync.json`, then `sync1`, which builds Aa first (`sync.exports.mjs`; `entries` takes collaboration and diagram, which brings diagram-language (the language alone, for a page or a server that only reads diagrams) and marker). Design system 1's rarely-needed icons are `aa-icons-extra.js` beside `aa.js`, loaded the first time a page asks for one, so nobody carries them for nothing. Aa takes Design system 1 from npm: `@0001-labs/design-system-1` is pinned at an exact version in `devDependencies`, its components, icons and scaling are imported by package specifier (`@0001-labs/design-system-1/ds1/…`) and bundled into `aa.js`, so Aa's public API does not change; `lit` is bundled too, and `yjs`, which `collaboration.js` imports, is the only runtime package. Move the pin with `vp add -w -D --save-exact @0001-labs/design-system-1@<version>` and rebuild; `pnpm-workspace.yaml` exempts `@0001-labs/*` from the release-age hold. `scripts/ds1-sheets.mjs` (run by `prepare` and `build`) copies the two sheets `aa.css` imports into `src/ds1`, and the stylesheets the playground and the documentation link by URL (`/ds1/one.css`, `/ds1/prose.css`, with their faces) into `public/ds1`; both folders are git-ignored. The licensed GT faces come from the hosted `https://designsystem1.com/ds1/licensed/v1/fonts.css`, linked by the docs head. The documentation kit resolves `@ds1/` to the package's `dist` (`ds1` in `website/docs.config.ts`). Drag's sortable and grid engines still come from Drag (`src/vendor/drag`, never edited here: change Drag, commit, then `sync1`); only `documentation` and Drag remain in `sync.json`. On npm it is `@0001-labs/aa`: `vp add @0001-labs/aa`.
+Products install an exact release of `@0001-labs/aa` from npm. Aa takes Drag and Design system 1 from npm, too. Only documentation uses Sync 1.
 
 ## Releasing to npm
 
