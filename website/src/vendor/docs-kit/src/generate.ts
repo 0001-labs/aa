@@ -27,7 +27,7 @@ export async function loadSite(root: string): Promise<SiteConfig> {
 function docEntries(root: string, config: SiteConfig): Map<string, DocEntry> {
   const dir = resolve(root, config.docsDir ?? 'src/content/docs');
   const docs = new Map<string, DocEntry>();
-  for (const file of walk(dir).filter(f => /\.(md|mdx)$/.test(f)).sort()) {
+  for (const file of walk(dir).filter(f => f.endsWith('.md')).sort()) {
     const id = docId(relative(dir, file));
     if (config.includeDoc && !config.includeDoc(id)) continue;
     docs.set(id, { id, file, data: splitFrontmatter(readFileSync(file, 'utf8')).data });

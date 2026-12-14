@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { cidOf } from './css-scope';
 
@@ -11,7 +12,7 @@ export const scopeKey = (path: string) => {
 export const scopeId = (path: string) => cidOf(scopeKey(path.replace(/\?.*$/, '')));
 
 export function assets(moduleUrl: string, files: { scripts?: string[]; styles?: string[]; scoped?: string }): ComponentAssets {
-  const resolve = (file: string) => fileURLToPath(new URL(file, moduleUrl));
+  const resolve = (file: string) => /^[./]/.test(file) ? fileURLToPath(new URL(file, moduleUrl)) : createRequire(moduleUrl).resolve(file);
   const scoped = files.scoped ? resolve(files.scoped) : null;
   return {
     scripts: (files.scripts ?? []).map(resolve),

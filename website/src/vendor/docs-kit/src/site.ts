@@ -1,4 +1,4 @@
-import type { CompileOptions } from '@mdx-js/mdx';
+import type { PluggableList } from 'unified';
 import type { InlineConfig } from 'vite';
 
 export type SidebarConfigItem = { label: string; link?: string; slug?: string; items?: SidebarConfigItem[]; collapsed?: boolean; attrs?: Record<string, string> };
@@ -16,8 +16,9 @@ export type SiteConfig = {
   sidebar: SidebarConfigItem[];
   redirects?: Record<string, string>;
   sitemap?: false | { filter?: (url: string) => boolean };
-  remarkPlugins?: CompileOptions['remarkPlugins'];
-  rehypePlugins?: CompileOptions['rehypePlugins'];
+  components?: Record<string, string>;
+  remarkPlugins?: PluggableList;
+  rehypePlugins?: PluggableList;
   docPage: string;
   ds1: string;
   social?: { label: string; href: string; icon?: string }[];
@@ -65,7 +66,7 @@ export type DocRoute = {
 };
 
 export const docId = (relativeFile: string) => relativeFile
-  .replace(/\.(md|mdx)$/, '')
+  .replace(/\.md$/, '')
   .split('/')
   .map(part => part.toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu, '-'))
   .join('/')

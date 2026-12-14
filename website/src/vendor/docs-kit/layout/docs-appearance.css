@@ -6,36 +6,32 @@
 }
 
 :root {
-  --docs-code-paper: light-dark(var(--ds-palette-slate-100, var(--one-slate-100)), var(--ds-palette-slate-900, var(--one-slate-900)));
-  --docs-code-ink: light-dark(var(--ds-palette-slate-900, var(--one-slate-900)), var(--ds-palette-slate-200, var(--one-slate-200)));
-  --docs-code-tag: light-dark(var(--ds-palette-metal-700, var(--one-metal-700)), var(--ds-palette-metal-400, var(--one-metal-400)));
-  --docs-code-keyword: light-dark(var(--ds-palette-sharp-700, var(--one-sharp-700)), var(--ds-palette-sharp-300, var(--one-sharp-300)));
-  --docs-code-string: light-dark(var(--ds-palette-sand-800, var(--one-sand-800)), var(--ds-palette-sand-400, var(--one-sand-400)));
-  --docs-code-number: light-dark(var(--ds-palette-spinel-700, var(--one-spinel-700)), var(--ds-palette-spinel-400, var(--one-spinel-400)));
-  --docs-code-comment: light-dark(var(--ds-palette-slate-600, var(--one-slate-600)), var(--ds-palette-slate-400, var(--one-slate-400)));
-  --docs-code-mono: Inconsolata, var(--docs-font-mono, ui-monospace), monospace;
+  --docs-code-paper: light-dark(var(--ds-palette-slate-100), var(--ds-palette-slate-900));
+  --docs-code-ink: light-dark(var(--ds-palette-slate-900), var(--ds-palette-slate-200));
+  --docs-code-tag: light-dark(var(--ds-palette-metal-700), var(--ds-palette-metal-400));
+  --docs-code-keyword: light-dark(var(--ds-palette-sharp-700), var(--ds-palette-sharp-300));
+  --docs-code-string: light-dark(var(--ds-palette-sand-800), var(--ds-palette-sand-400));
+  --docs-code-number: light-dark(var(--ds-palette-spinel-700), var(--ds-palette-spinel-400));
+  --docs-code-comment: light-dark(var(--ds-palette-slate-600), var(--ds-palette-slate-400));
+  --docs-code-mono: "Inter Arrows", Inconsolata, var(--docs-font-mono, ui-monospace), monospace;
   --docs-content-width: calc(36 * var(--ds-unit));
   --docs-header-height: calc(2 * var(--ds-unit));
   --docs-pane-height: calc(100dvh - var(--docs-header-height));
   --docs-grid-remainder: mod(var(--docs-pane-height), var(--ds-unit));
   --docs-prose-baseline-offset: calc((var(--ds-unit) - var(--ds-type-lineheight-default)) / 2);
 
-  --docs-accent: #667eea;
-  --docs-accent-low: rgba(102, 126, 234, 0.15);
-  --docs-accent-high: #5568d3;
-
-  --ds1-docs-header-bg: light-dark(var(--ds-white, var(--white)), var(--ds-slate-dark, var(--slate-dark)));
+  --ds1-docs-header-bg: light-dark(var(--ds-white), var(--ds-slate-dark));
   --ds1-docs-header-border: light-dark(#e0e0e0, #000000);
   --ds1-docs-header-text: light-dark(#2a2a2a, #f1f1f1);
   --ds1-docs-header-text-secondary: light-dark(#666666, #cdcdcd);
-  --ds1-docs-accent-green: var(--ds-yellow, var(--yellow));
+  --ds1-docs-accent-green: var(--ds-yellow);
   --ds1-docs-sidebar-bg: light-dark(#fafafa, #1f1f1f);
   --ds1-docs-content-bg: light-dark(#ffffff, #171717);
   --ds1-docs-search-bg: light-dark(#f0f0f0, #171717);
   --ds1-docs-divider: light-dark(#e0e0e0, #000000);
 }
 
-.docs-app, .docs-layout { --ds-app-paper: var(--ds-background, var(--background)); }
+.docs-app, .docs-layout { --ds-app-paper: var(--ds-background); }
 :is(.docs-app, .docs-layout) > [slot="brand"] { padding-inline: 0; }
 .docs-resize-rail:is(:hover, [data-active]) { --docs-divider-ink: var(--ds-text-color); }
 
@@ -46,31 +42,6 @@
   }
 }
 
-[data-theme="dark"] {
-  --docs-accent: #8b9cf5;
-  --docs-accent-low: rgba(139, 156, 245, 0.2);
-}
-
-
-a {
-  transition: color 0.2s ease;
-}
-
-a:hover {
-  color: var(--docs-accent-high);
-}
-
-.card {
-  transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease;
-}
-
-.card:hover {
-  transform: translateY(calc(-2px * var(--ds-sf, var(--sf, 1))));
-  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.2);
-}
-
 h1,
 h2,
 h3,
@@ -78,7 +49,7 @@ h4,
 h5,
 h6 {
   color: var(--ds1-docs-header-text);
-  font-family: var(--ds-typeface-regular, var(--typeface-regular));
+  font-family: var(--ds-typeface-regular);
 }
 
 :is(.main-pane, .docs-article) {
@@ -99,14 +70,6 @@ h6 {
   [aria-label="Main"] {
     padding: 1rem;
   }
-}
-
-.sl-link-button {
-  transition: all 0.2s ease;
-}
-
-.sl-link-button:hover {
-  transform: translateY(-1px);
 }
 
 .content-panel {
@@ -164,11 +127,11 @@ body.sidebar-open {
   --grid: var(--ds-unit);
   --docs-type: var(--ds-type-size-default);
   --docs-type-small: var(--ds-type-size-small);
-  --docs-type-heading: calc(15px * var(--ds-sf, var(--sf, 1)));
-  --docs-type-title-2: calc(17px * var(--ds-sf, var(--sf, 1)));
-  --docs-type-title-1: calc(20px * var(--ds-sf, var(--sf, 1)));
-  --docs-tracking: calc(-0.28px * var(--ds-sf, var(--sf, 1)));
-  --docs-text-code: calc(var(--ds-code-text-size, 13px) * var(--ds-sf, var(--sf, 1)));
+  --docs-type-heading: calc(15px * var(--ds-sf, 1));
+  --docs-type-title-2: calc(17px * var(--ds-sf, 1));
+  --docs-type-title-1: calc(20px * var(--ds-sf, 1));
+  --docs-tracking: calc(-0.28px * var(--ds-sf, 1));
+  --docs-text-code: calc(var(--ds-code-text-size, 13px) * var(--ds-sf, 1));
 }
 
 .main-pane,
@@ -184,7 +147,7 @@ body.sidebar-open {
 .markdown-content .heading-wrapper {
   display: flex;
   align-items: flex-start;
-  gap: calc(10px * var(--ds-sf, var(--sf, 1)));
+  gap: calc(10px * var(--ds-sf, 1));
   font-size: var(--docs-type);
   line-height: var(--grid);
 }
@@ -193,7 +156,7 @@ body.sidebar-open {
 
 .code-block {
   --docs-code-pad-x: var(--grid);
-  --docs-code-radius: calc(4px * var(--ds-sf, var(--sf, 1)));
+  --docs-code-radius: calc(4px * var(--ds-sf, 1));
   margin: var(--grid) 0;
   font-size: var(--docs-type);
   line-height: var(--grid);
@@ -220,23 +183,23 @@ body.sidebar-open {
 .main-pane footer .pagination-links { gap: var(--grid); }
 .main-pane footer .pagination-links a {
   align-items: flex-end;
-  gap: calc(4px * var(--ds-sf, var(--sf)));
-  padding: 0 var(--ds-row-padding, calc(4px * var(--ds-sf, var(--sf))));
+  gap: calc(4px * var(--ds-sf));
+  padding: 0 var(--ds-row-padding, calc(4px * var(--ds-sf)));
   border: 0;
   border-radius: 0;
   box-shadow: none;
   color: var(--ds-text-color-muted);
-  font-family: var(--ds-typeface-regular, var(--typeface-regular));
+  font-family: var(--ds-typeface-regular);
   font-size: var(--ds-type-size-default);
   line-height: var(--ds-type-lineheight-default);
   transition: none;
 }
 .main-pane footer .pagination-links a > span {
-  padding-top: calc(4px * var(--ds-sf, var(--sf)));
+  padding-top: calc(4px * var(--ds-sf));
 }
 .main-pane footer .pagination-links .link-title {
   display: inline-block;
-  padding-top: calc(4px * var(--ds-sf, var(--sf)));
+  padding-top: calc(4px * var(--ds-sf));
   color: var(--ds-text-color);
   font-size: var(--ds-type-size-default);
   line-height: var(--ds-type-lineheight-default);
@@ -249,18 +212,13 @@ body.sidebar-open {
 .main-pane footer .pagination-links a:hover { background: var(--ds-row-fill-hover); }
 .main-pane footer .pagination-links a:active { background: var(--ds-row-fill-press); }
 .main-pane footer .pagination-links a:focus-visible {
-  outline: calc(2px * var(--ds-sf, var(--sf))) solid var(--ds-text-color);
-  outline-offset: calc(-2px * var(--ds-sf, var(--sf)));
+  outline: calc(2px * var(--ds-sf)) solid var(--ds-text-color);
+  outline-offset: calc(-2px * var(--ds-sf));
 }
 
 .docs-navigation, .docs-sidebar { box-sizing: border-box; padding-block-start: calc(var(--ds-unit) / 2); }
 .right-sidebar-panel, .docs-toc { padding: var(--ds-unit) var(--ds-unit) 0; }
 
-.markdown-content table {
-  display: table;
-  width: 100%;
-  overflow: visible;
-}
 .markdown-content :is(th, td) {
   border: 0;
   overflow-wrap: anywhere;
@@ -275,13 +233,6 @@ body.sidebar-open {
   overflow-wrap: normal;
   hyphens: manual;
 }
-.code-block pre {
-  overflow: visible;
-}
-@media (max-width: 600px) {
-  .markdown-content table { table-layout: fixed; }
-}
-html:root { }
 
 .markdown-content .topic-table a { text-decoration: none; }
 
@@ -320,13 +271,12 @@ html:root { }
 [data-ds-prose] > .ds-table-scroll { margin-block: var(--ds-unit); }
 [data-ds-prose] table[data-ds-column-resize] {
   display: table;
+  width: 100%;
   max-width: none;
   overflow: visible;
 }
-[data-ds-prose] table[data-ds-column-resize] :is(th, td) { overflow-wrap: anywhere; }
 
 [data-ds-prose] :is(:not(pre) > code, kbd, samp):not(:where([data-ds-not-prose] *, .not-content *)) {
-  font-size: var(--docs-text-code);
   line-height: 0;
 }
 

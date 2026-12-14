@@ -1,4 +1,7 @@
-import { compile } from '@mdx-js/mdx';
+import { unified } from 'unified';
+import remarkParse from 'remark-parse';
+import remarkRehype from 'remark-rehype';
+import { toHtml } from 'hast-util-to-html';
 import GithubSlugger from 'github-slugger';
 import { fromHtml } from 'hast-util-from-html';
 import { toString } from 'hast-util-to-string';
@@ -87,7 +90,7 @@ function rehypeCode() {
           ...(title ? [{ type: 'element', tagName: 'figcaption', properties: { className: ['header'] }, children: [{ type: 'element', tagName: 'span', properties: { className: ['title'] }, children: [{ type: 'text', value: title }] }] }]
             : /^(?:sh|bash|shell|zsh|shellscript|powershell|ps1|console)$/.test(lang) ? [{ type: 'element', tagName: 'figcaption', properties: { className: ['sr-only'] }, children: [{ type: 'text', value: 'Terminal window' }] }] : []),
           pre,
-          { type: 'element', tagName: 'button', properties: { type: 'button', className: ['code-copy'], dataCode: source, title: 'Copy to clipboard', ariaLabel: 'Copy to clipboard' }, children: [] }] }],
+          { type: 'element', tagName: 'button', properties: { type: 'button', className: ['code-copy'], title: 'Copy to clipboard', ariaLabel: 'Copy to clipboard' }, children: [] }] }],
       });
     }
   };
@@ -98,22 +101,38 @@ export function markdownPlugin(config: SiteConfig): Plugin {
     name: 'docs-kit:markdown',
     enforce: 'pre',
     async transform(source, id) {
-      if (!/\.(md|mdx)$/.test(id)) return;
+      if (!id.endsWith('.md')) return;
       const { data, body } = splitFrontmatter(source);
       const headings: Heading[] = [];
-      const compiled = await compile({ value: body, path: id }, {
-        format: id.endsWith('.mdx') ? 'mdx' : 'md',
-        jsxImportSource: KIT,
-        elementAttributeNameCase: 'html',
-        stylePropertyNameCase: 'css',
-        development: false,
-        remarkPlugins: [remarkGfm, remarkSmartypants, ...(config.remarkPlugins ?? [])],
-        rehypePlugins: [rehypeHeadings(headings), ...(id.endsWith('.md') ? [[rehypeRaw, { passThrough: ['mdxjsEsm', 'mdxJsxFlowElement', 'mdxJsxTextElement', 'mdxFlowExpression', 'mdxTextExpression'] }]] as any : []), rehypeCode, ...(config.rehypePlugins ?? [])],
+      const parser = unified().use(remarkParse).use(remarkGfm).use(remarkSmartypants)
+        .use(config.remarkPlugins ?? [])
+        .use(remarkRehype, { allowDangerousHtml: true })
+        .use(rehypeHeadings(headings)).use(rehypeRaw).use(rehypeCode)
+        .use(config.rehypePlugins ?? []);
+      const file = { value: body, path: id };
+      const tree = await parser.run(parser.parse(file), file);
+      const imports = new Map<string, string>();
+      const examples: string[] = [];
+      visit(tree, 'element', node => {
+        const path = config.components?.[node.tagName];
+        if (!path) return;
+        if (node.children.length) throw Error(`Expected an empty ${node.tagName} in ${id}`);
+        const name = imports.get(path) ?? 'Component' + imports.size;
+        imports.set(path, name);
+        const props = Object.fromEntries(Object.entries(node.properties).map(([key, value]) => [key, value === '' ? true : value]));
+        const index = examples.push(`jsx(${name}, ${JSON.stringify(props)})`) - 1;
+        Object.assign(node, { type: 'comment', value: 'docs-kit:' + index });
       });
-      return {
-        code: `${String(compiled)}\nexport const frontmatter = ${JSON.stringify(data)};\nexport const headings = ${JSON.stringify(headings)};\n`,
-        map: null,
-      };
+      const parts = toHtml(tree, { characterReferences: { useNamedReferences: true } }).split(/<!--docs-kit:(\d+)-->/);
+      const children = parts.map((part, i) => i % 2 ? examples[Number(part)] : `raw(${JSON.stringify(part)})`);
+      const code = [
+        `import { jsx, raw } from '${KIT}/jsx-runtime';`,
+        ...Array.from(imports, ([path, name]) => `import ${name} from ${JSON.stringify(path)};`),
+        `export const frontmatter = ${JSON.stringify(data)};`,
+        `export const headings = ${JSON.stringify(headings)};`,
+        `export default function Content() { return [${children.join(',')}]; }`,
+      ].join('\n');
+      return { code, map: null };
     },
   };
 }

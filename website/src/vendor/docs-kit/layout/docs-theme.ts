@@ -1,5 +1,5 @@
-function applyDocsTheme() {
-  let timer: ReturnType<typeof setTimeout>;
+export const docsTheme = `(() => {
+  let timer;
   function update() {
     const now = new Date();
     const light = now.getHours() >= 7 && now.getHours() < 19;
@@ -18,6 +18,4 @@ function applyDocsTheme() {
   update();
   window.addEventListener('focus', update);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) update(); });
-}
-
-export const docsTheme = `(${applyDocsTheme.toString()})();`;
+})();`;

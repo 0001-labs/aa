@@ -66,12 +66,12 @@ export const ContentPanel: Component = ctx => <div class="content-panel"><div cl
 
 export const Header: Component = ctx => <a slot="brand" class="ds-button" href="/">{(ctx.locals.route as DocRoute).siteTitle}</a>;
 
-export default function DocPage(ctx: Ctx<{ components?: DocComponents }>) {
+export default function DocPage(ctx: Ctx<{ components?: DocComponents; systemTheme?: boolean }>) {
   ctx.use(files);
   const route: DocRoute = ctx.locals.route;
   const c = { Head, Header, Sidebar, PageFrame: Frame, TwoColumnContent: Columns, MarkdownContent, PageTitle, TableOfContents, Footer, ...ctx.props.components };
   return <html data-ds-grid-presses="4" lang={route.lang} dir={route.dir} data-has-toc={Boolean(route.toc)} data-has-sidebar={route.hasSidebar}>
-    <head><script set:html={docsTheme} /><c.Head /></head>
+    <head>{!ctx.props.systemTheme && <script set:html={docsTheme} />}<c.Head /></head>
     <body>
       <a href="#_top" class="skip-link">Skip to content</a>
       <c.PageFrame>
