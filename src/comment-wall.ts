@@ -60,7 +60,10 @@ export function createCommentWall(host: HTMLElement, options: CommentWallOptions
   })
   editors.add(draft)
   send.disabled = true
-  const detachMentions = createMentionMenu(draft, () => people().map(person => ({ label: person.name, text: `@${person.name}`, kind: 'person' as const, colour: person.colour })))
+  const personMark = (person: CommentPerson) => store.renderAvatar?.(person) ?? avatar(person)
+  const detachMentions = createMentionMenu(draft, () => people().map(person => ({
+    label: person.name, text: `@${person.name}`, kind: 'person' as const, colour: person.colour, renderAvatar: () => personMark(person),
+  })))
   cleanups.push(detachMentions)
 
   const post = async () => {
@@ -75,8 +78,6 @@ export function createCommentWall(host: HTMLElement, options: CommentWallOptions
     }
   }
   composer.addEventListener('submit', event => { event.preventDefault(); void post() })
-
-  const personMark = (person: CommentPerson) => store.renderAvatar?.(person) ?? avatar(person)
 
   const body = (comment: Comment, editable: boolean): { node: HTMLElement; editor: Editor } => {
     const node = el('div', 'aa-wall-body')

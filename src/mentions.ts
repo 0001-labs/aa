@@ -3,7 +3,7 @@ import { mentionQuery } from './comments'
 import { avatar } from './comments-view'
 import { word } from './words'
 
-export type MentionChoice = { label: string; text: string; detail?: string; kind?: 'person' | 'tag'; colour?: string; keywords?: readonly string[] }
+export type MentionChoice = { label: string; text: string; detail?: string; kind?: 'person' | 'tag'; colour?: string; renderAvatar?: () => HTMLElement; keywords?: readonly string[] }
 export type MentionMenuOptions = { label?: string; limit?: number }
 
 const fold = (text: string) => text.normalize('NFKD').replace(/\p{M}/gu, '').toLocaleLowerCase()
@@ -72,7 +72,12 @@ export function createMentionMenu(editor: Editor, choices: () => readonly Mentio
     button.setAttribute('role', 'option'); button.dataset.kind = choice.kind ?? 'text'
     button.setAttribute('aria-label', choice.detail ? `${choice.label}, ${choice.detail}` : choice.label)
     const label = doc.createElement('span'); label.className = 'aa-mention-label'; label.textContent = choice.label
-    if (choice.kind === 'person') button.append(avatar({ id: choice.label, name: choice.label, colour: choice.colour }))
+    if (choice.kind === 'person') {
+      const mark = choice.renderAvatar?.() ?? avatar({ id: choice.label, name: choice.label, colour: choice.colour })
+      mark.classList.add('aa-comment-avatar')
+      mark.setAttribute('aria-hidden', 'true')
+      button.append(mark)
+    }
     button.append(label)
     if (choice.detail) {
       const detail = doc.createElement('span'); detail.className = 'aa-mention-detail'; detail.textContent = choice.detail
@@ -92,7 +97,7 @@ export function createMentionMenu(editor: Editor, choices: () => readonly Mentio
     menu.style.top = `${below + box.height <= height - margin ? below : Math.max(margin, rect.top - gap - box.height)}px`
     for (const detail of menu.querySelectorAll<HTMLElement>('.aa-mention-detail')) detail.toggleAttribute('data-cut', detail.scrollWidth > detail.clientWidth + 0.5)
   }
-  const same = (next: readonly MentionChoice[]) => next.length === shown.length && next.every((choice, index) => choice.text === shown[index].text && choice.label === shown[index].label && choice.detail === shown[index].detail)
+  const same = (next: readonly MentionChoice[]) => next.length === shown.length && next.every((choice, index) => choice.text === shown[index].text && choice.label === shown[index].label && choice.detail === shown[index].detail && choice.colour === shown[index].colour)
   const refresh = () => {
     const selection = editor.selection(), block = editor.activeBlock()
     if (composing || editor.readOnly || !selection || selection.start !== selection.end || !block ||

@@ -268,9 +268,9 @@ a.aa-link { text-decoration-line: underline; text-decoration-thickness: 1px; tex
 .aa-menu button[data-command="close"] kbd { order: 2; font: inherit; color: color-mix(in srgb, var(--aa-menu-ink) 60%, var(--aa-menu-fill)); }
 .aa-menu button[data-command="count"] { font-size: var(--ds-type-size-small, calc(10px * var(--aa-sf))); }
 .aa-menu button .aa-icon { order: 2; }
-.aa-menu button > span:not(.aa-icon) { order: 1; flex: 1; min-width: 0; overflow: hidden; }
-.aa-menu button > span:not(.aa-icon)[data-cut] { mask-image: linear-gradient(to right, black calc(100% - var(--aa-square)), transparent 100%); }
-.aa-menu button > span:is(.aa-avatar, .aa-comment-avatar) { order: 0; flex: 0 0 auto; }
+.aa-menu button > span:not(.aa-icon, .aa-comment-avatar) { order: 1; flex: 1; min-width: 0; overflow: hidden; }
+.aa-menu button > span:not(.aa-icon, .aa-comment-avatar)[data-cut] { mask-image: linear-gradient(to right, black calc(100% - var(--aa-square)), transparent 100%); }
+.aa-menu button > .aa-comment-avatar { order: 0; flex: 0 0 auto; }
 .aa-menu-empty { display: block; height: calc(var(--aa-square) - 1px); padding: calc(3px * var(--aa-sf)) calc(4px * var(--aa-sf)) 0; box-sizing: border-box; background: var(--aa-menu-fill); }
 dialog.aa-sheet {
   --aa-sf: var(--ds-sf, 1);
@@ -690,7 +690,7 @@ button.aa-thread-head:focus-visible { outline: 2px solid var(--ds-focus-ring, #5
 }
 .aa-comments-people button { justify-content: flex-start; }
 .aa-menu.aa-mentions { inset: auto; width: min(calc(18 * var(--aa-square)), calc(100vw - 2 * var(--aa-square))); margin: 0; padding: 0; }
-.aa-menu.aa-mentions button { justify-content: flex-start; }
+.aa-menu.aa-mentions button { height: var(--aa-square); justify-content: flex-start; }
 @media (hover: hover) { .aa-menu.aa-mentions button:hover:not([data-current]) { background: var(--aa-menu-fill); } }
 .aa-menu.aa-mentions button > .aa-mention-label { order: 0; flex: 0 0 auto; overflow: visible; }
 .aa-menu.aa-mentions button[data-kind="tag"] > .aa-mention-label { padding: 0 calc(4px * var(--aa-sf)); border-radius: var(--ds-radius, calc(4px * var(--aa-sf))); background: var(--aa-mention-tag, var(--ds-fill, light-dark(#e6e6e6, #3c3c3c))); }
