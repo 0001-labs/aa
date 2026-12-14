@@ -33,9 +33,9 @@ const prompt: EditorOptions['prompt'] = async said => { await new Promise(done =
 const correct: EditorOptions['correct'] = async text => text
 
 function note(kind: string, detail: string, value = '') {
-  detail = detail.toWellFormed(); value = value.toWellFormed()
+  detail = detail.slice(0, 400).toWellFormed()
   if (problems.length >= 30 || problems.some(problem => problem.kind === kind && problem.detail === detail)) return
-  problems.push({ kind, detail: detail.slice(0, 400), value: value.slice(0, 600) })
+  problems.push({ kind, detail, value: value.slice(0, 600).toWellFormed() })
 }
 
 const solid = (root: Element) => [...root.querySelectorAll<HTMLElement>(':scope > .aa-block')].filter(block => !(block.dataset.kind === 'paragraph' && !block.textContent))
@@ -45,8 +45,13 @@ const loose = (markdown: string) => markdown.replace(/^\n+|\n+$/g, '').replace(/
 function check() {
   const value = editor.value
   const blocks = parseBlocks(value)
-  const again = serialize(blocks)
-  if (loose(again) !== loose(value)) note('roundtrip', 'serialize(parseBlocks(value)) differs', JSON.stringify({ value, again }))
+  const before = loose(value), after = loose(serialize(blocks))
+  if (before !== after) {
+    let at = 0
+    while (before[at] === after[at]) at++
+    const near = (text: string) => text.slice(Math.max(0, at - 64), at + 64)
+    note('roundtrip', 'serialize(parseBlocks(value)) differs', JSON.stringify({ at, value: near(before), again: near(after) }))
+  }
   if (!value.isWellFormed()) note('half_character', 'the Markdown holds half of a character (a lone surrogate)', JSON.stringify(value.toWellFormed()))
   const elements = solid(editor.element)
   const written = blocks.filter(block => !(block.kind === 'paragraph' && !block.source.trim()) && !block.source.startsWith('```aa-comments'))
@@ -65,8 +70,8 @@ function check() {
   const chosen = document.getSelection()?.rangeCount ? document.getSelection()!.getRangeAt(0) : null
   live.forEach((text, index) => {
     if (fresh[index] === undefined || text === fresh[index]) return
-    if (elements[index]?.contains(document.activeElement) || (chosen && elements[index] && chosen.intersectsNode(elements[index])) || blocks[index]?.kind === 'tabs' || blocks[index]?.kind === 'toc') return
-    note('drawn_as_read', 'block ' + index + ' shows something else than the same Markdown drawn afresh', JSON.stringify({ live: text, fresh: fresh[index], source: blocks[index]?.source }))
+    if (elements[index]?.contains(document.activeElement) || (chosen && elements[index] && chosen.intersectsNode(elements[index])) || written[index]?.kind === 'tabs' || written[index]?.kind === 'toc') return
+    note('drawn_as_read', 'block ' + index + ' shows something else than the same Markdown drawn afresh', JSON.stringify({ live: text, fresh: fresh[index], reveal: elements[index]?.dataset.reveal, source: written[index]?.source }))
   })
 }
 

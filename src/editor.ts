@@ -182,7 +182,12 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
       stop?.()
     }
   }
+  const revealed = new Set<HTMLElement>()
+  const trackReveal = (element: HTMLElement, reveal: Reveal) => {
+    if (reveal) revealed.add(element); else revealed.delete(element)
+  }
   const draw = (element: HTMLElement, block: Block, reveal: Reveal) => {
+    trackReveal(element, reveal)
     element.dataset.readonly = String(readOnly)
     renderBlock(element, block, reveal, atoms, drawAtom, decorationsFor(block))
   }
@@ -363,13 +368,12 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
   }
 
   const revealFor = (index: number, selection: Selection2 | null): Reveal => {
-    if (!selection) return null
+    if (!selection || selected) return null
     const [a, b] = order(selection.anchor, selection.focus)
     if (index < a.block || index > b.block) return null
     return { from: index === a.block ? a.offset : 0, to: index === b.block ? b.offset : blocks[index].source.length }
   }
 
-  const revealed = new Set<HTMLElement>()
   const applyReveal = (selection?: Selection2 | null) => {
     if (selection === undefined) selection = readSelection()
     if (composing) return
@@ -377,8 +381,11 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     let changed = false
     const refresh = (index: number) => {
       const element = els[index], block = blocks[index], reveal = revealFor(index, selection)
-      if (reveal) revealed.add(element); else revealed.delete(element)
-      if (element.dataset.reveal === revealKey(block, reveal, atoms)) { if (element.hasAttribute('data-active') !== !!reveal) element.toggleAttribute('data-active', !!reveal); return }
+      if (element.dataset.reveal === revealKey(block, reveal, atoms)) {
+        trackReveal(element, reveal)
+        if (element.hasAttribute('data-active') !== !!reveal) element.toggleAttribute('data-active', !!reveal)
+        return
+      }
       draw(element, block, reveal)
       changed = true
     }
@@ -387,7 +394,7 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     for (const element of [...revealed]) {
       const index = els.indexOf(element)
       if (index < 0) revealed.delete(element)
-      else if ((index < first || index > last) && !element.contains(document.activeElement)) refresh(index)
+      else if ((index < first || index > last) && (selection || !element.contains(document.activeElement))) refresh(index)
     }
     for (let index = first; index <= last; index++) refresh(index)
     if (changed) {

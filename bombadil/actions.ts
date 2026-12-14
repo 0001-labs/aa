@@ -17,7 +17,7 @@ export const page = extract(state => {
     problems: (harness?.problems ?? []).map(problem => problem.kind + ": " + problem.detail + (problem.value ? " || " + problem.value : "")),
     editing: !!active?.closest?.("#editor"),
     blocks: state.document.querySelectorAll("#editor .aa-block").length,
-    value: harness?.editor.value.slice(0, 2000) ?? "",
+    value: harness?.editor.value.slice(0, 2000).toWellFormed() ?? "",
     log: (state.window as unknown as { aaLog?: string[] }).aaLog ?? [],
     done: !!(state.window as unknown as { aaDone?: boolean }).aaDone,
   };

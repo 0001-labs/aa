@@ -174,6 +174,11 @@ export function parseBlocks(text: string): Placed[] {
     if (TABS_OPEN.test(line)) { fenced('tabs', each => TABS_CLOSE.test(each)); continue }
     const fence = FENCE.exec(line)
     if (fence) { fenced('code', each => closesFence(each, fence[1])); continue }
+    if (!line && (!i || lines[i - 1] === '') && (i + 1 === lines.length || lines[i + 1] === '')) {
+      push('paragraph', i, i)
+      i += 2
+      continue
+    }
     if (!line.trim()) { i++; continue }
     if (DIVIDER.test(line)) { push('divider', i, i, { prefix: line.length }); i++; continue }
     const heading = HEADING.exec(line)
@@ -186,8 +191,11 @@ export function parseBlocks(text: string): Placed[] {
       if (indent && previous?.kind === 'bullet') {
         if (indent > (previous.indent ?? 0)) depth = (previous.depth ?? 0) + 1
         else {
-          const sibling = [...blocks].reverse().find(b => b.kind === 'bullet' && (b.indent ?? 0) <= indent)
-          depth = sibling?.depth ?? 1
+          depth = 1
+          for (let k = blocks.length - 1; k >= 0; k--) {
+            const sibling = blocks[k]
+            if (sibling.kind === 'bullet' && (sibling.indent ?? 0) <= indent) { depth = sibling.depth ?? 1; break }
+          }
         }
       } else if (indent) depth = Math.floor(indent / (bullet[2] ? 3 : 2))
       const words = ' '.repeat(itemIndent(line))
@@ -210,17 +218,14 @@ export function parseBlocks(text: string): Placed[] {
     }
     let j = i
     while (j + 1 < lines.length && continues(lines[j + 1])) j++
-    let from = i
-    if (blocks.length) while (from > 1 && lines[from - 1] === '' && lines[from - 2] === '') from--
-    push('paragraph', from, j)
+    const previous = blocks.at(-1)
+    const leadingBreak = lines[i - 1] === '' && (!previous || starts[i] > previous.start + previous.source.length + 2)
+    push('paragraph', leadingBreak ? i - 1 : i, j)
     i = j + 1
   }
   if (!blocks.length) blocks.push({ kind: 'paragraph', source: '', prefix: 0, start: 0 })
-  const lead = /^\n+/.exec(text)?.[0] ?? ''
-  const trail = text.length > lead.length ? (/\n+$/.exec(text)?.[0] ?? '') : ''
-  const first = blocks[0], last = blocks[blocks.length - 1]
-  if (lead && first.kind === 'paragraph') { first.source = lead + first.source; first.start = 0 }
-  if (trail && last.kind === 'paragraph') last.source += trail
+  const last = blocks[blocks.length - 1]
+  if (last.kind === 'paragraph' && text.endsWith('\n') && last.start + last.source.length < text.length) last.source += '\n'
   return blocks
 }
 
