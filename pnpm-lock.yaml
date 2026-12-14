@@ -31,8 +31,8 @@ importers:
         specifier: 0.2.2
         version: 0.2.2
       '@0001-labs/id-1':
-        specifier: 0.3.5
-        version: 0.3.5
+        specifier: 8.0.0
+        version: 8.0.0
       '@types/node':
         specifier: ^22.13.1
         version: 22.20.5
@@ -113,8 +113,9 @@ packages:
     resolution: {integrity: sha512-rJWAwevp0J6wraWK+TiWGfjZJvi8LFT2eP5jm/nusUgPAuKwMKQQTyLcEQkiQo5fWjYQXrant2Msn/eFwVORwQ==}
     engines: {node: '>=22.12.0'}
 
-  '@0001-labs/id-1@0.3.5':
-    resolution: {integrity: sha512-TJ3JYK/lO3BXBBcW4Hi1nHvsbicbXjxBdmu/IVPD9WkzRMl8PvWuFWfxZTywUV3vW7M0o3WQtmODgFlY2AnF+w==}
+  '@0001-labs/id-1@8.0.0':
+    resolution: {integrity: sha512-lxt2iwqtDKxxwEPLcfgDNlpwVrUJgNKO3bHJKE36COq3otWDE33XbEMIYHWK8XnwwFPMDFMzJE07fmqapVuVcg==}
+    engines: {node: '>=22.18'}
 
   '@babel/code-frame@7.29.7':
     resolution: {integrity: sha512-Aup7aUOfpbAUg2ROOJN6Iw5f9DMBlzu0mIkm/malLQFN/YQgO48wCj0Kxa3sEHJvPVFg7siR+qRInwXd2qhQKw==}
@@ -2170,7 +2171,7 @@ snapshots:
 
   '@0001-labs/drag@0.2.2': {}
 
-  '@0001-labs/id-1@0.3.5': {}
+  '@0001-labs/id-1@8.0.0': {}
 
   '@babel/code-frame@7.29.7':
     dependencies:

@@ -1,5 +1,5 @@
 import { readYaml, writeYaml } from './comment-yaml'
-import { codeCandidate, isCodeOf } from '@0001-labs/id-1'
+import { codeCandidate, isCodeOf, patternSource } from '@0001-labs/id-1'
 import { mapRange, textChange } from './comments'
 
 export type SourceComment = {
@@ -18,8 +18,9 @@ export type CommentDocument = {
 }
 const marker = /<!--aa:(start|end) ([A-Za-z0-9]{6})-->/g
 const date = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d\d-\d\dT.*Z$/.test(value) && Number.isFinite(Date.parse(value))
-const account = (value: unknown): value is string => typeof value === 'string' && isCodeOf('account', value)
-const item = (value: unknown): value is string => typeof value === 'string' && isCodeOf('item', value)
+const account = (value: unknown): value is string => isCodeOf('LLNNNN', value) || isCodeOf('LLLLNN', value)
+const itemPattern = new RegExp(`^(?:${['LLNNLL', 'LLNNLN', 'LLNNNL'].map(patternSource).join('|')})$`)
+const item = (value: unknown): value is string => typeof value === 'string' && itemPattern.test(value)
 const object = (value: unknown): value is Record<string, any> => !!value && typeof value === 'object' && !Array.isArray(value)
 
 function validate(value: unknown): SourceThread[] {
@@ -175,7 +176,7 @@ export function changeCommentSource(source: string, author: string, action: Comm
   const doc = readCommentSource(source)
   if (doc.diagnostics.length) throw Error(doc.diagnostics.join(' '))
   const used = new Set(doc.threads.flatMap(t => [t.id, ...t.comments.map(c => c.id)]))
-  const id = () => { let value: string; do { value = codeCandidate('item') } while (used.has(value)); used.add(value); return value }
+  const id = () => { let value: string; do { value = codeCandidate('LLNNLL') } while (used.has(value)); used.add(value); return value }
   const body = 'body' in action ? action.body : ''
   if ('body' in action && !body.trim()) throw Error('A comment cannot be empty.')
   const comment = (): SourceComment => ({ id: id(), author, created: now, body })
