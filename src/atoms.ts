@@ -37,20 +37,24 @@ export function squareIn(element: HTMLElement): number {
   return width || 20
 }
 
-const shapeOf = (element: HTMLElement) => { const image = element.querySelector('img'); return image?.naturalWidth ? image.naturalHeight / image.naturalWidth : null }
+function setPictureFrame(element: HTMLElement, across: number, image = element.querySelector('img')) {
+  element.style.setProperty('--aa-picture-across', String(across))
+  if (image?.naturalWidth && image.naturalHeight) {
+    const rows = Math.ceil(across * image.naturalHeight / image.naturalWidth)
+    element.style.setProperty('--aa-picture-down', String(rows))
+  }
+}
 
 export function fitPicture(element: HTMLElement) {
   const image = element.querySelector('img')
   if (!image) return
   const fit = () => {
-    const shape = shapeOf(element)
-    if (!shape || !element.isConnected || element.hasAttribute('data-sizing')) return
+    if (!image.naturalWidth || !image.naturalHeight || !element.isConnected || element.hasAttribute('data-sizing')) return
     const unit = squareIn(element)
     const room = Math.floor(((element.closest('.aa-block') as HTMLElement | null)?.clientWidth ?? element.getBoundingClientRect().width) / unit)
     const asked = Number(element.dataset.width) || Math.floor(Math.min(16, image.naturalWidth / unit))
     const across = Math.max(1, Math.min(room || asked, asked))
-    element.style.setProperty('--aa-picture-across', String(across))
-    element.style.setProperty('--aa-picture-down', String(Math.max(1, Math.round(across * shape))))
+    setPictureFrame(element, across, image)
     element.setAttribute('data-fitted', '')
   }
   image.addEventListener('load', fit)
@@ -121,9 +125,7 @@ function pictureGrip(element: HTMLElement, alt: string, src: string) {
       together.forEach((target, index) => {
         const width = Math.min(wanted, rooms[index])
         target.style.setProperty('--aa-picture-width', String(width)); target.dataset.width = String(Math.round(width))
-        target.style.setProperty('--aa-picture-across', String(width))
-        const shape = shapeOf(target)
-        if (shape) target.style.setProperty('--aa-picture-down', String(Math.max(1, Math.round(width * shape))))
+        setPictureFrame(target, width)
       })
     }
     const move = (moved: PointerEvent) => {
