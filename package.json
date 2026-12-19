@@ -10,7 +10,6 @@
   "homepage": "https://aa.0001.dev",
   "files": [
     "dist/*.js",
-    "dist/*.js.map",
     "dist/*.d.ts",
     "src/aa.css",
     "src/ds1/",

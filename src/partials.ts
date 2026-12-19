@@ -5,7 +5,6 @@ import { BUTTON_PARTIAL, readButtonPartial } from './button-partial'
 import { lazy } from './lazy'
 
 const components = lazy(() => import('./components'))
-export const loadComponents = components.get
 
 export const buttonPartialAtom = (canWrite: () => boolean): Atom => ({ ...BUTTON_PARTIAL, draw(element, source) {
   element.textContent = readButtonPartial(source)?.label ?? ''

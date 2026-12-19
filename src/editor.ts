@@ -115,7 +115,6 @@ export function textChange(before: string, after: string, caret: number): { from
 }
 
 const assist = lazy(() => import('./assist'))
-export const loadAssist = assist.get
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 

@@ -119,7 +119,6 @@ export function selectionToolbarPosition(rect: Pick<DOMRect, 'left' | 'top' | 'w
 }
 
 const dragging = lazy(() => import('./drag'))
-export const loadDragging = dragging.get
 
 export function createControls(editor: Editor, options: EditorOptions): () => void {
   const listening = new AbortController(), { signal } = listening
