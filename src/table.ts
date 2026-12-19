@@ -69,7 +69,9 @@ export function writeTable(rows: readonly (readonly string[])[], alignments: rea
 }
 export function fromTSV(text: string): string | null {
   if (!text.includes('\t')) return null
-  return writeTable(text.replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n').map(line => line.split('\t')))
+  const rows = text.replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n').map(line => line.split('\t'))
+  if (rows.some(row => row.length < 2 || row.length !== rows[0].length)) return null
+  return writeTable(rows)
 }
 export type TableAction = 'add-row' | 'delete-row' | 'add-column' | 'delete-column' | 'bold-header'
 export function editTable(block: Block, action: TableAction, row: number, column: number): string {
