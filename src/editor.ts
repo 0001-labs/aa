@@ -828,7 +828,7 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
         const pos = { block: index + 1, offset: 0 }
         commit(next, pos, pos, 'edit'); return
       }
-      addRow(index, c); return
+      addRow(index, c === rows[r].length - 1 ? 0 : c); return
     }
     if (blocks[selection.focus.block].kind === 'callout' && !soft) { insert(selection, '\n> '); return }
     if (soft) { const line = lineBreakIn(blocks[selection.focus.block]); if (line) insert(selection, line); return }
