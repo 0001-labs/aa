@@ -32,7 +32,11 @@ export async function run(args) {
     console.log(`complete -W '${words}' aa`); return
   }
   if (args.length === 1 && args[0] === '--version') { console.log(JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')).version); return }
-  if (!args.length || args.includes('--help') || args.includes('-h')) { console.log(help + '\n\nDeclared options:\n' + Object.entries(declarations).map(([name, flags]) => name + ': ' + flags.join(' ')).join('\n') + '\n\naa completion bash'); return }
+  if (!args.length || args.includes('--help') || args.includes('-h')) {
+    const ids = await readFile(new URL('../.id', import.meta.url), 'utf8').then(text => new Map(text.split('\n').map(line => line.split(' ')).filter(([space, , key]) => space === 'AA' && key?.startsWith('aa-')).map(([space, code, key]) => [key, `  ${space} ${code}`])), () => new Map())
+    const id = name => ids.get('aa-' + name.replaceAll(' ', '-')) ?? ''
+    console.log(help + '\n\nDeclared options:\n' + Object.entries(declarations).map(([name, flags]) => name + ': ' + flags.join(' ') + id(name)).join('\n') + '\n\naa completion bash' + id('completion bash')); return
+  }
   const positional = [], flags = new Map()
   for (let i = 0; i < args.length; i++) {
     const a = args[i]

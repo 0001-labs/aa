@@ -4,7 +4,7 @@
 
 Ezo list: [`91MiVe`](https://ezo.gs/91MiVe) (Aa), where this project's documentation lives.
 
-Read `.id` first. Name records by their ID, namespaces and taxonomies by their shorthand; every public module is an `AA mo…` Module there.
+Read `.id` first. Name records by their ID, namespaces and taxonomies by their shorthand; every module, entry point, export, custom element, event and command has one there. `vp run id`, part of `vp run check`, names the `system id allocate` line for anything new, and `aa --help` shows each command's ID.
 
 Aa is the text editor of 0001's products: Ezo's notes and writing blocks, Link's comments and messages, and whatever comes next. It is Markdown drawn as you write it, Notion's architecture on 0001's own terms. Public at https://github.com/0001-labs/Aa (`origin`, `main` pushed with its tags), linked from the right side of the docs header.
 
