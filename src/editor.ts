@@ -8,6 +8,7 @@ import { History, type ChangeKind, type Snapshot } from './history'
 import { isWritten, markOf, wordEdges, wornAt, editBlock, type Carry } from './rich'
 import { renderBlock, readBlock, offsetIn, pointAt, revealKey, stillShows, atomElement, type Reveal, type Decoration } from './render'
 import { indentBlocks, renumber, toggleCallout, setCallout } from './document'
+import { htmlToMarkdown } from './paste'
 import { cellAt, cellRange, cellSource, editTable, fromTSV, inOneCell, setTableWidths, tableAlignments, tableRows, tableWidths, writeTable, type Cell, type TableAction } from './table'
 import { resizeColumns } from './table-resize'
 import { createControls, type Command, type ToolbarAction } from './controls'
@@ -1526,6 +1527,9 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     if (!plain && a.block === b.block && a.offset !== b.offset && /^https?:\/\/[^\s<>]+$/i.test(text.trim())) {
       wrap(selection, '[', `](${text.trim().replace(/\(/g, '%28').replace(/\)/g, '%29')})`)
     } else {
+      const html = !plain && block.kind !== 'code' && block.kind !== 'table' && !selected ? event.clipboardData?.getData('text/html') : ''
+      const rich = html ? htmlToMarkdown(html) : null
+      if (rich) { insert(selection, rich); return }
       const table = !plain && block.kind !== 'code' ? fromTSV(text) : null
       if (!table) { insert(selection, text.replace(/\r\n?/g, '\n')); return }
       const last = blocks[b.block]
