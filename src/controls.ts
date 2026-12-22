@@ -36,7 +36,6 @@ export function button(english: string, icon: string, action: (event: MouseEvent
 export class AaToolbarElement extends (typeof HTMLElement === 'undefined' ? class {} as typeof HTMLElement : HTMLElement) {
   editor: Editor | null = null
   actions: readonly ToolbarAction[] = []
-  below: HTMLElement | null = null
   connectedCallback() { this.classList.add('ds-context', 'ds-context--bar'); this.setAttribute('role', 'toolbar'); this.setAttribute('aria-label', word('Text formatting')); this.refresh() }
   refresh() {
     this.replaceChildren(...this.actions.map(action => {
@@ -47,7 +46,6 @@ export class AaToolbarElement extends (typeof HTMLElement === 'undefined' ? clas
     if (!isCoarse(this.ownerDocument.defaultView!)) for (let index = this.actions.length; index % 5; index++) {
       const spacer = document.createElement('span'); spacer.className = 'aa-toolbar-spacer'; spacer.setAttribute('aria-hidden', 'true'); this.append(spacer)
     }
-    if (this.below) this.append(this.below)
   }
 }
 export function menuCell(document: Document, label: string, text: string, run: () => void): HTMLButtonElement {
@@ -158,34 +156,6 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
   if (options.colors === false) toolbar.actions = toolbar.actions.filter(action => action.id !== 'color' && action.id !== 'background')
   const phoneMarks = ['color', 'bold', 'italic', 'underline', 'strike', 'link', 'comment']
   if (coarse()) toolbar.actions = toolbar.actions.filter(action => phoneMarks.includes(action.id))
-  if (options.prompt) {
-    const ask = document.createElement('form')
-    ask.className = 'aa-toolbar-ask'
-    const field = document.createElement('textarea')
-    field.rows = 1; field.placeholder = 'Ask'; field.setAttribute('aria-label', word('Ask AI about the selected words')); field.autocomplete = 'off'
-    ask.append(field)
-    const expand = (expanded: boolean) => {
-      toolbar.toggleAttribute('data-asking', expanded)
-      for (const action of toolbar.querySelectorAll<HTMLButtonElement>('button')) action.inert = expanded
-      if (!expanded) field.scrollTop = 0
-    }
-    field.addEventListener('focus', () => expand(true))
-    field.addEventListener('blur', () => expand(false))
-    ask.addEventListener('submit', event => {
-      event.preventDefault()
-      const said = field.value.trim(), range = saved
-      if (!said || !range || field.disabled || editor.readOnly) return
-      field.disabled = true
-      expand(false)
-      editor.selectRange(range.start, range.end)
-      void editor.askAbout(said).then(done => { field.value = done ? '' : field.value; if (!done) field.placeholder = word('Not answered') }).catch(() => { field.placeholder = word('Not answered') }).finally(() => { field.disabled = false; setTimeout(() => { field.placeholder = 'Ask' }, 2000) })
-    })
-    field.addEventListener('keydown', event => {
-      if (event.isComposing) return
-      if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); ask.requestSubmit() }
-    })
-    toolbar.below = ask
-  }
   if (coarse()) toolbar.actions = [
     ...toolbar.actions,
     { id: 'insert', label: 'Insert block', icon: 'plus', run: () => { restore(); sheet('Insert block', [
@@ -387,7 +357,7 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
   }
   const positionToolbar = () => {
     if (toolbar.hidden) return
-    if (coarse()) { if (toolbar.below && toolbar.lastElementChild !== toolbar.below) toolbar.append(toolbar.below); dock(toolbar, saved ? editor.rangeOf(saved.start, saved.end)?.getBoundingClientRect() : null) }
+    if (coarse()) { dock(toolbar, saved ? editor.rangeOf(saved.start, saved.end)?.getBoundingClientRect() : null) }
     else {
       delete toolbar.dataset.docked; toolbar.style.width = ''
       const words = saved ? editor.rangeOf(saved.start, saved.end) : null
@@ -396,11 +366,6 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
       const bounds = words?.getBoundingClientRect?.() ?? host.getBoundingClientRect()
       const rect = line.length ? { left: Math.min(...line.map(rect => rect.left)), top: Math.min(...line.map(rect => rect.top)), width: Math.max(...line.map(rect => rect.right)) - Math.min(...line.map(rect => rect.left)), bottom: bounds.bottom } : bounds
       const position = selectionToolbarPosition(rect, toolbar.getBoundingClientRect(), visible(), scaleOf(host))
-      if (toolbar.below) {
-        const belowSelection = rect.top - toolbar.getBoundingClientRect().height < visible().top
-        if (belowSelection && toolbar.firstElementChild !== toolbar.below) toolbar.prepend(toolbar.below)
-        else if (!belowSelection && toolbar.lastElementChild !== toolbar.below) toolbar.append(toolbar.below)
-      }
       toolbar.style.left = `${Math.round(position.left)}px`; toolbar.style.top = `${Math.round(position.top)}px`
     }
   }

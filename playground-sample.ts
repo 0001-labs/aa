@@ -2,7 +2,7 @@ export const SAMPLE = `# Aa
 
 Aa is the text editor of 0001's products. Write formatted text using the toolbar or Markdown shortcuts. Aa stores it as **Markdown** while keeping its syntax out of your way. Press ⌘B, ⌘I, ⌘E or ⌘K.
 
-Press Space in an empty line to ask AI: the prompt is written in a live colour, Enter sends it, and what it is about glistens until the answer comes in. Press Space twice to say it instead: what you say appears in italics. On a diagram, Space asks AI to draw.\n\nYour spelling and grammar are corrected as you write, a moment after you pause or as you leave a block, never in the word you are still typing. ⌘Z takes a correction back.
+Your spelling and grammar are corrected as you write, a moment after you pause or as you leave a block, never in the word you are still typing. ⌘Z takes a correction back.
 
 ## Blocks
 
@@ -40,7 +40,7 @@ The backdrop, three by two metres, hung before the doors open.
 | **Capability** | **Try it** |
 | --- | --- |
 | Tables | Tab moves between cells; Enter goes down, Shift-Enter breaks a line |
-| Menus | Space for AI, / for commands, ⌘/ for the block's commands |
+| Menus | / for commands, ⌘/ for the block's commands |
 
 ==Highlight a thought==, or write an equation: $E = mc^2$.
 

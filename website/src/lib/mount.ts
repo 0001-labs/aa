@@ -1,5 +1,5 @@
 import { createEditor, createWriter, imageAtom, memoryCommentStore, type Atom, type EditorOptions } from '../../../src/index';
-import { correct, prompt } from '../../../playground-ai';
+import { correct } from '../../../playground-ai';
 import type { ExampleSpec } from './example';
 
 const me = { id: 'you', name: 'You' };
@@ -71,7 +71,7 @@ async function mount(figure: HTMLElement) {
     ...(spec.sourceComments ? { sourceComments: { me: { id: 'Jo4712', name: 'Joachim' } } } : {}),
     drawEquation,
     onFiles: keepFiles(() => editor),
-    ...(spec.ai ? { prompt, correct } : { correcting: false }),
+    ...(spec.ai ? { correct } : { correcting: false }),
     onChange: markdown => { if (stored) stored.textContent = markdown; },
   });
   if (stored) stored.textContent = editor.value;

@@ -15,11 +15,9 @@ import { createControls, type Command, type ToolbarAction } from './controls'
 import { paintSelection } from './selection'
 import { holdingAcross, releaseAcross, selectAcrossBlocks, selectFromTo } from './span'
 import type { Correction, Corrector } from './correction'
-import { glisten, PROMPT_HERE, shimmer } from './shimmer'
+import { shimmer } from './shimmer'
 import { drawStyles } from './styles'
 import { buttonPartialAtom, createPartialPicker, createTableOfContents } from './partials'
-import type { AiChange, Marks } from './marks'
-import type { OpenPrompt, PromptAnswer, Prompter } from './prompt'
 import { lazy } from './lazy'
 import { createCommentsView, type CommentsView } from './comments-view'
 import type { AnchoredThread, CommentStore } from './comments'
@@ -48,7 +46,6 @@ export type EditorOptions = {
   placing?: boolean
   drawEquation?: (element: HTMLElement, source: string, display: boolean) => void | (() => void)
   correct?: Corrector
-  prompt?: Prompter
   correcting?: boolean
   comments?: CommentStore
   sourceComments?: SourceCommentsOptions
@@ -97,7 +94,6 @@ export type Editor = {
   transaction(action: () => void): void
   setHistoryProvider(provider: { undo(): boolean; redo(): boolean } | null): void
   correcting: boolean
-  askAbout(said: string): Promise<boolean>
   readonly comments?: EditorComments
   destroy(): void
 }
@@ -114,7 +110,7 @@ export function textChange(before: string, after: string, caret: number): { from
   return { from: head, to: before.length - tail, text: after.slice(head, after.length - tail) }
 }
 
-const assist = lazy(() => import('./assist'))
+const corrections = lazy(() => import('./correction'))
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 
@@ -225,18 +221,9 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     return element
   }
 
-  const atSentence = (selection: Selection2 | null): boolean => {
-    if (!selection || !options.prompt || readOnly || selected || composing || comparePos(selection.anchor, selection.focus) !== 0) return false
-    const block = blocks[selection.focus.block]
-    if (!block || selection.focus.offset !== block.source.length) return false
-    if (block.kind === 'bullet' && block.source.length === block.prefix) return true
-    return (block.kind === 'paragraph' || block.kind === 'bullet') && /[^\s][.!?]["”’)]? $/.test(block.source)
-  }
-
-  let saying: HTMLElement | null = null, hinting: HTMLElement | null = null
+  let saying: HTMLElement | null = null
   const showPlaceholder = (selection?: Selection2 | null) => {
     if (selection === undefined) selection = readSelection()
-    const sentence = blockPlaceholder && atSentence(selection) ? selection!.focus.block : -1
     const caret = selection && !selected && !readOnly && comparePos(selection.anchor, selection.focus) === 0 ? selection.focus.block : -1
     const index = blocks.length === 1 ? 0 : caret
     const block = blocks[index]
@@ -245,10 +232,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     if (saying && saying !== element) delete saying.dataset.placeholder
     saying = element ?? null
     if (element && element.dataset.placeholder !== text) element.dataset.placeholder = text
-    const hinted = sentence >= 0 ? host.children[sentence] as HTMLElement | undefined : undefined
-    if (hinting && hinting !== hinted) delete hinting.dataset.hint
-    hinting = hinted ?? null
-    if (hinted) hinted.dataset.hint = word('Press space for AI')
   }
 
   const spaceBlocks = (from: number, to: number) => {
@@ -318,7 +301,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     updateContents()
     showPlaceholder()
     sweep()
-    marks?.draw()
     return untouched
   }
 
@@ -582,11 +564,10 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
   }
   const spellcheck = host.getAttribute('spellcheck')
   const markSpelling = (on: boolean) => { if (on) host.setAttribute('spellcheck', 'false'); else if (spellcheck === null) host.removeAttribute('spellcheck'); else host.setAttribute('spellcheck', spellcheck) }
-  if (options.prompt || options.correct) void assist.get()
   let correction = null as Correction | null
   let correcting = !!options.correct && options.correcting !== false
   if (correcting) markSpelling(true)
-  if (options.correct) assist.when(({ createCorrection }) => {
+  if (options.correct) corrections.when(({ createCorrection }) => {
     if (destroyed) return
     correction = createCorrection({
       blocks: () => blocks,
@@ -673,7 +654,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     const spanning = a.block !== b.block
     const collapsed = !spanning && a.offset === b.offset
     const block = blocks[a.block]
-    if (type === 'insertText' && (event.data === ' ' || event.data === '\u00a0') && options.prompt && collapsed && askFromSpace(selection)) { event.preventDefault(); return }
     if (block.kind === 'table') {
       const cell = cellAt(block.source, a.offset)
       if (cell && collapsed && ((type === 'deleteContentBackward' && a.offset === cell.from) || (type === 'deleteContentForward' && a.offset === cell.to))) { event.preventDefault(); return }
@@ -955,7 +935,7 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
   }
 
   const dismiss = () => {
-    comments?.close(); marks?.clear(); clearBlocks(); releaseAcross(host)
+    comments?.close(); clearBlocks(); releaseAcross(host)
     const native = host.ownerDocument.getSelection()
     if (native && (host.contains(native.anchorNode) || host.contains(native.focusNode))) native.removeAllRanges()
     const active = host.ownerDocument.activeElement
@@ -999,7 +979,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     if (mod && event.shiftKey && !event.altKey && key === 'm' && comments) { event.preventDefault(); comments.start(); return }
     const tableHere = blocks[selection.focus.block].kind === 'table' && selection.anchor.block === selection.focus.block && selection.anchor.offset !== selection.focus.offset
     if (tableHere && !selected && !mod && !event.altKey && !event.isComposing && (event.key.length === 1 || event.key === 'Backspace' || event.key === 'Delete')) { event.preventDefault(); if (event.key.length === 1 || !deleteTable(selection)) insert(selection, event.key.length === 1 ? event.key : ''); return }
-    if (event.key === ' ' && options.prompt && !mod && !event.altKey && !event.shiftKey && !selected && comparePos(selection.anchor, selection.focus) === 0 && askFromSpace(selection)) { event.preventDefault(); return }
     if ((event.key === 'Backspace' || event.key === 'Delete') && !selected && !mod && !event.altKey && !event.shiftKey) {
       const direction = event.key === 'Backspace' ? 'backward' : 'forward'
       if (deleteAtom(selection, direction) || deleteAtEdge(selection, direction)) { event.preventDefault(); return }
@@ -1285,122 +1264,7 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     setSelection(pos); applyReveal({ anchor: pos, focus: pos }); keepCaretInView()
   }
 
-  let asking: OpenPrompt | null = null
-  let marks: Marks | null = null
   let comments: CommentsView | null = null
-  const sectionOf = (index: number): number[] => {
-    let first = index, last = index
-    while (first > 0 && blocks[first].kind !== 'heading') first--
-    while (last + 1 < blocks.length && blocks[last + 1].kind !== 'heading') last++
-    return Array.from({ length: last - first + 1 }, (_, at) => first + at).filter(at => at !== index && blocks[at].source.trim())
-  }
-  const caretBox = (): DOMRect | undefined => {
-    const selection = window.getSelection()
-    if (!selection?.rangeCount) return undefined
-    const range = selection.getRangeAt(0)
-    const own = range.getClientRects()[0]
-    if (own && own.height) return own
-    const node = range.startContainer, at = range.startOffset
-    if (node.nodeType !== Node.TEXT_NODE || !at) return undefined
-    const last = document.createRange(); last.setStart(node, at - 1); last.setEnd(node, at)
-    const box = last.getClientRects()[0]
-    return box ? new DOMRect(box.right, box.top, 0, box.height) : undefined
-  }
-  const askFromSpace = (selection: Selection2): boolean => {
-    const { block: index } = selection.focus, block = blocks[index]
-    const empty = block.kind === 'paragraph' && !block.source
-    if (!empty && !atSentence(selection)) return false
-    ask(index, !empty)
-    return true
-  }
-  const ask = (index: number, inline = false) => { assist.when(({ openPrompt }) => {
-    const element = elements()[index], block = blocks[index], written = block.source
-    const caret = inline ? caretBox() : undefined
-    const box = element.getBoundingClientRect(), style = getComputedStyle(element)
-    const start = element.clientLeft + (parseFloat(style.paddingLeft) || 0), end = (parseFloat(style.paddingRight) || 0) + (parseFloat(style.borderRightWidth) || 0)
-    const top = element.clientTop + (parseFloat(style.paddingTop) || 0), line = parseFloat(style.lineHeight) || caret?.height || 0
-    const dx = caret ? caret.left - box.left - start : 0
-    const dy = caret ? top + (line ? Math.max(0, Math.floor((caret.top + caret.height / 2 - box.top - top) / line)) * line : caret.top - box.top - top) : top
-    asking?.close()
-    asking = openPrompt({
-      place: () => { const now = element.getBoundingClientRect(); return new DOMRect(now.left + start, now.top + dy, Math.max(now.width - start - end, 80), line || caret?.height || now.height) },
-      indent: dx,
-      type: element,
-      placeholder: inline ? word('Ask AI or press space to speak') : undefined,
-      grow: height => { element.style.minHeight = height ? `${dy + height}px` : '' },
-      about: () => sectionOf(blocks.indexOf(block)).map(at => elements()[at]),
-      send: async (prompt, signal) => {
-        const at = blocks.indexOf(block)
-        const answer = await options.prompt!(prompt, {
-          kind: 'writing', signal,
-          text: toMarkdown(sectionOf(at).map(each => blocks[each])),
-          before: toMarkdown(blocks.slice(0, at)), after: toMarkdown(blocks.slice(at + 1)),
-          document: toMarkdown(blocks.map(each => each === block ? { ...each, source: inline ? `${each.source}${PROMPT_HERE}` : PROMPT_HERE } : each)),
-        })
-        const now = blocks.indexOf(block)
-        if (destroyed || readOnly || now < 0 || block.source !== (inline ? written : '')) throw new Error(word('Not answered'))
-        element.style.minHeight = ''
-        const done = applyAnswer(now, answer, inline)
-        if (!done) throw new Error(word('Not answered'))
-        elements()[Math.min(done.caret, blocks.length - 1)]?.focus({ preventScroll: true })
-      },
-      close: sent => {
-        asking = null
-        element.style.minHeight = ''
-        const now = blocks.indexOf(block)
-        if (sent || now < 0 || destroyed) return
-        elements()[now].focus({ preventScroll: true })
-        setSelection({ block: now, offset: inline ? blocks[now].source.length : 0 })
-      },
-    })
-  }) }
-  const applyDocument = (at: number, document: string, inline = false): { caret: number } | null => {
-    const text = document.replace(/\r\n?/g, '\n')
-    const here = text.indexOf(PROMPT_HERE)
-    const head = here < 0 ? null : text.slice(0, here).trimEnd()
-    const markdown = (here < 0 ? text : inline ? text.slice(0, here) + text.slice(here + PROMPT_HERE.length) : `${text.slice(0, here).trimEnd()}\n\n${text.slice(here + PROMPT_HERE.length).trimStart()}`).trim()
-    if (markdown === toMarkdown(inline ? blocks : blocks.filter((_, index) => index !== at)).trim()) return null
-    if (inline) return putIn(markdown, Math.max(0, head ? fromMarkdown(text.slice(0, here)).length - 1 : at))
-    const lead = head === null ? at : head ? fromMarkdown(head).length : 0
-    return putIn(markdown, Math.max(0, lead - 1))
-  }
-
-  const putIn = (markdown: string, caretBlock: number): { caret: number } => {
-    const old = blocks
-    const parsed = renumber(fromMarkdown(markdown))
-    const kept = new Set<Block>()
-    const next = parsed.map(each => {
-      const same = old.find(was => !kept.has(was) && was.source === each.source && was.kind === each.kind && (was.depth ?? 0) === (each.depth ?? 0) && was.number === each.number)
-      if (!same) return each
-      kept.add(same)
-      return same
-    })
-    const target = Math.min(caretBlock, next.length - 1)
-    const pos = { block: target, offset: next[target].source.length }
-    commit(next, pos, pos, 'edit')
-    blocks.forEach((each, index) => {
-      if (old.includes(each)) return
-      const stop = shimmer(elements()[index], [[0, each.source.length]]); shimmers.add(stop); setTimeout(() => shimmers.delete(stop), 2000)
-    })
-    const changes = changesBetween(old, blocks)
-    marks?.set(changes)
-    return { caret: target }
-  }
-
-  let aiShown = ''
-  const colourChanges = (changes: readonly AiChange[]) => {
-    const ranges: Decoration[] = []
-    for (const change of changes) change.blocks.forEach((block, index) => {
-      const at = blocks.indexOf(block)
-      if (at < 0) return
-      const start = offsetOf({ block: at, offset: 0 })
-      for (const [from, to] of change.words[index] ?? []) ranges.push({ from: start + from, to: start + to, className: 'aa-ai-changed' })
-    })
-    const key = JSON.stringify(ranges)
-    if (key === aiShown) return
-    aiShown = key
-    setLayer('ai', ranges)
-  }
   const setLayer = (layer: string, ranges: readonly Decoration[]) => {
     const before = pendingDecorations ?? shownDecorations()
     if (ranges.length) decorationLayers.set(layer, [...ranges]); else decorationLayers.delete(layer)
@@ -1409,72 +1273,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     redecorate(before)
   }
 
-  const changesBetween = (old: readonly Block[], next: readonly Block[]): AiChange[] => {
-    const code = assist.here()
-    if (!code) return []
-    const changes: AiChange[] = []
-    let from = 0
-    let added: Block[] = []
-    const flush = (to: number) => {
-      const before = old.slice(from, to).filter(block => block.source)
-      if (added.length && added.length === before.length) added.forEach((block, index) => {
-        const box = code.onlyBox(before[index].source, block.source)
-        changes.push({ blocks: [block], before: [before[index]], words: [box ? [] : code.changedWords(before[index].source.slice(before[index].prefix), block.source.slice(block.prefix)).map(([from, to]) => [from + block.prefix, to + block.prefix] as [number, number])], box })
-      })
-      else if (added.length) changes.push({ blocks: added, before, words: added.map(block => block.source.trim() ? [[block.prefix, block.source.length] as [number, number]] : []) })
-      added = []
-    }
-    for (const block of next) {
-      const at = old.indexOf(block)
-      if (at < from) { added.push(block); continue }
-      flush(at)
-      from = at + 1
-    }
-    flush(old.length)
-    return changes
-  }
-
-  const revertChange = (change: AiChange): boolean => {
-    const first = blocks.indexOf(change.blocks[0]), count = change.blocks.length
-    if (readOnly || destroyed || first < 0 || change.blocks.some((block, index) => blocks[first + index] !== block)) return false
-    const last = first + count - 1
-    const shift = change.before.length - count
-    const kept = readSelection()
-    const next = renumber([...blocks.slice(0, first), ...change.before, ...blocks.slice(last + 1)])
-    const move = (pos: Pos): Pos => pos.block > last ? { ...pos, block: pos.block + shift } : pos.block >= first ? { block: Math.max(0, Math.min(first + change.before.length - 1, next.length - 1)), offset: 0 } : pos
-    const anchor = kept ? move(kept.anchor) : { block: Math.min(first, next.length - 1), offset: 0 }
-    const focus = kept ? move(kept.focus) : anchor
-    const clamp = (pos: Pos): Pos => ({ block: Math.min(pos.block, next.length - 1), offset: Math.min(pos.offset, next[Math.min(pos.block, next.length - 1)].source.length) })
-    commit(next, clamp(anchor), clamp(focus), 'edit')
-    return true
-  }
-
-  const applyAnswer = (at: number, answer: PromptAnswer | string, inline = false): { caret: number } | null => {
-    const { edits = [], insert = '', document } = typeof answer === 'string' ? { insert: answer } : answer
-    if (typeof document === 'string' && document.trim()) return applyDocument(at, document, inline)
-    if (inline) return null
-    const once = (text: string, find: string) => { const index = text.indexOf(find); return index >= 0 && text.indexOf(find, index + 1) < 0 ? index : -1 }
-    let before = toMarkdown(blocks.slice(0, at)), after = toMarkdown(blocks.slice(at + 1))
-    let made = 0
-    for (const { find, replace } of edits) {
-      if (!find) continue
-      const inBefore = once(before, find), inAfter = once(after, find)
-      if (inBefore >= 0 && after.indexOf(find) < 0) { before = before.slice(0, inBefore) + replace + before.slice(inBefore + find.length); made++ }
-      else if (inAfter >= 0 && before.indexOf(find) < 0) { after = after.slice(0, inAfter) + replace + after.slice(inAfter + find.length); made++ }
-    }
-    const middle = insert.trim()
-    if (!made && !middle) return null
-    const lead = before.trim() ? fromMarkdown(before.trimEnd()).length : 0
-    return putIn([before.trimEnd(), middle, after.trimStart()].filter(Boolean).join('\n\n'), middle ? lead + fromMarkdown(middle).length - 1 : Math.max(0, lead - 1))
-  }
-
-  const onAtomPrompt = (event: Event) => {
-    const detail = (event as CustomEvent<{ prompt?: string; text?: string; signal?: AbortSignal; available?: boolean; answer?: Promise<string> }>).detail
-    if (!detail || destroyed || readOnly) return
-    event.stopPropagation()
-    detail.available = !!options.prompt
-    if (options.prompt && detail.prompt && detail.signal) detail.answer = options.prompt(detail.prompt, { kind: 'diagram', text: detail.text ?? '', signal: detail.signal }).then(answer => typeof answer === 'string' ? answer : answer.insert ?? '')
-  }
   const codeCopyAt = (event: MouseEvent): { element: HTMLElement; index: number } | null => {
     const element = (event.target as HTMLElement | null)?.closest?.('.aa-block') as HTMLElement | null
     if (!element || element.parentElement !== host || element.dataset.kind !== 'code' || 'drawn' in element.dataset || element.hasAttribute('data-drawn')) return null
@@ -1564,12 +1362,10 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
   host.addEventListener('aa-atom-change', onAtomChange, { signal })
   host.addEventListener('aa-atom-source', onAtomSource, { signal })
   host.addEventListener('aa-atom-leave', onAtomLeave, { signal })
-  host.addEventListener('aa-atom-prompt', onAtomPrompt, { signal })
   host.addEventListener('compositionstart', onCompositionStart, { signal })
   host.addEventListener('compositionend', onCompositionEnd, { signal })
   document.addEventListener('selectionchange', onSelectionChange, { signal })
 
-  if (options.prompt) assist.when(({ createMarks }) => { if (!destroyed) marks = createMarks(host, { blocks: () => blocks, elements, revert: revertChange, shown: colourChanges }) })
   renderAll()
   const stopSelection = paintSelection(host)
   const stopSpanning = selectAcrossBlocks(host, () => readOnly || destroyed)
@@ -1719,23 +1515,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
       }
     },
     setHistoryProvider(provider) { historyProvider = provider },
-    async askAbout(said) {
-      const asked = said.trim()
-      const selection = readSelection()
-      if (!asked || !options.prompt || readOnly || destroyed || !selection || comparePos(selection.anchor, selection.focus) === 0) return false
-      const [a, b] = order(selection.anchor, selection.focus)
-      const start = offsetOf(a), end = offsetOf(b), value = toMarkdown(blocks)
-      const stop = glisten(elements().slice(a.block, b.block + 1))
-      try {
-        const answer = await options.prompt(asked, { kind: 'writing', signal: new AbortController().signal, text: value.slice(start, end), before: value.slice(0, start), after: value.slice(end) })
-        if (destroyed || readOnly || toMarkdown(blocks) !== value) return false
-        const words = (typeof answer === 'string' ? answer : answer.insert ?? '').trim()
-        if (!words) return false
-        editor.replace(start, end, words)
-        editor.selectRange(start, start + words.length)
-        return true
-      } finally { stop() }
-    },
     get comments() { return comments ?? undefined },
     get correcting() { return correcting },
     set correcting(value: boolean) { if (!options.correct || correcting === value) return; correcting = value; if (correction) correction.enabled = value; markSpelling(value) },
@@ -1752,8 +1531,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
       stopColumns()
       stopControls()
       stopPartials()
-      asking?.close()
-      marks?.destroy()
       comments?.destroy()
       sweep(true)
     },
@@ -1765,7 +1542,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     decorate: ranges => editor.decorate(ranges, 'comments'),
     selectRange: (start, end) => editor.selectRange(start, end),
     readOnly: () => readOnly,
-    prompt: options.prompt,
   })
   stopControls = createControls(editor, { ...options, atoms })
   if (options.partials && options.menus !== false) stopPartials = createPartialPicker(editor)

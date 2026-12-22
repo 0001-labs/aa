@@ -44,13 +44,6 @@ export default {
     diagram: true,
     markdown: 'The diagram under this line takes the keys when the caret comes into it.\n\n```diagram\nWeek @ 0 0\n  Write\n  Edit\n[Print] @ 6 0\nWeek -> Print\n```\n\nArrows with nothing chosen go on through the writing.',
   },
-  'board-ask': {
-    title: 'Asking AI on a diagram',
-    hint: 'Press the diagram, then Space, and ask, for example, “add a step for printing after Review”.',
-    diagram: true,
-    ai: true,
-    markdown: '```diagram\n[Draft] @ 0 0\n[Review] @ 6 0\nDraft -> Review\n```',
-  },
 
   'language-groups': {
     title: 'Groups and boxes',

@@ -29,7 +29,6 @@ const people = [me, { id: 'ann', name: 'Ann Lund' }, { id: 'bo', name: 'Bo Ek' }
 const ZERO_WIDTH = String.fromCharCode(0x200b)
 
 const atoms: Atom[] = [imageAtom, diagramAtom]
-const prompt: EditorOptions['prompt'] = async said => { await new Promise(done => setTimeout(done, 200)); return { insert: 'An answer to ' + said.slice(0, 40) + '.' } }
 const correct: EditorOptions['correct'] = async text => text
 
 function note(kind: string, detail: string, value = '') {
@@ -140,9 +139,9 @@ function mount(value: string, into: HTMLElement, live: boolean): Editor {
   const options: EditorOptions = {
     partials: true, value, atoms, toolbar: example?.toolbar ?? true, readOnly: example?.readOnly, placeholder: example?.placeholder,
     drawEquation: (element, tex) => { element.textContent = tex },
-    ...(example?.ai || params.has('ai') ? { prompt, correct } : { correcting: false }),
+    ...(example?.ai || params.has('ai') ? { correct } : { correcting: false }),
   }
-  if (!live) return createEditor(into, { ...options, toolbar: false, menus: false, correcting: false, prompt: undefined, correct: undefined })
+  if (!live) return createEditor(into, { ...options, toolbar: false, menus: false, correcting: false, correct: undefined })
   if (example?.comments) {
     const now = Date.now()
     const store = memoryCommentStore({ me, people, delay: 50, threads: example.comments.map((thread, index) => {

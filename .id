@@ -26,9 +26,6 @@ AA moYhXQ comment-model
 AA morkoQ comment-store
 AA mokttg source-comments
 AA mockWX mentions
-AA mogHGf assist
-AA monteU dictation
-AA modxqD prompt
 AA tdwzvH run-id
 AA moynjP atoms
 AA moepvA button-partial
@@ -51,7 +48,6 @@ AA moBoQS icons
 AA moFrDn index
 AA moTCpm lazy
 AA mowJcE marker
-AA moNgdE marks
 AA mohyVQ nesting
 AA moEuzX parse
 AA moaiBy partial-reader
@@ -189,11 +185,6 @@ AA fnLyLw createPlainEditor
 AA tyzKJT PlainEditorOptions
 AA tyajXz Corrector
 AA tysmUr CorrectionContext
-AA fnzCSM glisten
-AA cncVgE PROMPT_HERE
-AA tyTJtk Prompter
-AA tydjyW PromptAnswer
-AA tytLFo PromptContext
 AA fneJJt createMentionMenu
 AA fnnoHZ rankMentions
 AA tyFuTV MentionChoice
@@ -332,7 +323,6 @@ AA evepUD aa-atom-source
 AA evsWEF aa-change
 AA evDQjQ aa-atom-change
 AA evmkkz aa-atom-leave
-AA evYRTV aa-atom-prompt
 AA evXhmn aa-moved
 AA evnFvZ aa-column-carry
 AA evKsay aa-link-request
@@ -455,11 +445,6 @@ AA moMWsS fnLyLw
 AA moMWsS tyzKJT
 AA moskmU tyajXz
 AA moskmU tysmUr
-AA mobjNf fnzCSM
-AA mobjNf cncVgE
-AA modxqD tyTJtk
-AA modxqD tydjyW
-AA modxqD tytLFo
 AA mockWX fneJJt
 AA mockWX fnnoHZ
 AA mockWX tyFuTV
@@ -598,7 +583,6 @@ AA moynjP evepUD
 AA moVvkD evsWEF
 AA moYVsM evDQjQ
 AA moYVsM evmkkz
-AA moYVsM evYRTV
 AA moahqS evXhmn
 AA moahqS evnFvZ
 AA modKAu evKsay

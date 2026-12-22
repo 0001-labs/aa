@@ -1,7 +1,7 @@
 import { createEditor, imageAtom, memoryCommentStore, type Editor } from '../../../src/index';
 import { SAMPLE } from '../../../playground-sample';
 import { diagramAtom } from '../../../src/diagram';
-import { correct, prompt } from '../../../playground-ai';
+import { correct } from '../../../playground-ai';
 
 const IMAGES = 'https://designsystem1.com/examples/images';
 
@@ -99,7 +99,7 @@ function mountPage(root: HTMLElement, name: string) {
   let editor: Editor;
   const make = (value: string) => createEditor(host, {
     partials: true,
-    value, toolbar: true, atoms: [imageAtom, diagramAtom], comments, prompt, correct, drawEquation,
+    value, toolbar: true, atoms: [imageAtom, diagramAtom], comments, correct, drawEquation,
     onChange: next => { stored.textContent = next; },
     onFiles: async files => {
       for (const file of files) {

@@ -6,7 +6,7 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 const cssTarget = ['chrome123', 'edge123', 'firefox120', 'safari17.5']
 const beside = map => ({ name: 'aa-beside', enforce: 'pre', resolveId: id => map[id] ? { id: map[id], external: true } : null })
 const lazyIcons = { name: 'aa-lazy-icons', enforce: 'pre', resolveId: id => /generated\/icons-extra(\.js)?$/.test(id) ? { id: './aa-icons-extra.js', external: true } : null }
-const lazyFiles = beside({ './components': './aa-components.js', './assist': './aa-assist.js', './drag': './aa-drag.js' })
+const lazyFiles = beside({ './components': './aa-components.js', './correction': './aa-correction.js', './drag': './aa-drag.js' })
 const shareCore = beside({ './markdown': './aa.js' })
 const single = { output: { codeSplitting: false } }
 const css = { cssTarget }
@@ -15,7 +15,7 @@ const fileBeside = { plugins: [lazyIcons, shareCore], rolldownOptions: single, .
 const entries = [
   ['src/index.ts', 'aa.js', { plugins: [lazyIcons, lazyFiles], rolldownOptions: single, ...css }],
   ['src/components.ts', 'aa-components.js', fileBeside],
-  ['src/assist.ts', 'aa-assist.js', fileBeside],
+  ['src/correction.ts', 'aa-correction.js', fileBeside],
   ['src/drag.ts', 'aa-drag.js', fileBeside],
   [createRequire(import.meta.url).resolve('@0001-labs/design-system-1/ds1/2-core/generated/icons-extra'), 'aa-icons-extra.js', {}],
   ['src/collaboration.ts', 'collaboration.js', { rolldownOptions: { external: ['yjs'] } }],

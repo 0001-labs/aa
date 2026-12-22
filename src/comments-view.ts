@@ -2,8 +2,6 @@ import { menuCell } from './controls'
 import { watchLayout } from './selection'
 import { anchorThreads, applyEdit, countThreads, initialOf, mapRange, mentionQuery, mentionsIn, movedThreads, personColour, REACTION_EMOJIS, momentLabel, relocate, sortThreads, textChange, threadsAt, type AnchoredThread, type Comment, type CommentMove, type CommentPerson, type CommentRange, type CommentStore, type CommentThread } from './comments'
 import type { Decoration } from './render'
-import { breatheDot, canDictate, dictate } from './dictation'
-import type { Prompter } from './prompt'
 import { iconElement } from './icons'
 import { aaLanguage, word } from './words'
 import { drawStyles } from './styles'
@@ -15,7 +13,6 @@ export type CommentsViewOptions = {
   decorate: (ranges: readonly Decoration[]) => void
   selectRange: (start: number, end?: number) => void
   readOnly: () => boolean
-  prompt?: Prompter
   root?: Element
   conversation?: boolean | 'rows'
   formatConversationDay?: (timestamp: number) => string
@@ -352,75 +349,22 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     form.dataset.composer = key
     if (store.me && !rows) form.append(personAvatar(store.me))
     const field = doc.createElement('textarea')
-    const speaks = canDictate()
-    const lower = `${placeholder.charAt(0).toLowerCase()}${placeholder.slice(1)}`
-    const offered = speaks ? word('Press space to speak, or {action}', { action: lower }) : options.prompt ? word('Press space for AI, or {action}', { action: lower }) : placeholder
-    field.rows = 1; field.placeholder = offered; field.setAttribute('aria-label', placeholder)
+    field.rows = 1; field.placeholder = placeholder; field.setAttribute('aria-label', placeholder)
     field.value = drafts.get(key) ?? ''
     const wrap = el('span', 'aa-composer-field')
     const backdrop = el('span', 'aa-composer-backdrop'); backdrop.setAttribute('aria-hidden', 'true')
     wrap.append(backdrop, field)
-    let dot: HTMLElement | null = null
     const paint = () => {
       const named = field.value.includes('@') ? mentionsIn(field.value, [...people.values()]) : []
       field.toggleAttribute('data-mentions', named.length > 0)
-      if (dot) {
-        dot.toggleAttribute('data-after', !!field.value)
-        const waiting = field.value ? [] : [Object.assign(doc.createElement('span'), { className: 'aa-composer-listening', textContent: word('Listening…') })]
-        backdrop.replaceChildren(...mentionPieces(field.value, named), dot, ...waiting)
-      } else if (named.length) backdrop.replaceChildren(...mentionPieces(field.value, named), '\u200b')
+      if (named.length) backdrop.replaceChildren(...mentionPieces(field.value, named), '\u200b')
       else backdrop.replaceChildren()
     }
     paint()
     field.disabled = busy.has(key)
-    let asking: AbortController | null = null
-    const stopAsking = () => { asking?.abort(); asking = null; delete field.dataset.asking; field.removeAttribute('data-aa-glisten'); field.placeholder = offered }
-    const ask = async () => {
-      const said = field.value.trim()
-      if (!said || !options.prompt || !asking) return
-      const thread = key === 'draft' ? null : placed.find(each => each.id === key)
-      const quote = key === 'draft' ? draft?.quote ?? '' : thread?.quote ?? ''
-      const sofar = thread ? thread.comments.map(comment => `${comment.author.name}: ${comment.body}`).join('\n\n') : ''
-      const { signal } = asking
-      const thinking = Object.assign(doc.createElement('span'), { className: 'aa-composer-thinking', textContent: word('Thinking…') })
-      thinking.setAttribute('data-aa-glisten', ''); thinking.setAttribute('role', 'status')
-      wrap.before(thinking); wrap.hidden = true; field.readOnly = true
-      try {
-        const answer = await options.prompt(said, { kind: 'writing', signal, text: quote, before: sofar, after: '' })
-        if (signal.aborted) return
-        const words = typeof answer === 'string' ? answer : answer.insert ?? answer.document ?? ''
-        field.value = words.trim(); drafts.set(key, field.value)
-      } catch (error) { if (!signal.aborted) refused(key, error) }
-      finally { thinking.remove(); wrap.hidden = false; field.readOnly = false; stopAsking(); paint(); grow(field); field.focus() }
-    }
-    let speaking: { stop(): void; abort(): void } | null = null
-    const listen = () => {
-      const before = field.value
-      let breath: ReturnType<typeof breatheDot> | null = null
-      speaking = dictate({
-        lang: doc.documentElement.lang || navigator.language,
-        heard: words => {
-          if (!field.isConnected) { speaking?.abort(); return }
-          field.value = `${before}${before && words ? ' ' : ''}${words}`; drafts.set(key, field.value); paint(); grow(field)
-        },
-        audio: () => { void breath?.followVoice?.() },
-        end: failure => { speaking = null; breath?.stop(); dot = null; delete field.dataset.listening; field.placeholder = failure ?? offered; paint() },
-      })
-      if (!speaking) return
-      field.dataset.listening = ''; field.placeholder = ''
-      dot = Object.assign(doc.createElement('span'), { className: 'aa-prompt-caret' })
-      breath = breatheDot(dot, view)
-      paint()
-    }
-    field.addEventListener('blur', () => speaking?.stop())
-    field.addEventListener('input', () => { drafts.set(key, field.value); paint(); grow(field); if (!asking) askPeople(field) })
+    field.addEventListener('input', () => { drafts.set(key, field.value); paint(); grow(field); askPeople(field) })
     field.addEventListener('keydown', event => {
       if (menuKeys(event)) return
-      if (speaking && !event.isComposing) {
-        if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); speaking.abort(); return }
-        if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); speaking.abort(); send(key, field.value, branch); return }
-        speaking.stop()
-      }
       if (event.key === 'Backspace' && !event.isComposing && field.selectionStart === field.selectionEnd) {
         const caret = field.selectionStart ?? 0, before = field.value.slice(0, caret)
         const person = mentionsIn(field.value, [...people.values()]).find(each => before.endsWith(`@${each.name.trim()}`) || before.endsWith(`@${each.name.trim()} `))
@@ -431,13 +375,6 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
           field.dispatchEvent(new Event('input', { bubbles: true }))
           return
         }
-      }
-      if (event.key === ' ' && !field.value && speaks && !event.isComposing) { event.preventDefault(); listen(); return }
-      if (event.key === ' ' && !field.value && options.prompt && !asking && !event.isComposing) { event.preventDefault(); asking = new AbortController(); field.dataset.asking = ''; field.placeholder = word('Ask AI about these words'); return }
-      if (asking) {
-        if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); void ask() }
-        if (event.key === 'Escape' || (event.key === 'Backspace' && !field.value)) { event.preventDefault(); stopAsking(); field.value = ''; drafts.delete(key) }
-        return
       }
       if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); send(key, field.value, branch) }
       if (event.key === 'Escape') { event.preventDefault(); close() }

@@ -55,17 +55,3 @@ export function shimmer(element: HTMLElement, ranges: readonly (readonly [number
   return done
 }
 
-export const PROMPT_HERE = '⟦here⟧'
-
-export function glisten(elements: readonly Element[], _root?: Element): () => void {
-  const marked: HTMLElement[] = []
-  for (const element of elements) {
-    if (!(element instanceof HTMLElement) || !element.isConnected) continue
-    const view = element.ownerDocument.defaultView
-    if (!view || view.matchMedia?.('(forced-colors: active)').matches) continue
-    element.setAttribute('data-aa-glisten', '')
-    element.style.setProperty('--aa-glisten-delay', `${(marked.length % 6) * 120}ms`)
-    marked.push(element)
-  }
-  return () => { for (const element of marked) { element.removeAttribute('data-aa-glisten'); element.style.removeProperty('--aa-glisten-delay') } }
-}
