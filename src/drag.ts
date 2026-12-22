@@ -2,6 +2,7 @@ import { caretAt, sidePlacement } from './placement'
 import type { Editor, EditorOptions } from './editor'
 import { createSortable, type SortableController, type SortableResult, type SortableStart } from '@0001-labs/drag/sortable'
 import { besideChange, parseBlocks, readColumns, serialize, writeColumns, type Block } from './markdown'
+import { holdingAcross } from './span'
 
 export const HOLD = 400
 
@@ -232,7 +233,7 @@ function attachDragging(editor: Editor, options: EditorOptions, root: Element): 
       return matches.find(block => !existing.has(block)) ?? matches[0] ?? null;
       }
     },
-    end: result => { if (!preparedDrop) applyDrop(result); preparedDrop = false },
+    end: result => { if (!preparedDrop) applyDrop(result); preparedDrop = false; queueMicrotask(keepKeys) },
   }
   surface.lanes.set(laneId, lane)
   const accepts = () => {
@@ -252,6 +253,16 @@ function attachDragging(editor: Editor, options: EditorOptions, root: Element): 
     })
   }
   const moved = () => host.dispatchEvent(new CustomEvent('aa-moved'))
+  const keepKeys = () => {
+    const selection = window.getSelection()
+    if (host.contains(document.activeElement) || !selection?.rangeCount) return
+    const range = selection.getRangeAt(0).cloneRange(), at = range.startContainer
+    const block = (at.nodeType === 1 ? at as Element : at.parentElement)?.closest<HTMLElement>('.aa-block')
+    if (!block || !host.contains(block)) return
+    ;(holdingAcross(host) ? host : block).focus({ preventScroll: true })
+    selection.removeAllRanges()
+    selection.addRange(range)
+  }
   function release() {
       carried = null
       sideTargets = []

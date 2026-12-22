@@ -26,12 +26,15 @@ export function tableRows(source: string): Cell[][] {
   })
 }
 export const cellAt = (source: string, offset: number) => tableRows(source).flat().find(cell => offset >= cell.from && offset <= cell.to)
+export function cellIndex(rows: readonly (readonly Cell[])[], offset: number): [number, number] {
+  for (let r = 0; r < rows.length; r++) for (let c = 0; c < rows[r].length; c++) if (rows[r][c].to >= offset) return [r, c]
+  return [rows.length - 1, Math.max(0, (rows.at(-1)?.length ?? 1) - 1)]
+}
 
 export const cellSource = (text: string) => text.replace(/\r\n?|\n/g, '<br>').replace(/(?<!\\)\|/g, '\\|')
 export function cellRange(source: string, from: number, to: number): Cell[][] | null {
   const rows = tableRows(source)
-  const locate = (offset: number) => { for (let r = 0; r < rows.length; r++) for (let c = 0; c < rows[r].length; c++) if (rows[r][c].to >= offset) return [r, c]; return [rows.length - 1, Math.max(0, (rows.at(-1)?.length ?? 1) - 1)] }
-  const [ra, ca] = locate(Math.min(from, to)), [rb, cb] = locate(Math.max(from, to))
+  const [ra, ca] = cellIndex(rows, Math.min(from, to)), [rb, cb] = cellIndex(rows, Math.max(from, to))
   if (ra === rb) return null
   const left = Math.min(ca, cb), right = Math.max(ca, cb)
   return rows.slice(ra, rb + 1).map(row => row.slice(left, right + 1))

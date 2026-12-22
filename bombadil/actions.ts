@@ -65,6 +65,13 @@ export const at = registerCustomAction("at", async (document: Document, window: 
   window.getSelection()!.addRange(range);
 });
 
+export const at_start_of = registerCustomAction("at_start_of", async (document: Document, window: Window, selector: string) => {
+  const element = document.querySelector<HTMLElement>("#editor " + selector);
+  if (!element) { ((window as unknown as { aaLog?: string[] }).aaLog ??= []).push("nothing matches " + selector); return; }
+  (element.closest<HTMLElement>("[contenteditable=true]") ?? element).focus();
+  window.getSelection()!.collapse(element, 0);
+});
+
 export const pick = registerCustomAction("pick", async (document: Document, window: Window, selector: string, from: number, to: number) => {
   const element = document.querySelector<HTMLElement>("#editor " + selector);
   if (!element) { ((window as unknown as { aaLog?: string[] }).aaLog ??= []).push("nothing matches " + selector); return; }
@@ -110,6 +117,24 @@ export const click_at = registerCustomAction("click_at", async (document: Docume
   target.dispatchEvent(new PointerEvent("pointerup", at));
   target.dispatchEvent(new MouseEvent("mouseup", at));
   target.click();
+});
+
+export const drag_block = registerCustomAction("drag_block", async (document: Document, window: Window, from: number, to: number, below: boolean) => {
+  const all = [...document.querySelectorAll<HTMLElement>("#editor > .aa-block")];
+  if (all.length < 2) return;
+  const source = all[((from % all.length) + all.length) % all.length], target = all[((to % all.length) + all.length) % all.length];
+  const pause = (ms: number) => new Promise(done => window.setTimeout(done, ms));
+  const box = source.getBoundingClientRect(), goal = target.getBoundingClientRect();
+  const x = box.left + box.width / 2, y = box.top + Math.min(box.height / 2, 10), endY = goal.top + goal.height * (below ? 0.85 : 0.15);
+  const capture = window.Element.prototype.setPointerCapture;
+  window.Element.prototype.setPointerCapture = function (this: Element, id: number) { if (id !== 7) capture.call(this, id); };
+  const fire = (type: string, at: number, buttons: number) => (document.elementFromPoint(x, at) ?? source).dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, pointerId: 7, isPrimary: true, pointerType: "mouse", clientX: x, clientY: at, button: 0, buttons }));
+  fire("pointerdown", y, 1);
+  await pause(500);
+  for (let step = 1; step <= 12; step++) { fire("pointermove", y + (endY - y) * step / 12, 1); await pause(20); }
+  fire("pointerup", endY, 0);
+  await pause(700);
+  window.Element.prototype.setPointerCapture = capture;
 });
 
 export const scroll_by = registerCustomAction("scroll_by", async (_document: Document, window: Window, distance: number) => { window.scrollBy(0, distance); });

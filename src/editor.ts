@@ -5,11 +5,11 @@ import { EQUATION, blockRuns, codeClosed, fencedAtom, linkAround, readPicture, w
 import { lineBreakIn } from './markdown'
 import { fromMarkdown, toMarkdown, replaceRange, setSource, splitAt, liftPrefix, joinWithPrevious, joinWithNext, wrapSelection, colorSelection, backgroundSelection, toggleBox, sliceMarkdown, order, comparePos, select, turnInto, moveBlocks, duplicateBlocks, deleteBlocks, type BlockSelection, type TurnKind, type Pos } from './document'
 import { History, type ChangeKind, type Snapshot } from './history'
-import { isWritten, markOf, wordEdges, wornAt, editBlock, type Carry } from './rich'
+import { BOLD, CODE, HIGHLIGHT, ITALIC, STRIKE, isWritten, markOf, wordEdges, wornAt, editBlock, type Carry } from './rich'
 import { renderBlock, readBlock, offsetIn, pointAt, revealKey, stillShows, atomElement, type Reveal, type Decoration } from './render'
 import { indentBlocks, renumber, toggleCallout, setCallout } from './document'
 import { htmlToMarkdown } from './paste'
-import { cellAt, cellRange, cellSource, editTable, fromTSV, inOneCell, setTableWidths, tableAlignments, tableRows, tableWidths, writeTable, type Cell, type TableAction } from './table'
+import { cellAt, cellIndex, cellRange, cellSource, editTable, fromTSV, inOneCell, setTableWidths, tableAlignments, tableRows, tableWidths, writeTable, type Cell, type TableAction } from './table'
 import { resizeColumns } from './table-resize'
 import { createControls, type Command, type ToolbarAction } from './controls'
 import { paintSelection } from './selection'
@@ -113,6 +113,7 @@ export function textChange(before: string, after: string, caret: number): { from
 const corrections = lazy(() => import('./correction'))
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
+const DELIMITER = /^[*_~=`]+$/
 
 export function createEditor(host: HTMLElement, options: EditorOptions = {}): Editor {
   drawStyles(host)
@@ -326,10 +327,15 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     const a = blockIndexOf(anchorNode), f = blockIndexOf(focusNode)
     if (a < 0 || f < 0) return null
     const els = elements()
-    const whole = (block: number, offset: number) => blockRuns(blocks[block], atoms).find(run => run.escape && run.to === offset)?.from ?? offset
+    const whole = (block: number, node: Node, nodeOffset: number) => {
+      const cell = (node.nodeType === 1 ? node as Element : node.parentElement)?.closest<HTMLElement>('[data-cell]')
+      const raw = offsetIn(els[block], node, nodeOffset)
+      const offset = cell ? Math.min(Math.max(raw, Number(cell.dataset.from)), Number(cell.dataset.to)) : raw
+      return blockRuns(blocks[block], atoms).find(run => run.escape && run.to === offset)?.from ?? offset
+    }
     const read = {
-      anchor: { block: a, offset: whole(a, offsetIn(els[a], anchorNode, anchorOffset)) },
-      focus: { block: f, offset: whole(f, offsetIn(els[f], focusNode, focusOffset)) },
+      anchor: { block: a, offset: whole(a, anchorNode, anchorOffset) },
+      focus: { block: f, offset: whole(f, focusNode, focusOffset) },
     }
     lastRead = { blocks, anchorNode, anchorOffset, focusNode, focusOffset, read }
     return read
@@ -514,7 +520,7 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     const held = carry?.block === old ? carry : null
     carry = null
     const change = textChange(old.source, text, selection?.focus.block === index ? selection.focus.offset : text.length)
-    const edit = text === raw ? editBlock(old, change.from, change.to, change.text, atoms, held && change.from === held.offset && change.to === held.offset ? held : null) : null
+    const edit = text === raw ? editBlock(old, change.from, change.to, change.text, atoms, held && change.from === held.offset && change.to === held.offset && !DELIMITER.test(change.text) ? held : null) : null
     if (edit) text = edit.source
     const { blocks: next, caret } = setSource(blocks, index, text, edit?.caret)
     if (edit) { commit(next, caret, caret, kind); carrying(caret, caret, edit.carry); return }
@@ -523,6 +529,17 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     const anchor = selection ? within(adjust(selection.anchor)) : caret
     const focus = selection ? within(adjust(selection.focus)) : caret
     commit(next, anchor, focus, kind)
+    if (DELIMITER.test(change.text)) endClosedMarks(old, change.from, index)
+  }
+
+  const endClosedMarks = (old: Block, from: number, index: number) => {
+    const at = readSelection()?.focus, block = blocks[index]
+    if (at?.block !== index) return
+    const closed = [BOLD, ITALIC, STRIKE, HIGHLIGHT, CODE].filter(mark => wornAt(block, at.offset, mark.key, atoms) && !wornAt(old, from, mark.key, atoms))
+    if (!closed.length) return
+    const offset = blockRuns(block, atoms).filter(run => run.kind !== 'syntax' && run.to <= at.offset).at(-1)?.to ?? at.offset
+    setSelection({ block: index, offset }, { block: index, offset })
+    carry = { add: [], remove: closed.map(mark => mark.key), back: 0, block, offset }
   }
 
   const mapOffset = (next: Block[], index: number, last: Pos, text: string, offset: number): Pos => {
@@ -798,9 +815,8 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
       const index = selection.focus.block
       const block = blocks[index], rows = tableRows(block.source)
       if (soft) { insert(selection, '<br>'); return }
-      const r = rows.findIndex(row => row.some(cell => selection.focus.offset >= cell.from && selection.focus.offset <= cell.to))
-      const c = r < 0 ? 0 : rows[r].findIndex(cell => selection.focus.offset >= cell.from && selection.focus.offset <= cell.to)
-      if (r >= 0 && r < rows.length - 1) { toCell(index, r + 1, c, 'to'); return }
+      const [r, c] = cellIndex(rows, selection.focus.offset)
+      if (r < rows.length - 1) { toCell(index, r + 1, c, 'to'); return }
       if (r > 0 && rows[r].every(cell => !cell.text.trim())) {
         const source = editTable(block, 'delete-row', r, 0)
         const change = replaceRange(blocks, { block: index, offset: 0 }, { block: index, offset: block.source.length }, source)

@@ -1,5 +1,5 @@
 import type { ActionTemplate } from "@antithesishq/bombadil/browser";
-import { aa_select, at, compose, expect, key, paste, pick, place, press, press_on, typed } from "./actions.ts";
+import { aa_select, at, at_start_of, compose, drag_block, expect, key, paste, pick, place, press, press_on, typed } from "./actions.ts";
 
 export type Scenario = { name: string; doc: string; steps: ActionTemplate[]; expect: string };
 
@@ -11,6 +11,8 @@ const is = (value: string) => "return editor.value === " + JSON.stringify(value)
 
 export const SCENARIOS: Scenario[] = [
   { name: "typing lands at the caret", doc: "One two", steps: [place(0, 2), typed(" three")], expect: is("One two three") },
+  { name: "a dragged block keeps the keys: backspace takes it away", doc: "Alpha\n\nBeta\n\nGamma", steps: [drag_block(0, 2, true), press(8)], expect: is("Beta\n\nGamma") },
+  { name: "a dragged block is one step to undo", doc: "Alpha\n\nBeta\n\nGamma", steps: [drag_block(0, 2, true), expect("moved", "return editor.value === 'Beta\\n\\nGamma\\n\\nAlpha' || editor.value"), key("z", false, true, false)], expect: is("Alpha\n\nBeta\n\nGamma") },
   { name: "undo and redo come back: paragraphs", doc: "One\n\nTwo", steps: [at(".aa-block", -1), typed(" more words"), press(13), typed("new line")], expect: comesBack },
   { name: "undo with a diagram name still open", doc: diagram, steps: [addNote, typed("Draft")], expect: "if (document.activeElement?.shadowRoot?.activeElement?.value !== 'Draft') return 'missing draft'; " + comesBack },
   { name: "leaving the diagram saves the name", doc: diagram + "\n\nAfter", steps: [addNote, typed("Draft"), at(lastBlock, -1)], expect: "return editor.value.includes('{Draft}') || editor.value" },
@@ -25,6 +27,12 @@ export const SCENARIOS: Scenario[] = [
   { name: "a table pasted into an empty bullet takes its place", doc: "- ", steps: [at(".aa-block", -1), paste("a\tb", "")], expect: is("| a | b |\n| --- | --- |") },
   { name: "enter from a pasted row into prose keeps the cells", doc: "After", steps: [place(0, 0), paste("a\tb\nc\td", ""), aa_select(0, 26, 1, 2), press(13), typed("X")], expect: is("| a | b |\n| --- | --- |\n|  |  |\n\nXter") },
   { name: "enter back into a header keeps the other column", doc: "| a | b |\n| --- | --- |\n| c | d |\n\nAfter", steps: [aa_select(1, 2, 0, 6), press(13)], expect: is("| a |  |\n| --- | --- |\n| c |  |\n\nter") },
+  { name: "enter from a header cell's start goes to the cell below", doc: "| **Name** | **Role** |\n| --- | --- |\n| Ada | Writer |", steps: [at_start_of("[data-cell='0:0']"), press(13), typed("X")], expect: is("| **Name** | **Role** |\n| --- | --- |\n| AdaX | Writer |") },
+  { name: "enter from a last row cell's start adds a row under it", doc: "| **Name** | **Role** |\n| --- | --- |\n| Ada | Writer |", steps: [at_start_of("[data-cell='1:0']"), press(13), typed("X")], expect: is("| **Name** | **Role** |\n| --- | --- |\n| Ada | Writer |\n| X |  |") },
+  { name: "a closing ** ends the bold", doc: "", steps: [at(".aa-block", 0), typed("**bold"), typed("*"), typed("*"), typed(" plain")], expect: is("**bold** plain") },
+  { name: "a closing * ends the italic", doc: "", steps: [at(".aa-block", 0), typed("one *two"), typed("*"), typed(" three")], expect: is("one *two* three") },
+  { name: "a closing backtick ends the code", doc: "", steps: [at(".aa-block", 0), typed("run `vp"), typed("`"), typed(" now")], expect: is("run `vp` now") },
+  { name: "words typed inside bold stay bold", doc: "**bold**", steps: [place(0, 4), typed("er")], expect: is("**boerld**") },
   { name: "tabs pasted into code stay tabs", doc: "```\ncode\n```", steps: [at(".aa-block", -1), paste("a\tb", "")], expect: "return editor.value.includes('a\\tb') || editor.value" },
   { name: "[] and a space make a box", doc: "", steps: [at(".aa-block", 0), typed("[] task")], expect: is("- [ ] task") },
   { name: "--- in an empty block makes a divider", doc: "", steps: [at(".aa-block", 0), typed("---")], expect: "return !!editor.element.querySelector('.aa-block[data-kind=divider]') || editor.value" },

@@ -69,7 +69,7 @@ function check() {
   const chosen = document.getSelection()?.rangeCount ? document.getSelection()!.getRangeAt(0) : null
   live.forEach((text, index) => {
     if (fresh[index] === undefined || text === fresh[index]) return
-    if (elements[index]?.contains(document.activeElement) || (chosen && elements[index] && chosen.intersectsNode(elements[index])) || written[index]?.kind === 'tabs' || written[index]?.kind === 'toc') return
+    if (document.documentElement.hasAttribute('data-drag-active') || elements[index]?.contains(document.activeElement) || (chosen && elements[index] && chosen.intersectsNode(elements[index])) || written[index]?.kind === 'tabs' || written[index]?.kind === 'toc') return
     note('drawn_as_read', 'block ' + index + ' shows something else than the same Markdown drawn afresh', JSON.stringify({ live: text, fresh: fresh[index], reveal: elements[index]?.dataset.reveal, source: written[index]?.source }))
   })
 }
