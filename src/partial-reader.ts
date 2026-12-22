@@ -1,10 +1,8 @@
 import { BUTTON_PARTIAL, readButtonPartial, paintButton } from './button-partial'
 import '@0001-labs/design-system-1/ds1/2-core/ds-button'
-import { configureI18n } from '@0001-labs/design-system-1/ds1/1-root/i18n'
+import './own-language'
 import { word } from './words'
 export { BUTTON_STATES, readButtonPartial, writeButtonPartial, type ButtonState, type ButtonPartial } from './button-partial'
-
-configureI18n({ autoLoad: false, persist: false, langTarget: false })
 
 export function renderPartials(root: HTMLElement): void {
   const doc = root.ownerDocument, walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT)

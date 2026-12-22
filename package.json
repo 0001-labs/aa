@@ -10,6 +10,7 @@
   "homepage": "https://aa.0001.dev",
   "files": [
     "dist/*.js",
+    "dist/shared/*.js",
     "dist/*.d.ts",
     "src/aa.css",
     "src/ds1/",
@@ -24,6 +25,7 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
+      "design-system-1": "./dist/shared/aa.js",
       "import": "./dist/aa.js"
     },
     "./aa.css": "./src/aa.css",
@@ -45,6 +47,7 @@
     },
     "./partial-reader": {
       "types": "./dist/partial-reader.d.ts",
+      "design-system-1": "./dist/shared/partial-reader.js",
       "import": "./dist/partial-reader.js"
     },
     "./parse": {
@@ -55,7 +58,8 @@
   "sideEffects": [
     "./src/element.ts",
     "./src/aa.css",
-    "./dist/aa.js"
+    "./dist/aa.js",
+    "./dist/shared/aa.js"
   ],
   "scripts": {
     "prepare": "node scripts/ds1-sheets.mjs",
@@ -79,6 +83,14 @@
   "packageManager": "pnpm@11.7.0",
   "publishConfig": {
     "access": "public"
+  },
+  "peerDependencies": {
+    "@0001-labs/design-system-1": "^0.6.42"
+  },
+  "peerDependenciesMeta": {
+    "@0001-labs/design-system-1": {
+      "optional": true
+    }
   },
   "dependencies": {
     "yjs": "^13.6.33"

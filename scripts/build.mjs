@@ -10,6 +10,13 @@ const lazyFiles = beside({ './components': './aa-components.js', './correction':
 const shareCore = beside({ './markdown': './aa.js' })
 const single = { output: { codeSplitting: false } }
 const css = { cssTarget }
+const hostDesignSystem = {
+  name: 'aa-host-design-system', enforce: 'pre',
+  resolveId: id => /\/own-language$/.test(id) ? '\0aa-host-language'
+    : id.startsWith('@0001-labs/design-system-1/') && !/\?(?:raw|inline)$/.test(id) ? { id, external: true } : null,
+  load: id => id === '\0aa-host-language' ? '' : null,
+}
+const shared = (entry, file, plugins) => [entry, 'shared/' + file, { plugins: [hostDesignSystem, ...plugins], rolldownOptions: single, ...css }]
 
 const fileBeside = { plugins: [lazyIcons, shareCore], rolldownOptions: single, ...css }
 const entries = [
@@ -23,6 +30,11 @@ const entries = [
   ['src/diagram-language.ts', 'diagram-language.js', {}],
   ['src/marker.ts', 'marker.js', {}],
   ['src/partial-reader.ts', 'partial-reader.js', { plugins: [lazyIcons], rolldownOptions: single }],
+  shared('src/index.ts', 'aa.js', [lazyFiles]),
+  shared('src/components.ts', 'aa-components.js', [shareCore]),
+  shared('src/correction.ts', 'aa-correction.js', [shareCore]),
+  shared('src/drag.ts', 'aa-drag.js', [shareCore]),
+  shared('src/partial-reader.ts', 'partial-reader.js', []),
   ['src/comments-markdown.ts', 'comments-markdown.js', { rolldownOptions: single }],
   ['src/parse.ts', 'parse.js', { rolldownOptions: single }],
 ]

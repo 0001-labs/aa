@@ -7,10 +7,8 @@ import '@0001-labs/design-system-1/ds1/3-unit/ds-select'
 import '@0001-labs/design-system-1/ds1/4-page/ds-overlay'
 import '@0001-labs/design-system-1/ds1/3-unit/ds-table-of-contents'
 import overlayStyles from '@0001-labs/design-system-1/ds1/4-page/styles/ds-overlay.css?inline'
-import { configureI18n } from '@0001-labs/design-system-1/ds1/1-root/i18n'
+import './own-language'
 import { word } from './words'
-
-configureI18n({ autoLoad: false, persist: false, langTarget: false })
 
 export function drawButtonPartial(element: HTMLElement, source: string, canWrite: () => boolean): () => void {
   let value = readButtonPartial(source)!
