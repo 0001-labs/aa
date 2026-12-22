@@ -69,7 +69,7 @@ Toolbar, slash menu, block selection, block dragging with no handle on Drag's so
 
 ## Scripts
 
-- Aa is internal at https://aa.0001.dev, without tracking. Retained docs are in the [Consistency editor](https://consistency.site/?open=11GZHK).
+- [Aa’s site](https://aa.0001.dev) is served by Consistency. Edit and publish it in the [Consistency editor](https://consistency.site/?open=11GZHK).
 - `vp run build` — rebuild the editor and CLI before `node bombadil/run.mjs`. Use `regressions` for table selections, line breaks, block boundaries and rename undo.
 - `vp run check` — type check
 
