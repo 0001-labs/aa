@@ -55,6 +55,9 @@ function roundedPolygon(input: Point[], radius: number): string {
   }).join(' ') + ' Z'
 }
 
+const DRAWS_NOTHING_BEFORE = new Set(['paragraph', 'heading', 'quote'])
+const EVENS_LINES = /balance|pretty/
+
 export function paintSelection(host: HTMLElement): () => void {
   const doc = host.ownerDocument, view = doc.defaultView ?? window
   let frame = 0, stopped = false, composing = false
@@ -85,6 +88,8 @@ export function paintSelection(host: HTMLElement): () => void {
       if (range.collapsed || typeof range.getClientRects !== 'function') continue
       const box = block.getBoundingClientRect(), style = view.getComputedStyle(block)
       if (style.writingMode && style.writingMode !== 'horizontal-tb' || Math.abs(box.width - block.offsetWidth) > 1) continue
+      const front = DRAWS_NOTHING_BEFORE.has(block.dataset.kind ?? '')
+      if (!front && EVENS_LINES.test(style.getPropertyValue('text-wrap'))) continue
       const line = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.2
       const rects = Array.from(range.getClientRects()).filter(r => r.width > 0 && r.height > 0).map(r => ({ left: r.left - box.left + block.scrollLeft - block.clientLeft, right: r.right - box.left + block.scrollLeft - block.clientLeft, top: r.top - box.top + block.scrollTop - block.clientTop, bottom: r.bottom - box.top + block.scrollTop - block.clientTop }))
       if (!rects.length) continue
@@ -98,7 +103,7 @@ export function paintSelection(host: HTMLElement): () => void {
       block.style.setProperty('--aa-selection-box', `${y}px auto auto ${x}px`)
       block.style.setProperty('--aa-selection-width', `${width}px`)
       block.style.setProperty('--aa-selection-height', `${height}px`)
-      block.setAttribute('data-aa-selection', '')
+      block.setAttribute('data-aa-selection', front ? 'before' : 'after')
       painted.add(block)
     }
   }
