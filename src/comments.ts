@@ -63,7 +63,7 @@ export type CommentStore = {
 
 export type TextEdit = { start: number; end: number; text: string }
 
-export function textChange(before: string, after: string): TextEdit {
+export function textChange(before: string, after: string, caret?: number): TextEdit {
   let start = 0
   while (start < before.length && start < after.length && before[start] === after[start]) start++
   let end = before.length, tail = after.length
@@ -72,6 +72,10 @@ export function textChange(before: string, after: string): TextEdit {
   let slid = start, slidEnd = end, slidTail = tail
   while (!boundary(slid) && slid > 0 && before[slid - 1] === after[slidTail - 1] && before[slid - 1] === before[slidEnd - 1]) { slid--; slidEnd--; slidTail-- }
   if (slid < start && boundary(slid)) { start = slid; end = slidEnd; tail = slidTail }
+  if (caret !== undefined) {
+    const by = caret - tail, text = after.slice(start + by, caret)
+    if (start + by >= 0 && end + by <= before.length && before.slice(0, start + by) + text + before.slice(end + by) === after) return { start: start + by, end: end + by, text }
+  }
   return { start, end, text: after.slice(start, tail) }
 }
 
