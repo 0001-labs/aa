@@ -206,10 +206,12 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
   if (word('Heading') !== 'Heading') host.style.setProperty('--aa-heading-word', JSON.stringify(word('Heading')))
   host.setAttribute('role', 'textbox')
   host.setAttribute('aria-multiline', 'true')
+  let named = ''
   const describe = () => {
     host.setAttribute('aria-readonly', String(readOnly))
     if (placeholder) host.setAttribute('aria-placeholder', placeholder)
     else host.removeAttribute('aria-placeholder')
+    if (!host.hasAttribute('aria-labelledby') && (host.getAttribute('aria-label') ?? '') === named) host.setAttribute('aria-label', named = placeholder || word('Text'))
   }
   describe()
 

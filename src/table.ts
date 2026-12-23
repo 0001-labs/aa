@@ -48,6 +48,8 @@ export function tableAlignments(source: string): Alignment[] {
     return start && end ? 'center' : end ? 'end' : start ? 'start' : null
   })
 }
+export const NARROWEST = 4
+
 export function tableWidths(source: string): (number | null)[] {
   const line = source.split('\n')[1] ?? ''
   return line.replace(/^\s*\|/, '').replace(/\|\s*$/, '').split('|').map(cell => {

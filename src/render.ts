@@ -1,5 +1,5 @@
 import { blockRuns, fencedAtom, DEFAULT_ATOMS, type AtomSyntax, type Block, type Run } from './markdown'
-import { tableAlignments, tableRows, tableWidths } from './table'
+import { NARROWEST, tableAlignments, tableRows, tableWidths } from './table'
 import { word } from './words'
 import { iconMask } from './icons'
 import { initialOf } from './comments'
@@ -288,6 +288,8 @@ function renderTable(element: HTMLElement, block: Block, reveal: Reveal, decorat
         handle.setAttribute('role', 'separator')
         handle.setAttribute('aria-orientation', 'vertical')
         handle.setAttribute('aria-label', word('Column width'))
+        handle.setAttribute('aria-valuemin', String(NARROWEST))
+        handle.setAttribute('aria-valuenow', String(widths[column] ?? NARROWEST))
         node.append(handle)
       }
       node.append(leading, content)

@@ -97,7 +97,10 @@ export function createNesting(nested: Nested, state: () => { readOnly: boolean; 
     let endNaming = () => {}
     const row = document.createElement('div')
     row.className = 'aa-tabs-row'
-    row.setAttribute('role', 'tablist')
+    const list = document.createElement('div')
+    list.className = 'aa-tabs-list'
+    list.setAttribute('role', 'tablist')
+    row.append(list)
     const panel = document.createElement('div')
     panel.className = 'aa-tab-panel'
     panel.setAttribute('role', 'tabpanel')
@@ -109,7 +112,7 @@ export function createNesting(nested: Nested, state: () => { readOnly: boolean; 
     }
     const buildRow = () => {
       endNaming()
-      row.replaceChildren(...tabs.map((tab, index) => {
+      list.replaceChildren(...tabs.map((tab, index) => {
         const button = document.createElement('button')
         button.type = 'button'
         button.className = 'aa-tab'
@@ -130,6 +133,8 @@ export function createNesting(nested: Nested, state: () => { readOnly: boolean; 
         })
         return button
       }))
+      row.replaceChildren(list)
+      panel.setAttribute('aria-label', tabs[current]?.name || word('Tab {number}', { number: current + 1 }))
       if (!state().readOnly) {
         const add = document.createElement('button')
         add.type = 'button'

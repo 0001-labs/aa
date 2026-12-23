@@ -1,4 +1,5 @@
-const NARROWEST = 4
+import { NARROWEST } from './table'
+
 const SETTLE = 140
 
 type Options = {
@@ -14,7 +15,11 @@ export function resizeColumns(host: HTMLElement, options: Options): () => void {
   const measured = (block: HTMLElement) => handlesIn(block).map(handle => handle.parentElement!.getBoundingClientRect().width)
   const apply = (block: HTMLElement, widths: readonly number[]) => block.style.setProperty('--aa-table-columns', widths.map(width => `${width}px`).join(' '))
   const inSquares = (widths: readonly number[], unit: number) => widths.map(width => Math.max(NARROWEST, Math.round(width / unit)))
-  const reach = (handle: HTMLElement) => handle.style.setProperty('--ds-table-resize-height', `${blockOf(handle).getBoundingClientRect().height}px`)
+  const reach = (handle: HTMLElement) => {
+    const block = blockOf(handle)
+    handle.style.setProperty('--ds-table-resize-height', `${block.getBoundingClientRect().height}px`)
+    handle.setAttribute('aria-valuenow', String(Math.round(handle.parentElement!.getBoundingClientRect().width / options.square(block))))
+  }
 
   let drag: { handle: HTMLElement; block: HTMLElement; pointer: number; index: number; start: number; before: number[]; written: string; widths: number[]; unit: number; rtl: boolean } | null = null
 

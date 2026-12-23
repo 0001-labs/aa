@@ -585,6 +585,7 @@ button.aa-thread-head:focus-visible { outline: 2px solid var(--ds-focus-ring, #5
 
 .aa-atom.aa-tabs { display: block; width: 100%; vertical-align: top; }
 .aa-tabs-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: calc(4px * var(--aa-sf)); min-height: var(--aa-unit); margin-inline-start: calc(-4px * var(--aa-sf)); line-height: calc(16px * var(--aa-sf)); white-space: nowrap; }
+.aa-tabs-list { display: contents; }
 .aa-tab { flex: none; display: inline-flex; align-items: flex-end; gap: calc(4px * var(--aa-sf)); box-sizing: border-box; height: calc(16px * var(--aa-sf)); margin: 0; padding: 0 calc(4px * var(--aa-sf)); border: 0; border-radius: var(--ds-radius, calc(4px * var(--aa-sf))); background: none; color: var(--ds-text-color-muted, GrayText); font: inherit; letter-spacing: inherit; line-height: calc(16px * var(--aa-sf)); white-space: nowrap; cursor: pointer; -webkit-user-select: none; user-select: none; }
 .aa-tab[aria-selected="true"] { color: var(--ds-text-color, inherit); }
 .aa-tab:focus-visible { outline: 2px solid var(--ds-focus-ring, currentColor); outline-offset: -2px; }
