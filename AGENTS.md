@@ -100,7 +100,7 @@ Aa brings its own styles (`src/styles.ts`): `aa.css` with its fonts and the Desi
 
 A product that installs Design system 1 adds `design-system-1` to its bundler's resolve conditions. Aa then imports the product's own components, icons and language instead of carrying copies (`dist/shared`, built by `hostDesignSystem` in `scripts/build.mjs`), and leaves language settings to the product.
 
-Products install an exact release of `@0001-labs/aa` from npm; it ships no source maps. Aa takes Drag and Design system 1 from npm, too. Aa exports nothing through Sync 1; only its documentation takes Design system 1's docs kit through it.
+Products install an exact release of `@0001-labs/aa` from npm; it ships no source maps. Aa takes Drag and Design system 1 from npm, too.
 
 ## Releasing to npm
 

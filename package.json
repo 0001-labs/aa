@@ -64,7 +64,7 @@
   "scripts": {
     "prepare": "node scripts/ds1-sheets.mjs",
     "build": "rm -rf dist && node scripts/ds1-sheets.mjs && vp exec tsc -p tsconfig.build.json && node scripts/build.mjs",
-    "check": "sync1 check && vp exec tsrs --noEmit && vp run id",
+    "check": "vp exec tsrs --noEmit && vp run id",
     "id": "node scripts/check-id.mjs",
     "release": "node scripts/release.mjs"
   },
