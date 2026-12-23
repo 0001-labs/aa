@@ -302,7 +302,7 @@ export function readPicture(source: string): { alt: string; src: string; width: 
 export function writePicture(alt: string, src: string, width: number | null): string {
   return `![${alt}](${src}${width ? ` "w${width}"` : ''})`
 }
-export const EQUATION = atomPattern('equation', /\$(?!\$)(?:\\.|[^$\n])+\$/)
+export const EQUATION = atomPattern('equation', /\$(?![\s$])(?:\\.|[^$\\\n])*(?:\\.|[^\s$\\])\$(?!\d)/)
 
 export const DEFAULT_ATOMS: readonly AtomSyntax[] = [IMAGE, EQUATION]
 

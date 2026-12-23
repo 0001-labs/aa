@@ -82,7 +82,7 @@
 [data-color="blue"] { color: var(--aa-color-blue, light-dark(#006de8, #69d8fb)); }
 [data-color="purple"] { color: var(--aa-color-purple, light-dark(#b92f8d, #f5aad1)); }
 .aa-c, .aa-block[data-kind="code"] { font-family: "Inter Arrows", var(--aa-typeface-mono, var(--ds-typeface-mono, "Aa Mono")), "Aa Mono", ui-monospace, "SF Mono", Menlo, monospace; font-size: var(--aa-code-size, calc(var(--ds-code-text-size, 13px) * var(--aa-sf))); font-variant-ligatures: none; letter-spacing: 0; }
-.aa-c { padding: 0 calc(4px * var(--aa-sf)); border-radius: var(--ds-radius, calc(4px * var(--aa-sf))); background: var(--aa-code-fill, var(--ds-fill, light-dark(#e6e6e6, #3c3c3c))); }
+.aa-c { padding: 0 calc(4px * var(--aa-sf)); border-radius: var(--ds-radius, calc(4px * var(--aa-sf))); -webkit-box-decoration-break: clone; box-decoration-break: clone; background: var(--aa-code-fill, var(--ds-fill, light-dark(#e6e6e6, #3c3c3c))); }
 a.aa-link:not([data-color]) { color: var(--aa-link, currentColor); }
 .aa[data-colorless] .aa-block [data-color] { color: inherit; }
 .aa[data-colorless] .aa-block .aa-bg { background: none; }
