@@ -150,7 +150,7 @@ function mount(value: string, into: HTMLElement, live: boolean): Editor {
         comments: [{ id: 'c' + index, author: people[1], body: thread.body, createdAt: at }], ...(thread.resolved ? { resolvedAt: at, resolvedBy: me } : {}) }
     }) })
     const panel = document.querySelector<HTMLElement>('#comments')!
-    if (example.commentsPanel) { panel.hidden = false; store.panel = panel }
+    if (example.commentsPanel) { panel.hidden = false; store.panel = panel } else store.anchors = ['element', 'message']
     options.comments = store
   }
   if (example?.sourceComments) options.sourceComments = { me: { id: 'Jo4712', name: 'Joachim' } }

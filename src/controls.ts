@@ -319,6 +319,7 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
     const input = document.createElement('input'); input.type = 'file'; input.multiple = true
     input.addEventListener('change', () => Array.from(input.files ?? []).forEach(file => editor.insertFile(file)), { once: true }); input.click()
   } })
+  if (options.comments?.anchors?.includes('message')) builtin.push({ id: 'message', label: 'Message', icon: 'comment', keywords: 'comment note ask agent', run: () => { editor.comments?.start('message') } })
   const blockMenu = (at?: DOMRect, picture?: Element) => {
     if (target < 0 || options.menus === false) return
     const active = editor.activeBlock()
@@ -327,6 +328,7 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
       ?.querySelector<HTMLElement>(':scope > .aa-caption:empty')
     const commands: Command[] = [
       ...(caption ? [{ id: 'add-caption', label: 'Add a caption', icon: 'text', run: () => addPictureCaption(caption) }] : []),
+      ...(options.comments?.anchors?.includes('element') ? [{ id: 'comment', label: 'Comment', icon: 'comment', run: () => { editor.comments?.start('element') } }] : []),
       ...builtin, { id: 'duplicate', label: 'Duplicate', icon: 'duplicate', run: () => editor.blockAction('duplicate') },
       { id: 'delete', label: 'Delete', icon: 'delete', run: () => editor.blockAction('delete') },
       { id: 'up', label: 'Move up', icon: 'up', enabled: e => e.reordering, run: () => editor.blockAction('up') },

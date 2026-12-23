@@ -385,6 +385,59 @@ dialog.aa-sheet::backdrop { background: color-mix(in srgb, var(--ds-black, #2a2a
 .aa-comment--unread { box-shadow: inset 0 -1px var(--ds-orange, #fec20d); }
 .aa-comment--draft { background: var(--aa-comment-fill-open, color-mix(in srgb, var(--ds-orange, #fec20d) 55%, transparent)); }
 @media (forced-colors: active) { .aa-comment { background: none; outline: 1px solid Highlight; } }
+.aa-comments-layer { position: absolute; top: 0; left: 0; z-index: 2; width: 0; height: 0; }
+.aa-comment-frame { position: absolute; box-sizing: border-box; border: 1px solid var(--ds-orange, #fec20d); border-radius: calc(2px * var(--ds-sf, 1)); pointer-events: none; }
+.aa-comment-frame[hidden] { display: none; }
+.aa-comment-mark {
+  --aa-unit: var(--ds-unit, var(--ds-1, calc(20px * var(--ds-sf, 1))));
+  --aa-sf: var(--ds-sf, 1);
+  --aa-muted: var(--ds-text-color-muted, light-dark(#797979, #ababab));
+  box-sizing: border-box;
+  display: block;
+  width: calc(12 * var(--aa-unit));
+  margin: 0;
+  padding: calc(var(--aa-unit) / 2);
+  border: 0;
+  border-radius: var(--ds-radius, calc(4px * var(--aa-sf)));
+  background: var(--ds-background-color, light-dark(#fff, #1e1e1e));
+  box-shadow: inset 0 0 0 1px var(--aa-rule, var(--ds-border-color, light-dark(#d8d8d8, #3d3d3d)));
+  color: var(--ds-text-color, light-dark(#1e1e1e, #fff));
+  font-family: "Inter Arrows", var(--aa-typeface, var(--ds-typeface-regular, system-ui)), system-ui, sans-serif;
+  font-size: var(--ds-type-size-default, calc(14px * var(--aa-sf)));
+  font-weight: var(--ds-type-weight-default, 400);
+  letter-spacing: var(--ds-type-letterspacing-default, calc(-0.3px * var(--aa-sf)));
+  line-height: var(--aa-unit);
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.aa-comments-layer > .aa-comment-mark { position: absolute; }
+.aa-comment-mark > .aa-comment-meta { align-items: center; }
+.aa-comment-mark > .aa-comment-body { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+.aa-comment-mark > :is(.aa-thread-quote, .aa-comment-replies) { display: block; margin-left: var(--aa-unit); color: var(--aa-muted); }
+.aa-comment-mark:is([data-unread], [data-open], :hover) { box-shadow: inset 0 0 0 1px var(--ds-orange, #fec20d); }
+.aa-comment-mark:focus-visible { outline: 2px solid var(--ds-focus-ring, #594dff); outline-offset: 1px; }
+.aa-comment-mark[data-movable] { cursor: grab; }
+.aa-comment-mark[data-carried] { z-index: 1; cursor: grabbing; box-shadow: inset 0 0 0 1px var(--ds-orange, #fec20d), var(--ds-shadow, 0 calc(4px * var(--aa-sf)) calc(20px * var(--aa-sf)) rgb(0 0 0 / 0.08)); }
+.aa-comment-mark:is([data-pinned], [data-kind="element"]):not(.aa-comments-tray > *),
+.aa-comments-layer > .aa-comment-mark[data-comment="draft"] {
+  display: grid;
+  place-items: center;
+  width: var(--aa-unit);
+  height: var(--aa-unit);
+  padding: 0;
+  border-radius: 50%;
+  background: none;
+  box-shadow: none;
+}
+.aa-comments-layer > .aa-comment-mark:is([data-pinned], [data-kind="element"]) > :not(.aa-comment-meta, .aa-comment-avatar),
+.aa-comments-layer > .aa-comment-mark:is([data-pinned], [data-kind="element"]) > .aa-comment-meta > :not(.aa-comment-avatar) { display: none; }
+.aa-comments-layer > .aa-comment-mark:is([data-pinned], [data-kind="element"]):is([data-unread], [data-open], :hover) .aa-comment-avatar { box-shadow: 0 0 0 2px var(--ds-orange, #fec20d); }
+.aa-comments-tray { display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--aa-unit) / 2); margin-top: var(--aa-unit); }
+.aa-comments-tray[data-empty] { display: none; }
+.aa-comments-tray > .aa-comment-mark { width: 100%; }
+.aa-comments-resolved { background: none; color: var(--aa-muted); }
+.aa-comments-resolved[hidden] { display: none; }
 
 .aa-comments {
   --aa-unit: var(--ds-unit, var(--ds-1, calc(20px * var(--ds-sf, 1))));

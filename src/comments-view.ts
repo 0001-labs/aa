@@ -1,10 +1,12 @@
 import { menuCell } from './controls'
 import { watchLayout } from './selection'
-import { anchorThreads, applyEdit, countThreads, initialOf, mapRange, mentionQuery, mentionsIn, movedThreads, personColour, REACTION_EMOJIS, momentLabel, relocate, sortThreads, textChange, threadsAt, type AnchoredThread, type Comment, type CommentMove, type CommentPerson, type CommentRange, type CommentStore, type CommentThread } from './comments'
+import { anchorThreads, applyEdit, countThreads, initialOf, mapRange, mentionQuery, mentionsIn, movedThreads, personColour, REACTION_EMOJIS, momentLabel, relocate, sortThreads, textChange, threadsAt, type AnchoredThread, type Comment, type CommentKind, type CommentMove, type CommentPerson, type CommentRange, type CommentStore, type CommentThread } from './comments'
 import type { Decoration } from './render'
 import { iconElement } from './icons'
 import { aaLanguage, word } from './words'
 import { drawStyles } from './styles'
+import { quoteOf } from './comment-anchors'
+import { createCommentsLayer, type CommentsLayer, type CommentsLayout } from './comments-layer'
 
 export type CommentsViewOptions = {
   store: CommentStore
@@ -17,11 +19,12 @@ export type CommentsViewOptions = {
   conversation?: boolean | 'rows'
   formatConversationDay?: (timestamp: number) => string
   showReply?: boolean
+  layout?: CommentsLayout
 }
 
 export type CommentsView = {
   open(threadId: string): void
-  start(): boolean
+  start(kind?: CommentKind, at?: { x: number; y: number }): boolean
   close(): boolean
   changed(): void
   readonly threads: readonly AnchoredThread[]
@@ -92,21 +95,68 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
   let filter: 'open' | 'resolved' = 'open'
   const shown = (thread: AnchoredThread) => !panel || (filter === 'resolved' ? !!thread.resolvedAt : !thread.resolvedAt)
 
+  let layer: CommentsLayer | null = null
+  let showResolved = false
+  const takes = (kind: CommentKind) => !!options.layout && !panel && !!store.anchors?.includes(kind)
+  const square = () => 20 * (parseFloat(getComputedStyle(host).getPropertyValue('--aa-sf')) || 1)
+
   const canWrite = () => !!store.me && !options.readOnly()
   const openThread = () => placed.find(thread => thread.id === openId) ?? null
 
   const decorate = () => {
     const ranges: Decoration[] = []
     for (const thread of placed) {
-      if (thread.orphaned || !shown(thread)) continue
+      if (thread.kind || thread.orphaned || !shown(thread)) continue
       const classes = ['aa-comment', thread.id === openId ? 'aa-comment--open' : '', thread.unread ? 'aa-comment--unread' : '', thread.resolvedAt ? 'aa-comment--resolved' : ''].filter(Boolean).join(' ')
       ranges.push({ from: thread.from, to: thread.to, className: classes, attributes: { 'data-comment': thread.id } })
     }
-    if (draft) ranges.push({ from: draft.from, to: draft.to, className: 'aa-comment aa-comment--open aa-comment--draft', attributes: { 'data-comment': 'draft' } })
+    if (draft && !draft.kind) ranges.push({ from: draft.from, to: draft.to, className: 'aa-comment aa-comment--open aa-comment--draft', attributes: { 'data-comment': 'draft' } })
     options.decorate(ranges)
+    drawLayer()
   }
 
-  const rectsOf = (id: string): DOMRect[] => Array.from(host.querySelectorAll<HTMLElement>('[data-comment]')).filter(span => (span.getAttribute('data-comment') ?? '').split(' ').includes(id)).flatMap(span => Array.from(span.getClientRects()))
+  const marked = (thread: AnchoredThread) => thread.kind || thread.orphaned
+  const drawLayer = () => {
+    if (!layer) return
+    const open = placed.filter(thread => marked(thread) && !thread.resolvedAt)
+    const resolved = store.tray && showResolved ? placed.filter(thread => marked(thread) && thread.resolvedAt) : []
+    const drafted = draft?.kind ? [{ ...draft, id: 'draft' }] : []
+    layer.draw([...open, ...resolved, ...drafted], draft ? 'draft' : openId, canWrite() && !!store.move)
+    const count = placed.filter(thread => marked(thread) && thread.resolvedAt).length
+    resolvedToggle.hidden = !count
+    resolvedToggle.textContent = word('{count} resolved', { count })
+    resolvedToggle.setAttribute('aria-expanded', String(showResolved))
+    if (store.tray && store.tray.lastElementChild !== resolvedToggle) store.tray.append(resolvedToggle)
+    store.tray?.toggleAttribute('data-empty', !store.tray.querySelector('.aa-comment-mark') && !count)
+  }
+  const drawMark = (id: string, button: HTMLElement) => {
+    const thread = placed.find(each => each.id === id), first = thread?.comments[0]
+    if (!thread || !first) {
+      button.setAttribute('aria-label', word('Add a comment'))
+      button.replaceChildren(...(store.me ? [personAvatar(store.me)] : []))
+      return
+    }
+    const meta = el('span', 'aa-comment-meta'), name = el('span', 'aa-comment-author'), time = el('span', 'aa-comment-time'), body = el('span', 'aa-comment-body')
+    name.textContent = first.author.name
+    time.textContent = momentLabel(first.createdAt)
+    meta.append(personAvatar(first.author), name, time)
+    body.append(...mentionPieces(first.body, first.mentions ?? []))
+    button.replaceChildren(meta, body)
+    if (thread.orphaned && thread.quote) {
+      const quote = el('span', 'aa-thread-quote')
+      quote.textContent = word('“{quote}” is no longer in the text', { quote: thread.quote.replace(/\s+/g, ' ').slice(0, 80) })
+      meta.after(quote)
+    }
+    const replies = thread.comments.length - 1
+    if (replies) { const count = el('span', 'aa-comment-replies'); count.textContent = replies === 1 ? word('1 reply') : word('{count} replies', { count: replies }); button.append(count) }
+    button.setAttribute('aria-label', `${first.author.name}: ${first.body}`)
+  }
+  const lookOf = (id: string) => {
+    const thread = placed.find(each => each.id === id), first = thread?.comments[0]
+    return JSON.stringify(first ? [first.author, first.body, momentLabel(first.createdAt), thread.comments.length, thread.orphaned && thread.quote] : [store.me?.id ?? ''])
+  }
+
+  const rectsOf = (id: string): DOMRect[] => layer?.rectsOf(id).length ? layer.rectsOf(id) : Array.from(host.querySelectorAll<HTMLElement>('[data-comment]')).filter(span => (span.getAttribute('data-comment') ?? '').split(' ').includes(id)).flatMap(span => Array.from(span.getClientRects()))
 
   const queueMoves = (moves: readonly CommentMove[]) => {
     if (!store.move || !moves.length) return
@@ -122,14 +172,18 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
 
   const receive = (threads: readonly CommentThread[]) => {
     if (destroyed) return
+    const known = new Map(stored.map(thread => [thread.id, thread])), here = new Map(options.value() === lastValue ? placed.map(thread => [thread.id, thread]) : [])
     stored = threads
     lastValue = options.value()
-    placed = anchorThreads(threads, options.value())
+    placed = anchorThreads(threads, lastValue).map(thread => {
+      const was = known.get(thread.id), now = here.get(thread.id), next = threads.find(each => each.id === thread.id)!
+      return was && now && !now.orphaned && was.from === next.from && was.to === next.to && was.quote === next.quote ? { ...thread, from: now.from, to: now.to, quote: now.quote, orphaned: false } : thread
+    })
     if (conversation) openId = placed[0]?.id ?? null
     if (openId && !placed.some(thread => thread.id === openId)) openId = null
     if (awaiting) {
-      const arrived = placed.find(thread => thread.from === awaiting!.from && thread.to === awaiting!.to && !thread.resolvedAt)
-      if (arrived) { awaiting = null; draft = null; openId = arrived.id; void store.seen?.(arrived.id) }
+      const arrived = placed.find(thread => thread.from === awaiting!.from && thread.to === awaiting!.to && thread.kind === awaiting!.kind && !thread.resolvedAt && !known.has(thread.id))
+      if (arrived) { awaiting = null; draft = null; openId = arrived.kind === 'message' ? null : arrived.id; void store.seen?.(arrived.id) }
     }
     queueMoves(movedThreads(stored, placed))
     decorate()
@@ -139,16 +193,16 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
   const changed = () => {
     if (destroyed) return
     const value = options.value()
-    if (value === lastValue) return
-    const edit = textChange(lastValue, value)
+    if (value === lastValue) { drawLayer(); return }
+    const was = lastValue, edit = textChange(was, value)
     lastValue = value
-    placed = applyEdit(placed, edit, value).map(thread => {
+    placed = applyEdit(placed, edit, value, was).map(thread => {
       if (!thread.orphaned) return thread
       const kept = stored.find(each => each.id === thread.id)
       const found = kept && !kept.orphaned && relocate(kept, value)
-      return found ? { ...thread, ...found, quote: kept!.quote, orphaned: false } : thread
+      return found ? { ...thread, ...found, quote: kept!.kind ? quoteOf(value, found.from, found.to) : kept!.quote, orphaned: false } : thread
     })
-    if (draft) { const mapped = mapRange(draft, edit); draft = mapped ? { ...mapped, quote: value.slice(mapped.from, mapped.to) } : null; if (!draft) closeDraft() }
+    if (draft) { const { orphaned, ...mapped } = applyEdit([draft], edit, value, was)[0]; draft = orphaned ? null : mapped; if (!draft) closeDraft() }
     queueMoves(movedThreads(stored, placed))
     decorate()
     render()
@@ -160,7 +214,7 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     if (!selection) return
     if (selection.start !== selection.end) return
     const active = threadsAt(placed, selection.start)
-    const here = active.length || panel ? active : placed.filter(thread => !thread.orphaned && thread.from <= selection.start && selection.start <= thread.to)
+    const here = active.length || panel ? active : placed.filter(thread => !thread.kind && !thread.orphaned && thread.from <= selection.start && selection.start <= thread.to)
     if (!here.length) { dismissed = null; if (openId && !panel && !draft) { openId = null; decorate(); render() }; return }
     if (openId && here.some(thread => thread.id === openId)) return
     if (here[0].id === dismissed) return
@@ -197,7 +251,7 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
   const close = (): boolean => {
     const was = !!openId || !!draft
     if (openId) dismissed = openId
-    const back = openThread()?.to ?? draft?.to
+    const about = openThread() ?? draft, back = about?.kind ? undefined : about?.to
     openId = null
     closeDraft()
     editing = null; confirming = null
@@ -208,16 +262,27 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     return was
   }
 
-  const start = (): boolean => {
-    if (!canWrite()) return false
-    const selection = options.selection()
-    if (!selection || selection.start === selection.end) return false
-    const value = options.value()
+  const draftOf = (kind?: CommentKind, at?: { x: number; y: number }): CommentRange | null => {
+    if (kind && !takes(kind)) return null
+    const value = options.value(), selection = options.selection()
+    if (kind === 'message') {
+      if (at) return layer!.spot(at.x, at.y)
+      const block = options.layout!.chosen(true)
+      return { from: block?.from ?? 0, to: block?.to ?? 0, quote: block ? quoteOf(value, block.from, block.to) : '', kind }
+    }
+    const element = takes('element') ? options.layout!.chosen(kind === 'element' || !selection || selection.start === selection.end) : null
+    if (element) return { ...element, quote: quoteOf(value, element.from, element.to), kind: 'element' }
+    if (!selection || selection.start === selection.end) return null
     const from = Math.min(selection.start, selection.end), to = Math.max(selection.start, selection.end)
-    const quote = value.slice(from, to)
-    if (!quote.trim()) return false
+    return { from, to, quote: value.slice(from, to) }
+  }
+
+  const start = (kind?: CommentKind, at?: { x: number; y: number }): boolean => {
+    if (!canWrite()) return false
+    const next = draftOf(kind, at)
+    if (!next || (next.kind !== 'message' && !next.quote.trim())) return false
     openId = null
-    draft = { from, to, quote }
+    draft = next
     editing = null; confirming = null
     decorate()
     render()
@@ -558,10 +623,10 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
       const head = doc.createElement(panel ? 'button' : 'div')
       head.className = 'aa-thread-head'
       if (head instanceof HTMLButtonElement) { head.type = 'button'; head.setAttribute('aria-expanded', String(expanded)); head.addEventListener('click', () => { if (expanded) { openId = null; decorate(); render() } else { open(thread.id); options.selectRange(thread.from, thread.to) } }) }
-      const named = !!panel || thread.orphaned
+      const named = !!panel || (thread.orphaned && !!thread.quote)
       if (named) {
         const quote = el('span', 'aa-thread-quote')
-        quote.textContent = thread.orphaned ? `“${thread.quote}” is no longer in the text` : thread.quote.replace(/\s+/g, ' ')
+        quote.textContent = thread.orphaned ? word('“{quote}” is no longer in the text', { quote: thread.quote }) : thread.quote.replace(/\s+/g, ' ')
         quote.title = thread.quote
         head.append(quote)
       }
@@ -569,7 +634,7 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
       article.append(head)
       if (!expanded) return article
       const actions = el('div', 'aa-thread-actions')
-      const openOnes = sortThreads(placed).filter(each => !each.orphaned && !each.resolvedAt)
+      const openOnes = thread.kind ? [] : sortThreads(placed).filter(each => !each.kind && !each.orphaned && !each.resolvedAt)
       const at = openOnes.findIndex(each => each.id === thread.id)
       if (!panel && openOnes.length > 1 && at >= 0) {
         const step = (by: number) => { const next = openOnes[(at + by + openOnes.length) % openOnes.length]; options.selectRange(next.from); open(next.id) }
@@ -607,7 +672,7 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     const article = el('article', 'aa-thread')
     article.dataset.thread = 'draft'
     article.setAttribute('data-open', '')
-    const field = composer('draft', word('Add a comment'))
+    const field = composer('draft', word(draft!.kind === 'message' ? 'Write a message' : 'Add a comment'))
     if (panel) {
       const head = el('div', 'aa-thread-head')
       const quote = el('span', 'aa-thread-quote'); quote.textContent = draft!.quote.replace(/\s+/g, ' ')
@@ -696,11 +761,25 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     const inside = (element: HTMLElement | null) => !!element && event.composedPath().some(node => node instanceof Node && element.contains(node))
     if (picker && !inside(picker)) hidePicker()
     if (panel) return
-    const onWords = event.composedPath().some(node => node instanceof Element && node.hasAttribute('data-comment') && host.contains(node))
+    const onWords = event.composedPath().some(node => node instanceof Element && node.hasAttribute('data-comment') && (host.contains(node) || !!layer?.holds(node)))
     if (inside(popover) || inside(menu) || inside(picker) || onWords) return
     close()
   }
   doc.addEventListener('pointerdown', outside, { capture: true, signal })
+
+  const resolvedToggle = textButton('Resolved', () => { showResolved = !showResolved; drawLayer() }, 'aa-comments-resolved')
+  if (options.layout && !panel && store.anchors) {
+    if (store.tray) drawStyles(store.tray)
+    layer = createCommentsLayer({
+      host, root, tray: store.tray, layout: options.layout, value: options.value, unit: square, open, draw: drawMark, look: lookOf,
+      move: store.move && ((id, range) => {
+        placed = placed.map(thread => thread.id === id ? { ...thread, ...range, orphaned: false } : thread)
+        stored = stored.map(thread => thread.id === id ? { ...thread, ...range, orphaned: false } : thread)
+        decorate()
+        void Promise.resolve(store.move!([{ id, from: range.from, to: range.to, quote: range.quote, place: range.place }])).catch(error => refused(id, error))
+      }),
+    })
+  }
 
   const stop = store.subscribe(receive)
 
@@ -714,6 +793,8 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
       clearTimeout(moveTimer)
       if (frame) view.cancelAnimationFrame(frame)
       stopWatching()
+      layer?.destroy()
+      resolvedToggle.remove()
       hideMenu(); hidePicker()
       if (panel) { panel.replaceChildren(); panel.classList.remove('aa-comments') } else popover?.remove()
       popover = null

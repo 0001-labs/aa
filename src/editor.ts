@@ -20,7 +20,7 @@ import { drawStyles } from './styles'
 import { buttonPartialAtom, createPartialPicker, createTableOfContents } from './partials'
 import { lazy } from './lazy'
 import { createCommentsView, type CommentsView } from './comments-view'
-import type { AnchoredThread, CommentStore } from './comments'
+import type { AnchoredThread, CommentKind, CommentStore } from './comments'
 import { word } from './words'
 import { imageAtom, squareIn, type Atom } from './atoms'
 import { caretAt } from './placement'
@@ -53,7 +53,7 @@ export type EditorOptions = {
 
 export type EditorComments = {
   open(threadId: string): void
-  start(): boolean
+  start(kind?: CommentKind, at?: { x: number; y: number }): boolean
   close(): boolean
   readonly threads: readonly AnchoredThread[]
 }
@@ -1551,7 +1551,36 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
       sweep(true)
     },
   }
+  const wholeBlock = (index: number) => ({ from: offsetOf({ block: index, offset: 0 }), to: offsetOf({ block: index, offset: blocks[index].source.length }) })
+  const hasWords = (index: number, from: number, to: number) => !fencedAtom(blocks[index], atoms) && (blocks[index].kind === 'table' || blockRuns(blocks[index], atoms).some(run => run.kind === 'text' && run.from < to && run.to > from && blocks[index].source.slice(run.from, run.to).trim()))
+  const elementRect = (from: number, to: number): DOMRect | null => {
+    const a = posOf(from), b = posOf(to), els = elements()
+    if (!els[a.block] || !els[b.block]) return null
+    const whole = a.offset === 0 && b.offset === blocks[b.block].source.length
+    const only = whole && a.block === b.block && !hasWords(a.block, 0, Infinity) ? els[a.block].querySelector('.aa-atom') : null
+    const rects = only ? [only.getBoundingClientRect()] : whole ? els.slice(a.block, b.block + 1).map(element => element.getBoundingClientRect()) : [...editor.rangeOf(from, to)?.getClientRects() ?? []].filter(rect => rect.width && rect.height)
+    if (!rects.length) return els[a.block].getBoundingClientRect()
+    const left = Math.min(...rects.map(rect => rect.left)), top = Math.min(...rects.map(rect => rect.top))
+    return new DOMRect(left, top, Math.max(...rects.map(rect => rect.right)) - left, Math.max(...rects.map(rect => rect.bottom)) - top)
+  }
   if (options.comments) comments = createCommentsView(host, {
+    layout: {
+      rectOf: elementRect,
+      blockAt(y) {
+        const distance = elements().map(element => { const box = element.getBoundingClientRect(); return y < box.top ? box.top - y : y > box.bottom ? y - box.bottom : 0 })
+        const index = distance.indexOf(Math.min(...distance))
+        return blocks[index]?.source.trim() ? wholeBlock(index) : null
+      },
+      chosen(whole) {
+        if (selected) return { from: wholeBlock(Math.min(selected.anchor, selected.focus)).from, to: wholeBlock(Math.max(selected.anchor, selected.focus)).to }
+        const selection = readSelection()
+        if (!selection) return null
+        const [a, b] = order(selection.anchor, selection.focus)
+        if (whole) return blocks[b.block].source.trim() ? { from: wholeBlock(a.block).from, to: wholeBlock(b.block).to } : null
+        for (let index = a.block; index <= b.block; index++) if (hasWords(index, index === a.block ? a.offset : 0, index === b.block ? b.offset : Infinity)) return null
+        return a.block === b.block ? { from: offsetOf(a), to: offsetOf(b) } : { from: wholeBlock(a.block).from, to: wholeBlock(b.block).to }
+      },
+    },
     store: options.comments,
     value: () => toMarkdown(blocks),
     selection: () => editor.selection(),

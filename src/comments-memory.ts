@@ -91,7 +91,7 @@ export function memoryCommentStore(options: MemoryCommentStoreOptions = {}): Mem
     },
     async move(moves: readonly CommentMove[]) {
       await wait()
-      for (const move of moves) { const thread = threads.find(each => each.id === move.id); if (thread) replace({ ...thread, from: move.from, to: move.to, quote: move.quote }) }
+      for (const move of moves) { const thread = threads.find(each => each.id === move.id); if (thread) replace({ ...thread, from: move.from, to: move.to, quote: move.quote, ...(move.place ? { place: move.place } : {}) }) }
       tell()
     },
     async seen(threadId) { seen.set(threadId, now()); tell() },

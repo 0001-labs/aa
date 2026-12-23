@@ -1,8 +1,13 @@
 import { aaLanguage, word } from './words'
+import { moveElement, quoteOf, relocateElement } from './comment-anchors'
 
 export type CommentPerson = { id: string; name: string; colour?: string }
 
-export type CommentRange = { from: number; to: number; quote: string }
+export type CommentKind = 'element' | 'message'
+
+export type CommentPlace = { x: number; y: number }
+
+export type CommentRange = { from: number; to: number; quote: string; kind?: CommentKind; place?: CommentPlace }
 
 export type CommentReaction = { emoji: string; count: number; reacted: boolean; names: readonly string[] }
 
@@ -34,7 +39,7 @@ export type CommentThread = CommentRange & {
 
 export type AnchoredThread = CommentThread & { orphaned: boolean }
 
-export type CommentMove = { id: string; from: number; to: number; quote: string }
+export type CommentMove = { id: string; from: number; to: number; quote: string; place?: CommentPlace }
 
 export type CommentStore = {
   subscribe(receive: (threads: readonly CommentThread[]) => void): () => void
@@ -52,6 +57,8 @@ export type CommentStore = {
   react?(commentId: string, emoji: string): Promise<unknown>
   people?(query: string): readonly CommentPerson[] | Promise<readonly CommentPerson[]>
   panel?: HTMLElement
+  tray?: HTMLElement
+  anchors?: readonly CommentKind[]
 }
 
 export type TextEdit = { start: number; end: number; text: string }
@@ -82,16 +89,19 @@ export function mapRange(range: { from: number; to: number }, edit: TextEdit): {
   return from < to ? { from, to } : null
 }
 
-export function applyEdit<T extends CommentRange & { orphaned?: boolean }>(threads: readonly T[], edit: TextEdit, after: string): (T & { orphaned: boolean })[] {
+export function applyEdit<T extends CommentRange & { orphaned?: boolean }>(threads: readonly T[], edit: TextEdit, after: string, before = ''): (T & { orphaned: boolean })[] {
   return threads.map(thread => {
     if (thread.orphaned) return { ...thread, orphaned: true }
-    const mapped = mapRange(thread, edit)
+    if (thread.kind && !thread.quote) return { ...thread, orphaned: false }
+    const mapped = thread.kind ? moveElement(thread, mapRange(thread, edit), edit, before, after) : mapRange(thread, edit)
     if (!mapped) return { ...thread, orphaned: true }
-    return { ...thread, ...mapped, quote: after.slice(mapped.from, mapped.to), orphaned: false }
+    return { ...thread, ...mapped, quote: thread.kind ? quoteOf(after, mapped.from, mapped.to) : after.slice(mapped.from, mapped.to), orphaned: false }
   })
 }
 
 export function relocate(thread: CommentRange, text: string): { from: number; to: number } | null {
+  if (thread.kind === 'message' && !thread.quote) return { from: 0, to: 0 }
+  if (thread.kind) return relocateElement(thread, text)
   if (!thread.quote) return null
   if (text.slice(thread.from, thread.to) === thread.quote) return { from: thread.from, to: thread.to }
   let best: number | null = null
@@ -122,7 +132,7 @@ export function sortThreads<T extends AnchoredThread>(threads: readonly T[]): T[
 }
 
 export function threadsAt<T extends AnchoredThread>(threads: readonly T[], offset: number): T[] {
-  return threads.filter(thread => !thread.orphaned && !thread.resolvedAt && thread.from <= offset && offset <= thread.to)
+  return threads.filter(thread => !thread.kind && !thread.orphaned && !thread.resolvedAt && thread.from <= offset && offset <= thread.to)
 }
 
 export function countThreads(threads: readonly CommentThread[]): { open: number; resolved: number } {
