@@ -11,6 +11,7 @@ const DOCUMENTS: Record<string, string> = {
   empty: '',
   table: '# Table\n\nBefore the table.\n\n| **Name** | **Role** |\n| --- | --- |\n| Ada | Writer |\n| Bo | Editor |\n\nAfter the table.',
   lists: '- one\n- two\n  - nested\n- [ ] todo\n- [x] done\n\n1. first\n2. second\n\nA paragraph.',
+  nested: 'Page\n\n<columns>\n<column>\nLeft\n\n- one\n- two\n</column>\n<column>\n| a | b |\n| --- | --- |\n| c | d |\n</column>\n</columns>\n\n<tabs>\n<tab name="A">\nFirst\n</tab>\n<tab name="B">\nSecond **bold**\n</tab>\n</tabs>\n\nAfter',
   marks: 'Plain **bold** *italic* ~~strike~~ <u>under</u> `code` ==mark== [link](https://example.com) <span color="red">red</span> end.',
 }
 
@@ -70,6 +71,9 @@ function check() {
   live.forEach((text, index) => {
     if (fresh[index] === undefined || text === fresh[index]) return
     if (document.documentElement.hasAttribute('data-drag-active') || elements[index]?.contains(document.activeElement) || (chosen && elements[index] && chosen.intersectsNode(elements[index])) || written[index]?.kind === 'tabs' || written[index]?.kind === 'toc') return
+    if (written[index]?.kind === 'columns' && /<column>\n\n|\n\n<\/column>/.test(written[index].source)) return
+    const before = elements[index].previousElementSibling
+    if (text === fresh[index].replace(/^\n/, '') && before && (!before.textContent!.trim() || before.querySelector(':scope > br[data-line]:nth-last-child(2)'))) return
     note('drawn_as_read', 'block ' + index + ' shows something else than the same Markdown drawn afresh', JSON.stringify({ live: text, fresh: fresh[index], reveal: elements[index]?.dataset.reveal, source: written[index]?.source }))
   })
 }
@@ -163,6 +167,7 @@ let timer = 0
 const schedule = () => { clearTimeout(timer); timer = window.setTimeout(() => { try { check() } catch (error) { note('check_threw', String(error)) } }, 250) }
 
 let editor = mount(initial, host, true)
+let opening = editor.value
 const copy = mount(initial, copyHost, false)
 const fit = () => { copyHost.style.width = host.getBoundingClientRect().width + 'px' }
 fit()
@@ -184,7 +189,30 @@ const harness = {
   check() { check(); layout(); access() },
   start: initial,
   parse: (markdown: string) => parseBlocks(markdown),
-  reset(markdown = initial) { editor.destroy(); editor = mount(markdown, host, true); problems.length = 0; harness.start = markdown },
+  reset(markdown = initial) { editor.destroy(); editor = mount(markdown, host, true); opening = editor.value; problems.length = 0; harness.start = markdown },
+  async undoRedoKeys(time = 450) {
+    const active = document.activeElement as HTMLElement | null
+    if (editor.readOnly || !active || !host.contains(active) || active.closest('.aa-caption, .aa-tab-name, input, textarea') || active.shadowRoot?.activeElement) return
+    const walk = async (shiftKey: boolean, most = Infinity) => {
+      const until = performance.now() + time
+      let steps = 0
+      for (let still = 0; still < 4 && steps < most && performance.now() < until;) {
+        const was = editor.value, at = document.activeElement
+        ;(at && host.contains(at) ? at : document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'z', code: 'KeyZ', metaKey: true, shiftKey, bubbles: true, cancelable: true, composed: true }))
+        await new Promise<void>(done => setTimeout(done, 5))
+        const now = document.activeElement
+        if (editor.value !== was && !(now && host.contains(now))) { note('undo_keys', (shiftKey ? 'redo' : 'undo') + ' takes the keyboard out of the page', JSON.stringify({ held: (at as HTMLElement).outerHTML.slice(0, 120), caret: editor.selection(), was: was.slice(0, 220), now: editor.value.slice(0, 220) })); return { steps, ended: false } }
+        if (editor.value === was) still++; else { still = 0; steps++ }
+      }
+      return { steps, ended: performance.now() < until }
+    }
+    const stuck = (step: () => boolean) => { const at = document.activeElement as HTMLElement | null; return { focus: at && host.contains(at) ? at.outerHTML.slice(0, 160) : at?.localName, more: step() } }
+    if (!(await walk(true)).ended) return
+    const before = editor.value, undone = await walk(false), first = editor.value
+    if (undone.ended && first !== opening && !example?.writer) { note('undo_keys', 'pressing undo stops short of the start', JSON.stringify({ steps: undone.steps, ...stuck(() => editor.undo()), first, start: opening })); return }
+    const redone = await walk(true, undone.steps)
+    if (redone.ended && editor.value !== before) note('undo_keys', 'pressing redo as often as undo does not come back', JSON.stringify({ steps: [undone.steps, redone.steps], ...stuck(() => editor.redo()), after: editor.value.slice(0, 200), before }))
+  },
   undoRedoAll() {
     for (let ahead = 0; ahead < 200 && editor.redo(); ahead++);
     const before = editor.value

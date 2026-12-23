@@ -6,9 +6,9 @@ export type Snapshot = { blocks: Block[]; anchor: Pos; focus: Pos }
 export type ChangeKind = 'type' | 'delete' | 'edit'
 
 let step: object | null = null
-export function oneStep(change: () => void) {
+export function oneStep(change: () => void, as: object = {}) {
   const outer = step
-  step ??= {}
+  step ??= as
   try { change() } finally { step = outer }
 }
 
@@ -23,6 +23,7 @@ export class History {
   constructor(initial: Snapshot) { this.past.push(initial) }
 
   get current(): Snapshot { return this.past[this.past.length - 1] }
+  get step(): object { return this.lastStep ??= {} }
 
   reset(snapshot: Snapshot) {
     this.past = [snapshot]
@@ -39,7 +40,7 @@ export class History {
     this.lastKind = kind
     this.lastTime = now
     this.lastBlock = snapshot.focus.block
-    this.lastStep = step
+    this.lastStep = step ?? (joins ? this.lastStep : {})
   }
 
   undo(): Snapshot | null {
@@ -78,11 +79,14 @@ export function changeEnd(blocks: readonly Block[], other: readonly Block[]): Po
   if (end === start) return start > 0 ? { block: start - 1, offset: blocks[start - 1].source.length } : { block: 0, offset: 0 }
   const text = blocks[end - 1].source
   if (otherEnd === start) return { block: end - 1, offset: text.length }
-  const otherText = other[otherEnd - 1].source
+  return { block: end - 1, offset: textChangeEnd(text, other[otherEnd - 1].source, end - 1 === start && otherEnd - 1 === start) }
+}
+
+export function textChangeEnd(text: string, other: string, whole = true): number {
   let prefix = 0
-  if (end - 1 === start && otherEnd - 1 === start) while (prefix < text.length && prefix < otherText.length && text[prefix] === otherText[prefix]) prefix++
+  if (whole) while (prefix < text.length && prefix < other.length && text[prefix] === other[prefix]) prefix++
   let suffix = 0
-  const limit = Math.min(text.length, otherText.length) - prefix
-  while (suffix < limit && text[text.length - 1 - suffix] === otherText[otherText.length - 1 - suffix]) suffix++
-  return { block: end - 1, offset: text.length - suffix }
+  const limit = Math.min(text.length, other.length) - prefix
+  while (suffix < limit && text[text.length - 1 - suffix] === other[other.length - 1 - suffix]) suffix++
+  return text.length - suffix
 }

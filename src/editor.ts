@@ -4,7 +4,7 @@ import { exportMarkdown, hasCommentSource } from './comments-markdown'
 import { EQUATION, blockRuns, codeClosed, fencedAtom, linkAround, readPicture, writeColumns, writeTabs, type Block, type TextColor, type BackgroundColor, type CalloutColor } from './markdown'
 import { lineBreakIn } from './markdown'
 import { fromMarkdown, toMarkdown, replaceRange, setSource, splitAt, liftPrefix, joinWithPrevious, joinWithNext, wrapSelection, colorSelection, backgroundSelection, toggleBox, sliceMarkdown, order, comparePos, select, turnInto, moveBlocks, duplicateBlocks, deleteBlocks, type BlockSelection, type TurnKind, type Pos } from './document'
-import { History, type ChangeKind, type Snapshot } from './history'
+import { History, oneStep, type ChangeKind, type Snapshot } from './history'
 import { BOLD, CODE, HIGHLIGHT, ITALIC, STRIKE, isWritten, markOf, wordEdges, wornAt, editBlock, type Carry } from './rich'
 import { renderBlock, readBlock, offsetIn, pointAt, revealKey, stillShows, atomElement, type Reveal, type Decoration } from './render'
 import { indentBlocks, renumber, toggleCallout, setCallout } from './document'
@@ -24,7 +24,7 @@ import type { AnchoredThread, CommentKind, CommentStore } from './comments'
 import { word } from './words'
 import { imageAtom, squareIn, type Atom } from './atoms'
 import { caretAt } from './placement'
-import { createNesting } from './nesting'
+import { createNesting, followChange } from './nesting'
 
 export type EditorOptions = {
   value?: string
@@ -159,9 +159,13 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
   }
   const updateContents = () => { for (const update of contents.values()) update() }
 
-  const { columnEditors, drawColumns, drawTabs } = createNesting((target, value, onChange) => createEditor(target, {
-    value, readOnly, reordering, placing, atoms: options.atoms, partials: options.partials, drawEquation: options.drawEquation, blockPlaceholder: '', onChange,
-  }), () => ({ readOnly, placing }))
+  const { columnEditors, drawColumns, drawTabs, updateNested } = createNesting((target, value, onChange) => {
+    const nested = createCoreEditor(target, {
+      value, readOnly, reordering, placing, atoms: options.atoms, partials: options.partials, drawEquation: options.drawEquation, blockPlaceholder: '', onChange,
+    })
+    nested.setHistoryProvider({ undo, redo })
+    return nested
+  }, () => ({ readOnly, placing }))
 
   const drawn = new Map<HTMLElement, (() => void) | void>()
   const drawAtom = (name: string, source: string) => {
@@ -281,6 +285,7 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
         const element = els[start + order[i]], was = range[order[i]], block = next[start + i]
         if (!decorations.length && stillShows(element, was, block, atoms)) continue
         untouched = false
+        if (was.kind === block.kind && updateNested(element, block.source)) continue
         const staying = block.kind !== 'table' && was.kind !== 'table'
         if (staying) draw(element, block, null)
         else { element.replaceWith(makeElement(block, element)); children = null }
@@ -293,7 +298,7 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
       children = null
     }
     spaceBlocks(start, endNew)
-    if (saved && host.contains(saved.focused) && document.activeElement !== saved.focused) {
+    if (saved && host.contains(saved.focused) && !host.contains(document.activeElement)) {
       saved.focused.focus({ preventScroll: true })
       if (saved.anchorNode && saved.focusNode && saved.focused.contains(saved.focusNode)) {
         try { selection!.setBaseAndExtent(saved.anchorNode, saved.anchorOffset!, saved.focusNode, saved.focusOffset!) } catch {}
@@ -420,7 +425,7 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
 
   const recorded = (anchor: Pos, focus: Pos, kind: ChangeKind) => {
     history.record(snapshot(anchor, focus), kind)
-    options.onChange?.(toMarkdown(blocks))
+    oneStep(() => options.onChange?.(toMarkdown(blocks)), history.step)
     host.dispatchEvent(new Event('aa-change'))
   }
 
@@ -442,6 +447,7 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     if (drawn || !now || comparePos(now.anchor, anchor) !== 0 || comparePos(now.focus, focus) !== 0) setSelection(anchor, focus)
     applyReveal({ anchor, focus })
     showPlaceholder({ anchor, focus })
+    if (focused) holdFocus(focus)
     if (drawn) keepCaretInView(focused)
     if (!transactionDepth) {
       recorded(anchor, focus, kind)
@@ -449,14 +455,28 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     }
   }
 
+  const holdFocus = (pos: Pos) => {
+    if (host.contains(document.activeElement)) return
+    const element = elements()[pos.block], { node } = pointAt(element, pos.offset)
+    const cells = Array.from(element.querySelectorAll<HTMLElement>(':scope > .aa-table-row > [data-cell]'))
+    const cell = cells.filter(each => Number(each.dataset.from) <= pos.offset).at(-1) ?? cells[0]
+    ;(cell ?? (node.nodeType === 1 ? node as Element : node.parentElement)?.closest<HTMLElement>('[contenteditable="true"]') ?? element).focus({ preventScroll: true })
+    setSelection(cell ? { block: pos.block, offset: Math.min(Math.max(pos.offset, Number(cell.dataset.from)), Number(cell.dataset.to)) } : pos)
+  }
+
   const restore = (state: Snapshot) => {
     const focused = host.contains(document.activeElement)
-    const onBoard = !!document.activeElement?.closest?.('[data-aa-interactive]')
+    const control = document.activeElement?.closest?.('[data-aa-interactive]')
+    const nested = !!control?.closest('.aa-columns, .aa-tabs')
     clearBlocks()
-    syncDom(state.blocks)
-    if (onBoard) applyReveal(null)
+    const placed = focused ? followChange(() => syncDom(state.blocks)) : (syncDom(state.blocks), false)
+    const board = !control || nested ? null : control.isConnected ? control : elements()[state.focus.block].querySelector<HTMLElement>(':scope > .aa-atom [data-aa-interactive]')
+    if (board && board !== control) (board as HTMLElement).focus({ preventScroll: true })
+    if (placed || board) applyReveal(null)
     else {
+      if (control?.isConnected) (document.activeElement as HTMLElement).blur()
       setSelection(state.anchor, state.focus)
+      if (focused) holdFocus(state.focus)
       applyReveal({ anchor: state.anchor, focus: state.focus })
       keepCaretInView(focused)
     }

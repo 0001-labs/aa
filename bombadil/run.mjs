@@ -20,6 +20,7 @@ export const RUNS = [
   { name: 'sample-dark', spec: 'explore.ts', query: '?doc=sample&dark' },
   { name: 'table', spec: 'explore.ts', query: '?doc=table' },
   { name: 'lists', spec: 'explore.ts', query: '?doc=lists' },
+  { name: 'nested', spec: 'explore.ts', query: '?doc=nested' },
   { name: 'marks', spec: 'explore.ts', query: '?doc=marks' },
   { name: 'empty', spec: 'explore.ts', query: '?doc=empty&ai' },
   { name: 'keyboard', spec: 'keyboard.ts', query: '?doc=sample' },

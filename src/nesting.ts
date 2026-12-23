@@ -1,12 +1,29 @@
 import type { Editor } from './editor'
+import { textChangeEnd } from './history'
 import { iconElement } from './icons'
 import { parseBlocks, readColumns, readTabs, serialize, writeColumns, writeTabs, type Tab } from './markdown'
 import { word } from './words'
 
 type Nested = (host: HTMLElement, value: string, onChange: (value: string) => void) => Editor
 
+let following: { placed: boolean } | null = null
+export function followChange(change: () => void): boolean {
+  const outer = following, mine = following = { placed: false }
+  try { change() } finally { following = outer }
+  return mine.placed
+}
+const placeCaret = (put: () => void) => { if (following && !following.placed) { following.placed = true; put() } }
+const caretAfter = (editor: Editor, was: string) => { const now = editor.value; editor.selectRange(textChangeEnd(now, was)) }
+
 export function createNesting(nested: Nested, state: () => { readOnly: boolean; placing: boolean }) {
   const columnEditors = new Set<Editor>()
+  const updates = new WeakMap<Element, (source: string) => void>()
+  const updateNested = (block: HTMLElement, source: string): boolean => {
+    const element = block.firstElementChild as HTMLElement | null, update = element && updates.get(element)
+    if (!update) return false
+    if (element.dataset.source !== source) { element.dataset.source = source; update(source) }
+    return true
+  }
   function drawColumns(element: HTMLElement, source: string) {
     element.classList.add('aa-columns')
     element.setAttribute('data-aa-interactive', '')
@@ -61,6 +78,14 @@ export function createNesting(nested: Nested, state: () => { readOnly: boolean; 
     }
     element.addEventListener('aa-column-carry', carry)
     build()
+    updates.set(element, source => {
+      const was = values
+      values = readColumns(source, !!following)
+      if (values.length !== was.length) build()
+      else editors.forEach((editor, index) => { editor.value = values[index] })
+      const differs = values.findIndex((value, index) => value !== was[index]), at = differs < 0 ? values.length - 1 : differs
+      placeCaret(() => caretAfter(editors[at], was[at] ?? ''))
+    })
     return () => { element.removeEventListener('aa-column-carry', carry); editors.forEach(editor => { columnEditors.delete(editor); editor.destroy() }) }
   }
   function drawTabs(element: HTMLElement, source: string) {
@@ -69,6 +94,7 @@ export function createNesting(nested: Nested, state: () => { readOnly: boolean; 
     let tabs: Tab[] = readTabs(source)
     let current = 0
     let page: Editor | null = null
+    let endNaming = () => {}
     const row = document.createElement('div')
     row.className = 'aa-tabs-row'
     row.setAttribute('role', 'tablist')
@@ -82,6 +108,7 @@ export function createNesting(nested: Nested, state: () => { readOnly: boolean; 
       element.dispatchEvent(new CustomEvent('aa-atom-change', { bubbles: true, detail: { source: written } }))
     }
     const buildRow = () => {
+      endNaming()
       row.replaceChildren(...tabs.map((tab, index) => {
         const button = document.createElement('button')
         button.type = 'button'
@@ -135,6 +162,7 @@ export function createNesting(nested: Nested, state: () => { readOnly: boolean; 
       words.setAttribute('role', 'textbox')
       words.setAttribute('aria-label', word('Tab name'))
       let done = false
+      endNaming = () => { done = true }
       const finish = (keep: boolean) => {
         if (done) return
         done = true
@@ -182,7 +210,21 @@ export function createNesting(nested: Nested, state: () => { readOnly: boolean; 
       }
     })
     build()
+    updates.set(element, source => {
+      const was = tabs, onRow = row.contains(document.activeElement)
+      tabs = readTabs(source, !!following)
+      const same = (index: number) => tabs[index]?.name === was[index]?.name && tabs[index]?.icon === was[index]?.icon && tabs[index]?.content === was[index]?.content
+      const differs = tabs.findIndex((_, index) => !same(index))
+      const turn = following && differs >= 0 && (tabs.length !== was.length || same(current)) ? differs : Math.min(current, tabs.length - 1)
+      const renamed = tabs.length !== was.length || tabs.some((tab, index) => tab.name !== was[index].name || tab.icon !== was[index].icon)
+      if (turn !== current) show(turn)
+      else { page!.value = tabs[current].content; if (renamed) buildRow() }
+      const focusRow = () => row.querySelector<HTMLButtonElement>(`[data-tab="${current}"]`)?.focus({ preventScroll: true })
+      if (tabs[current].content !== was[current]?.content) placeCaret(() => caretAfter(page!, was[current]?.content ?? ''))
+      else placeCaret(focusRow)
+      if (onRow && !element.contains(document.activeElement)) focusRow()
+    })
     return () => { if (page) { columnEditors.delete(page); page.destroy(); page = null } }
   }
-  return { columnEditors, drawColumns, drawTabs }
+  return { columnEditors, drawColumns, drawTabs, updateNested }
 }

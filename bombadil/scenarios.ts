@@ -1,5 +1,5 @@
 import type { ActionTemplate } from "@antithesishq/bombadil/browser";
-import { aa_select, at, at_start_of, compose, drag_block, expect, key, paste, pick, place, press, press_on, typed } from "./actions.ts";
+import { aa_select, at, at_start_of, compose, drag_block, expect, focus_on, key, paste, pick, place, press, press_on, typed, undoRedoKeys } from "./actions.ts";
 
 export type Scenario = { name: string; doc: string; steps: ActionTemplate[]; expect: string };
 
@@ -7,6 +7,10 @@ const lastBlock = "> .aa-block:last-child";
 const diagram = "```diagram\n[Start] @ 0 0\n```";
 const addNote = press_on("aa-diagram-board", '[aria-label="Note (N)"]');
 const comesBack = "aa.undoRedoAll(); const p = aa.problems.find(p => p.kind === 'undo_redo'); return !p || p.detail + ' ' + p.value";
+const keysComeBack = "const p = aa.problems.find(p => p.kind === 'undo_keys'); return !p || p.detail + ' ' + p.value";
+const undo = key("z", false, true, false), redo = key("z", true, true, false);
+const COLUMNS = "Page\n\n<columns>\n<column>\nLeft\n</column>\n<column>\nRight\n</column>\n</columns>";
+const TABS = 'Page\n\n<tabs>\n<tab name="A">\nFirst\n</tab>\n<tab name="B">\nSecond\n</tab>\n</tabs>';
 const is = (value: string) => "return editor.value === " + JSON.stringify(value) + " || editor.value";
 
 export const SCENARIOS: Scenario[] = [
@@ -18,6 +22,16 @@ export const SCENARIOS: Scenario[] = [
   { name: "leaving the diagram saves the name", doc: diagram + "\n\nAfter", steps: [addNote, typed("Draft"), at(lastBlock, -1)], expect: "return editor.value.includes('{Draft}') || editor.value" },
   { name: "undo and redo come back: tabs", doc: '<tabs>\n<tab name="A">\nFirst tab\n</tab>\n<tab name="B">\nSecond\n</tab>\n</tabs>', steps: [at("[data-kind=tabs] .aa-block", -1), typed(" more")], expect: comesBack },
   { name: "undo and redo come back: columns", doc: "<columns>\n<column>\nLeft\n</column>\n<column>\nRight\n</column>\n</columns>", steps: [at("[data-kind=columns] .aa-block", -1), typed(" more")], expect: comesBack },
+  { name: "undo keys in a column go on through the page and back", doc: COLUMNS, steps: [at(".aa-block", -1), typed(" one"), at(".aa-column:first-child .aa-block", -1), typed(" two"), at(".aa-column:last-child .aa-block", -1), typed(" three"), undoRedoKeys()], expect: keysComeBack },
+  { name: "undo keys in a tab go on through the page and back", doc: TABS, steps: [at(".aa-block", -1), typed(" one"), at("[data-kind=tabs] .aa-block", -1), typed(" two"), press_on(".aa-tab[data-tab='1']"), at("[data-kind=tabs] .aa-block", -1), typed(" three"), undoRedoKeys()], expect: keysComeBack },
+  { name: "a word typed in a column is one step to undo, and typing goes on where it was", doc: COLUMNS, steps: [at(".aa-column:first-child .aa-block", 2), typed("xy"), undo, expect("undone in one step", "return editor.value === aa.start || editor.value"), redo, typed("z"), undo, typed("w")], expect: "return editor.value === aa.start.replace('Left', 'Lexywft') || editor.value" },
+  { name: "undo in the page after undo in a column does not bring the words back", doc: COLUMNS, steps: [at(".aa-block", -1), typed("X"), at(".aa-column:first-child .aa-block", -1), typed("Y"), undo, at(".aa-block", -1), undo], expect: "return editor.value === aa.start || editor.value" },
+  { name: "undo on a diagram's board keeps the keys on the board", doc: diagram + "\n\nAfter", steps: [at("aa-diagram-board", 0), addNote, press(13), undo, "Wait" as ActionTemplate], expect: "return editor.value === aa.start && document.activeElement.localName === 'aa-diagram-board' || document.activeElement.localName + ' ' + editor.value" },
+  { name: "undo from a column width handle keeps the keys in the page", doc: "| a | b |\n| --- | --- |\n| c | d |\n\nAfter", steps: [at("[data-cell='1:1']", -1), typed("x"), focus_on(".ds-table-column-resize"), undo], expect: "return editor.value === aa.start && editor.element.contains(document.activeElement) || document.activeElement.localName + ' ' + editor.value" },
+  { name: "undo of a block carried past columns keeps the keys in the page", doc: COLUMNS, steps: [drag_block(0, 1, true), expect("carried", "return editor.value !== aa.start || editor.value"), undo], expect: "return editor.value === aa.start && editor.element.contains(document.activeElement) || document.activeElement.localName + ' ' + editor.value" },
+  { name: "undo keeps the empty line at a column's end", doc: COLUMNS, steps: [at(".aa-column:first-child .aa-block", -1), press(13), undo, redo, typed("x"), undo, typed("y")], expect: "return editor.value === aa.start.replace('Left', 'Left\\n\\ny') || editor.value" },
+  { name: "undo keeps the empty line at a tab's end", doc: TABS, steps: [at("[data-kind=tabs] .aa-block", -1), press(13), undo, redo, typed("x"), undo, typed("y")], expect: "return editor.value === aa.start.replace('First', 'First\\n\\ny') || editor.value" },
+  { name: "undo from the page returns the words of a tab that is not shown", doc: TABS, steps: [press_on(".aa-tab[data-tab='1']"), at("[data-kind=tabs] .aa-block", -1), typed("X"), press_on(".aa-tab[data-tab='0']"), undo], expect: "return editor.value === aa.start && document.querySelector('#editor .aa-tab[aria-selected=true]').dataset.tab === '1' || editor.value" },
   { name: "undo and redo come back: callout", doc: "> [!💡] Title\n> Body", steps: [at(".aa-block", -1), typed(" more")], expect: comesBack },
   { name: "undo and redo come back: indent", doc: "- one\n- two", steps: [at(".aa-block:nth-child(2)", -1), press(9), typed(" x")], expect: comesBack },
   { name: "undo and redo come back: table", doc: "| a | b |\n| --- | --- |\n| c | d |", steps: [at("[data-cell]", -1), typed("x")], expect: comesBack },

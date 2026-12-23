@@ -1,7 +1,7 @@
 import { extract, registerCustomAction, type ActionTemplate } from "@antithesishq/bombadil/browser";
 
 type Problem = { kind: string; detail: string; value: string };
-type Harness = { problems: Problem[]; changes: number; editor: { value: string; element: HTMLElement }; reset(markdown?: string): void; undoRedoAll(): void; dark(on: boolean): void; check(): void };
+type Harness = { problems: Problem[]; changes: number; editor: { value: string; element: HTMLElement }; reset(markdown?: string): void; undoRedoAll(): void; undoRedoKeys(): Promise<void>; dark(on: boolean): void; check(): void };
 const aa = (window: Window) => (window as unknown as { aa?: Harness }).aa;
 const target = (document: Document) => {
   const active = document.activeElement;
@@ -107,6 +107,8 @@ export const press_on = registerCustomAction("press_on", async (document: Docume
   element.click();
 });
 
+export const focus_on = registerCustomAction("focus_on", async (document: Document, _window: Window, selector: string) => { document.querySelector<HTMLElement>("#editor " + selector)?.focus(); });
+
 export const click_at = registerCustomAction("click_at", async (document: Document, _window: Window, x: number, y: number) => {
   const target = document.elementFromPoint(x, y) as HTMLElement | null;
   if (!target) return;
@@ -179,6 +181,7 @@ export const compose = registerCustomAction("compose", async (document: Document
 });
 
 export const undoRedoAll = registerCustomAction("undoRedoAll", async (_document: Document, window: Window) => { aa(window)?.undoRedoAll(); });
+export const undoRedoKeys = registerCustomAction("undoRedoKeys", async (_document: Document, window: Window) => { await aa(window)?.undoRedoKeys(); });
 export const dark = registerCustomAction("dark", async (_document: Document, window: Window, on: boolean) => { aa(window)?.dark(on); });
 export const reset = registerCustomAction("reset", async (_document: Document, window: Window, markdown: string) => { aa(window)?.reset(markdown); });
 

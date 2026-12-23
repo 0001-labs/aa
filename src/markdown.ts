@@ -57,12 +57,12 @@ const COLUMNS_CLOSE = /^\s*<\/columns>\s*$/
 const COLUMN_OPEN = /^\s*<column>\s*$/
 const COLUMN_CLOSE = /^\s*<\/column>\s*$/
 
-export function readColumns(source: string): string[] {
-  const columns = readSections(source, [COLUMNS_OPEN, COLUMNS_CLOSE], COLUMN_OPEN, COLUMN_CLOSE).map(section => section.text)
+export function readColumns(source: string, exact = false): string[] {
+  const columns = readSections(source, [COLUMNS_OPEN, COLUMNS_CLOSE], COLUMN_OPEN, COLUMN_CLOSE, exact).map(section => section.text)
   return columns.length ? columns : ['', '']
 }
 
-function readSections(source: string, around: readonly RegExp[], open: RegExp, close: RegExp): { open: RegExpExecArray; text: string }[] {
+function readSections(source: string, around: readonly RegExp[], open: RegExp, close: RegExp, exact: boolean): { open: RegExpExecArray; text: string }[] {
   const sections: { open: RegExpExecArray; lines: string[] }[] = []
   let current: string[] | null = null
   for (const line of source.replace(/\r\n?/g, '\n').split('\n')) {
@@ -72,7 +72,7 @@ function readSections(source: string, around: readonly RegExp[], open: RegExp, c
     if (close.test(line)) { current = null; continue }
     if (current) current.push(line.replace(/^\t{1,2}/, ''))
   }
-  return sections.map(section => ({ open: section.open, text: section.lines.join('\n').replace(/^\n+|\n+$/g, '') }))
+  return sections.map(section => { const text = section.lines.join('\n'); return { open: section.open, text: exact ? text : text.replace(/^\n+|\n+$/g, '') } })
 }
 
 export function writeColumns(columns: readonly string[]): string {
@@ -91,8 +91,8 @@ export type Tab = { name: string; icon?: string; content: string }
 const unescapeAttribute = (value: string) => value.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
 const escapeAttribute = (value: string) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, ' ')
 
-export function readTabs(source: string): Tab[] {
-  const tabs = readSections(source, [TABS_OPEN, TABS_CLOSE], TAB_OPEN, TAB_CLOSE).map(({ open, text }) => {
+export function readTabs(source: string, exact = false): Tab[] {
+  const tabs = readSections(source, [TABS_OPEN, TABS_CLOSE], TAB_OPEN, TAB_CLOSE, exact).map(({ open, text }) => {
     const attributes: Record<string, string> = {}
     for (const match of open[1].matchAll(/([a-z]+)="([^"]*)"/g)) attributes[match[1]] = unescapeAttribute(match[2])
     return { name: attributes.name ?? '', ...(attributes.icon ? { icon: attributes.icon } : {}), content: text }
