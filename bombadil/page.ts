@@ -54,7 +54,7 @@ function check() {
   }
   if (!value.isWellFormed()) note('half_character', 'the Markdown holds half of a character (a lone surrogate)', JSON.stringify(value.toWellFormed()))
   const elements = solid(editor.element)
-  const written = blocks.filter(block => !(block.kind === 'paragraph' && !block.source.trim()) && !block.source.startsWith('```aa-comments'))
+  const written = blocks.filter(block => !(block.kind === 'paragraph' && !block.source.trim()) && !/^`{3,}aa-comments/.test(block.source))
   if (elements.length !== written.length) note('blocks_drawn', written.length + ' blocks in the Markdown, ' + elements.length + ' drawn', value)
   for (const block of blocks) {
     if (block.kind !== 'table') continue

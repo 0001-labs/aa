@@ -542,14 +542,18 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     picker.append(...REACTION_EMOJIS.map(emoji => menuCell(doc, word('React with {emoji}', { emoji }), emoji, () => { hidePicker(); void write(`react:${commentId}`, () => store.react!(commentId, emoji)) })))
     picker.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); hidePicker(); button.focus() } })
     root.append(picker)
-    const rect = button.getBoundingClientRect(), square = 20 * (parseFloat(getComputedStyle(host).getPropertyValue('--aa-sf')) || 1)
+    placePicker()
+    picker.querySelector<HTMLButtonElement>('button')?.focus()
+  }
+  const placePicker = () => {
+    if (!picker || !pickerTrigger) return
+    const button = pickerTrigger, rect = button.getBoundingClientRect(), square = 20 * (parseFloat(getComputedStyle(host).getPropertyValue('--aa-sf')) || 1)
     const width = 8 * square, height = 2 * square, gap = 4 * square / 20
     const frame = button.closest('.aa-comments')?.getBoundingClientRect()
     const from = Math.max(0, frame?.left ?? 0), to = Math.min(view.innerWidth, frame?.right ?? view.innerWidth)
     const beside = rect.right + gap + width <= to ? rect.right + gap : rect.left - gap - width >= from ? rect.left - gap - width : null
     picker.style.left = `${beside ?? Math.max(from, Math.min(rect.left, to - width))}px`
     picker.style.top = `${beside !== null ? Math.max(0, Math.min(rect.top, view.innerHeight - height)) : rect.bottom + gap + height <= view.innerHeight ? rect.bottom + gap : Math.max(0, rect.top - gap - height)}px`
-    picker.querySelector<HTMLButtonElement>('button')?.focus()
   }
 
   const conversationRows = (article: HTMLElement, thread: AnchoredThread) => {
@@ -766,6 +770,7 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     close()
   }
   doc.addEventListener('pointerdown', outside, { capture: true, signal })
+  view.addEventListener('resize', () => { if (picker) view.requestAnimationFrame(() => { if (pickerTrigger?.isConnected) { place(); placePicker() } else hidePicker() }) }, { signal })
 
   const resolvedToggle = textButton('Resolved', () => { showResolved = !showResolved; drawLayer() }, 'aa-comments-resolved')
   if (options.layout && !panel && store.anchors) {
