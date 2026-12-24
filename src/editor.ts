@@ -1,7 +1,7 @@
 import { createSourceEditor, type SourceCommentsOptions } from './comments-editor'
 import { exportMarkdown, hasCommentSource } from './comments-markdown'
 
-import { EQUATION, blockRuns, codeClosed, fencedAtom, linkAround, readPicture, writeColumns, writeTabs, type Block, type TextColor, type BackgroundColor, type CalloutColor } from './markdown'
+import { EQUATION, blockRuns, codeBody, codeClosed, fencedAtom, linkAround, parseBlocks, readPicture, writeColumns, writeTabs, type Block, type TextColor, type BackgroundColor, type CalloutColor } from './markdown'
 import { lineBreakIn } from './markdown'
 import { fromMarkdown, toMarkdown, replaceRange, setSource, splitAt, liftPrefix, joinWithPrevious, joinWithNext, wrapSelection, colorSelection, backgroundSelection, toggleBox, sliceMarkdown, order, comparePos, select, turnInto, moveBlocks, duplicateBlocks, deleteBlocks, type BlockSelection, type TurnKind, type Pos } from './document'
 import { History, oneStep, type ChangeKind, type Snapshot } from './history'
@@ -319,7 +319,7 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     return elements().indexOf(block as HTMLElement)
   }
 
-  const ownControl = () => !!document.activeElement?.closest?.('.aa-caption, [data-aa-interactive]')
+  const ownControl = () => { const own = document.activeElement?.closest?.('.aa-caption, [data-aa-interactive]'); return !!own && own !== host && host.contains(own) }
   let lastRead: { blocks: readonly Block[]; anchorNode: Node; anchorOffset: number; focusNode: Node; focusOffset: number; read: Selection2 } | null = null
   const readSelection = (): Selection2 | null => {
     if (ownControl()) return null
@@ -511,9 +511,10 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
       if (typed === cell.text) continue
       const shown = node === focusCell && focusNode ? Math.max(0, offsetIn(node, focusNode, selection!.focusOffset) - lead) : raw.length
       const at = shown + 3 * (raw.slice(0, shown).match(/\n/g)?.length ?? 0)
-      const change = textChange(cell.text, typed, at)
-      const edit = editBlock({ kind: 'paragraph', source: cell.text, prefix: 0 }, change.from, change.to, change.text, atoms)
-      const text = edit?.source ?? typed, end = edit?.caret ?? change.from + change.text.length
+      const words: Block = { kind: 'paragraph', source: cell.text, prefix: 0 }
+      const change = withEscape(words, textChange(cell.text, typed, at))
+      const edit = editBlock(words, change.from, change.to, change.text, atoms)
+      const text = edit?.source ?? cell.text.slice(0, change.from) + change.text + cell.text.slice(change.to), end = edit?.caret ?? change.from + change.text.length
       changed.push({ cell, r, c, text: cellSource(text), caret: node === focusCell ? cellSource(text.slice(0, end)).length : -1 })
     }
     carry = null
@@ -529,6 +530,12 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     commit(next, caret, caret, source.length < old.source.length ? 'delete' : 'type')
   }
 
+  const withEscape = (block: Block, change: ReturnType<typeof textChange>) => {
+    if (change.to === change.from) return change
+    const escape = blockRuns(block, atoms).find(run => run.escape && (run.to === change.from || run.from === change.from && run.to === change.to))
+    return escape ? { ...change, from: escape.from, to: Math.max(change.to, escape.to + 1) } : change
+  }
+
   const readBack = (element: HTMLElement) => {
     const index = elements().indexOf(element)
     if (index < 0) return
@@ -541,7 +548,8 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     const selection = readSelection()
     const held = carry?.block === old ? carry : null
     carry = null
-    const change = textChange(old.source, text, selection?.focus.block === index ? selection.focus.offset : text.length)
+    const typed = textChange(old.source, text, selection?.focus.block === index ? selection.focus.offset : text.length), change = withEscape(old, typed)
+    if (change !== typed) { insert({ anchor: { block: index, offset: change.from }, focus: { block: index, offset: change.to } }, change.text, kind); return }
     const edit = text === raw ? editBlock(old, change.from, change.to, change.text, atoms, held && change.from === held.offset && change.to === held.offset && !DELIMITER.test(change.text) ? held : null) : null
     if (edit) text = edit.source
     const { blocks: next, caret } = setSource(blocks, index, text, edit?.caret)
@@ -678,6 +686,65 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     return true
   }
 
+  const breakBeside = (block: Block, offset: number, back: boolean): { from: number; to: number } | null => {
+    const runs = blockRuns(block, atoms)
+    if (runs.some(run => run.from < offset && run.to > offset && run.kind !== 'syntax')) return null
+    let at = runs.findIndex(run => run.to > offset)
+    if (at < 0) at = runs.length
+    if (back) at--
+    while (runs[at]?.kind === 'syntax') at += back ? -1 : 1
+    if (runs[at]?.kind !== 'break') return null
+    const { from } = runs[at]
+    let to = runs[at].to
+    for (let next = at + 1; runs[next]?.kind === 'syntax' && !runs[next].group && !runs[next].escape; next++) to = runs[next].to
+    return back ? { from, to: Math.max(to, offset) } : { from: offset, to }
+  }
+
+  const deleteTo = (selection: Selection2, direction: 'backward' | 'forward', unit: 'character' | 'word' | 'lineboundary'): boolean => {
+    if (comparePos(selection.anchor, selection.focus) !== 0) { if (!deleteTable(selection)) insert(selection, ''); return true }
+    const { block: index } = selection.focus, block = blocks[index], back = direction === 'backward'
+    const body = codeBody(block), offset = body ? Math.min(Math.max(selection.focus.offset, body.start), body.end) : selection.focus.offset
+    if (body) {
+      if (body.start === body.end && back) { insert({ anchor: { block: index, offset: 0 }, focus: { block: index, offset: block.source.length } }, ''); return true }
+      if (back ? offset <= body.start : offset >= body.end) return true
+    } else {
+      if (unit !== 'lineboundary' && deleteAtom(selection, direction) || deleteAtEdge(selection, direction)) return true
+      if (!isWritten(block)) return false
+    }
+    const gap = unit === 'character' ? breakBeside(block, offset, back) : null
+    if (gap) { insert({ anchor: { block: index, offset: gap.from }, focus: { block: index, offset: gap.to } }, '', 'delete'); return true }
+    const native = window.getSelection()!, edges = body ?? wordEdges(block, atoms)
+    const unseen = (from: number, to: number) => blockRuns(block, atoms).every(run => run.to <= from || run.from >= to || run.kind === 'syntax')
+    if (offset !== selection.focus.offset) setSelection({ block: index, offset })
+    let reached = offset, last = -1
+    do {
+      last = reached
+      native.modify('extend', direction, unit)
+      reached = blockIndexOf(native.focusNode) === index ? offsetIn(elements()[index], native.focusNode!, native.focusOffset) : back ? 0 : block.source.length
+    } while (reached !== last && unseen(Math.min(reached, offset), Math.max(reached, offset)))
+    const to = back ? Math.max(reached, block.kind === 'code' ? 0 : block.prefix, edges.start) : Math.min(reached, edges.end)
+    const [from, end] = to < offset ? [to, offset] : [offset, to]
+    const inLine = unit === 'character' && !blockRuns(block, atoms).some(run => run.kind !== 'text' && run.kind !== 'atom' && run.to >= from && run.from <= end)
+    if (from === end || inLine) { setSelection(selection.focus); return from === end }
+    const change = body ? { from, to: end, text: '' } : withEscape(block, { from, to: end, text: '' })
+    insert({ anchor: { block: index, offset: change.from }, focus: { block: index, offset: change.to } }, '', 'delete')
+    return true
+  }
+
+  const outsideWords = (block: Block) => block.kind === 'columns' || block.kind === 'tabs' || block.kind === 'toc'
+  const readyToCompose = () => {
+    const selection = readSelection()
+    if (!selection || readOnly) return
+    const { anchor, focus } = selection
+    if (anchor.block !== focus.block || selected && comparePos(anchor, focus) !== 0) insert(selection, '')
+    else if (outsideWords(blocks[focus.block])) {
+      const after = blocks.map(block => ({ ...block }))
+      after.splice(focus.block + 1, 0, ...parseBlocks(''))
+      const pos = { block: focus.block + 1, offset: 0 }
+      commit(after, pos, pos, 'edit')
+    }
+  }
+
   const onBeforeInput = (event: InputEvent) => {
     if (destroyed) return
     if (readOnly) { event.preventDefault(); return }
@@ -693,11 +760,14 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     const spanning = a.block !== b.block
     const collapsed = !spanning && a.offset === b.offset
     const block = blocks[a.block]
+    if (collapsed && outsideWords(block) && type.startsWith('insert') && event.data) { event.preventDefault(); const end = { block: a.block, offset: block.source.length }; insert({ anchor: end, focus: end }, event.data, 'type'); return }
     if (block.kind === 'table') {
       const cell = cellAt(block.source, a.offset)
       if (cell && collapsed && ((type === 'deleteContentBackward' && a.offset === cell.from) || (type === 'deleteContentForward' && a.offset === cell.to))) { event.preventDefault(); return }
       if (!collapsed && !spanning && type === 'insertText') { event.preventDefault(); insert(selection, event.data ?? ''); return }
     }
+    const removed = /^delete(Content|Word|SoftLine)(Backward|Forward)$/.exec(type)
+    if (removed) { if (deleteTo(selection, removed[2] === 'Backward' ? 'backward' : 'forward', ({ Content: 'character', Word: 'word', SoftLine: 'lineboundary' } as const)[removed[1] as 'Word'])) event.preventDefault(); return }
     switch (type) {
       case 'insertParagraph':
       case 'insertLineBreak':
@@ -713,13 +783,6 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
       case 'insertFromDrop':
         event.preventDefault()
         return
-      case 'deleteContentBackward':
-      case 'deleteContentForward': {
-        if (!collapsed) { event.preventDefault(); if (!deleteTable(selection)) insert(selection, ''); return }
-        const direction = type === 'deleteContentBackward' ? 'backward' : 'forward'
-        if (deleteAtom(selection, direction) || deleteAtEdge(selection, direction)) event.preventDefault()
-        return
-      }
       case 'deleteByCut':
         event.preventDefault()
         return
@@ -817,8 +880,41 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
       if (!place || !caretToPoint((place.lastElementChild as HTMLElement | null) ?? place, x, up)) toCell(index, row, column, up ? 'to' : 'from')
       return true
     }
-    const other = elements()[index + (up ? -1 : 1)]
-    return !!other && other.isContentEditable && caretToPoint(other, x, up)
+    const next = index + (up ? -1 : 1), other = elements()[next]
+    if (!other) return leave(up ? 'ArrowUp' : 'ArrowDown', x)
+    if (pagesOf(other).length) { stepTo(next, up ? 'ArrowUp' : 'ArrowDown', x); return true }
+    return other.isContentEditable && caretToPoint(other, x, up)
+  }
+  type Arrow = 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight'
+  const goesBack = (key: Arrow) => key === 'ArrowUp' || key === 'ArrowLeft'
+  const pagesOf = (element: HTMLElement) => Array.from(element.querySelectorAll<HTMLElement>('.aa-column, .aa-tab-panel')).filter(page => page.closest('.aa-block') === element)
+  const arrive = (page: HTMLElement | undefined, key: Arrow, x: number) => !!page && !page.dispatchEvent(new CustomEvent('aa-caret-in', { cancelable: true, detail: { key, x } }))
+  const leave = (key: Arrow, x: number) => !!host.parentElement?.closest('.aa-block') && !host.dispatchEvent(new CustomEvent('aa-caret-out', { bubbles: true, cancelable: true, detail: { key, x } }))
+  const stepTo = (index: number, key: Arrow, x: number) => {
+    const back = goesBack(key), beside = key === 'ArrowLeft' || key === 'ArrowRight', element = elements()[index]
+    const aside = (page: HTMLElement) => { const box = page.getBoundingClientRect(); return Math.max(box.left - x, x - box.right, 0) }
+    const pages = pagesOf(element)
+    if (arrive(beside ? pages.at(back ? -1 : 0) : pages.sort((a, b) => aside(a) - aside(b))[0], key, x)) return
+    if (!element.contains(document.activeElement)) element.focus({ preventScroll: true })
+    if (!beside) { placeAt(index, x, back ? 'bottom' : 'top'); return }
+    const pos = { block: index, offset: back ? blocks[index].source.length : startOf(index) }
+    setSelection(pos); applyReveal({ anchor: pos, focus: pos }); keepCaretInView()
+  }
+  const onCaretIn = (event: Event) => {
+    if (event.target !== host) return
+    const { key, x } = (event as CustomEvent<{ key: Arrow; x: number }>).detail
+    event.preventDefault()
+    stepTo(goesBack(key) ? blocks.length - 1 : 0, key, x)
+  }
+  const onCaretOut = (event: Event) => {
+    if (event.target === host) return
+    const { key, x } = (event as CustomEvent<{ key: Arrow; x: number }>).detail, page = event.target as HTMLElement, step = goesBack(key) ? -1 : 1
+    const index = elements().findIndex(element => element.contains(page))
+    if (index < 0) return
+    const pages = pagesOf(elements()[index]), beside = key === 'ArrowLeft' || key === 'ArrowRight' ? pages[pages.indexOf(page) + step] : undefined
+    if (!beside && !blocks[index + step]) return
+    event.preventDefault(); event.stopPropagation()
+    if (!arrive(beside, key, x)) stepTo(index + step, key, x)
   }
   let rangeTable: HTMLElement | null = null
   const markCells = () => {
@@ -1017,9 +1113,10 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     if (mod && event.shiftKey && !event.altKey && key === 'm' && comments) { event.preventDefault(); comments.start(); return }
     const tableHere = blocks[selection.focus.block].kind === 'table' && selection.anchor.block === selection.focus.block && selection.anchor.offset !== selection.focus.offset
     if (tableHere && !selected && !mod && !event.altKey && !event.isComposing && (event.key.length === 1 || event.key === 'Backspace' || event.key === 'Delete')) { event.preventDefault(); if (event.key.length === 1 || !deleteTable(selection)) insert(selection, event.key.length === 1 ? event.key : ''); return }
-    if ((event.key === 'Backspace' || event.key === 'Delete') && !selected && !mod && !event.altKey && !event.shiftKey) {
-      const direction = event.key === 'Backspace' ? 'backward' : 'forward'
-      if (deleteAtom(selection, direction) || deleteAtEdge(selection, direction)) { event.preventDefault(); return }
+    if (!selected && !mod && !event.ctrlKey && !event.isComposing && event.key.length === 1 && outsideWords(blocks[selection.focus.block]) && comparePos(selection.anchor, selection.focus) === 0) { event.preventDefault(); const end = { block: selection.focus.block, offset: blocks[selection.focus.block].source.length }; insert({ anchor: end, focus: end }, event.key, 'type'); return }
+    if ((event.key === 'Backspace' || event.key === 'Delete') && !selected && !event.shiftKey && (isMac || !event.altKey)) {
+      const unit = isMac ? (event.metaKey ? 'lineboundary' : event.altKey ? 'word' : 'character') : event.ctrlKey ? 'word' : 'character'
+      if (deleteTo(selection, event.key === 'Backspace' ? 'backward' : 'forward', unit)) { event.preventDefault(); return }
     }
     if (mod && key === 'a' && !event.altKey) {
       event.preventDefault()
@@ -1132,23 +1229,20 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     const { block: index, offset } = selection.focus
     const element = elements()[index]
     const edges = isWritten(blocks[index]) ? wordEdges(blocks[index], atoms) : { start: 0, end: blocks[index].source.length }
-    if (event.key === 'ArrowLeft' && offset <= edges.start && index > 0) {
-      event.preventDefault()
-      const pos = { block: index - 1, offset: blocks[index - 1].source.length }
-      setSelection(pos); applyReveal({ anchor: pos, focus: pos }); keepCaretInView()
-    } else if (event.key === 'ArrowRight' && offset >= edges.end && index + 1 < blocks.length) {
-      event.preventDefault()
-      const pos = { block: index + 1, offset: startOf(index + 1) }
-      setSelection(pos); applyReveal({ anchor: pos, focus: pos }); keepCaretInView()
+    if (event.key === 'ArrowLeft' && offset <= edges.start || event.key === 'ArrowRight' && offset >= edges.end) {
+      const next = index + (event.key === 'ArrowLeft' ? -1 : 1)
+      if (blocks[next]) { event.preventDefault(); stepTo(next, event.key, 0) } else if (leave(event.key, 0)) event.preventDefault()
     } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
       const up = event.key === 'ArrowUp'
-      if (up ? index === 0 : index + 1 >= blocks.length) return
+      const last = up ? index === 0 : index + 1 >= blocks.length
+      if (last && !host.parentElement?.closest('.aa-block')) return
       const caret = caretRect()
       const rect = element.getBoundingClientRect()
       if (!caret) return
       const line = caret.height || parseFloat(getComputedStyle(element).lineHeight) || 16
       const onEdge = up ? caret.top - rect.top < line * 0.75 : rect.bottom - caret.bottom < line * 0.75
       if (!onEdge) return
+      if (last) { if (leave(event.key, caret.left)) event.preventDefault(); return }
       const step = up ? -1 : 1
       let next = index + step
       for (; next >= 0 && next < blocks.length; next += step) {
@@ -1160,7 +1254,8 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
             run.kind === 'text' && block.source.slice(run.from, run.to).trim())) break
       }
       event.preventDefault()
-      if (next >= 0 && next < blocks.length) placeAt(next, caret.left, up ? 'bottom' : 'top')
+      if (blocks[next]) stepTo(next, event.key, caret.left)
+      else leave(event.key, caret.left)
     }
   }
 
@@ -1247,6 +1342,7 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
   }
 
   const onCompositionStart = (event: CompositionEvent) => {
+    readyToCompose()
     composing = event.target as HTMLElement
     const element = composing.closest<HTMLElement>('.aa-block')
     if (element) delete element.dataset.placeholder
@@ -1391,6 +1487,8 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
   host.addEventListener('beforeinput', onBeforeInput, { signal })
   host.addEventListener('input', onInput, { signal })
   host.addEventListener('keydown', onKeyDown, { signal })
+  host.addEventListener('aa-caret-in', onCaretIn, { signal })
+  host.addEventListener('aa-caret-out', onCaretOut, { signal })
   host.addEventListener('copy', onCopy, { signal })
   host.addEventListener('cut', onCopy, { signal })
   host.addEventListener('click', onClick, { signal })

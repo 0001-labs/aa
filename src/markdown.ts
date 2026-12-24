@@ -238,6 +238,12 @@ export function serialize(blocks: readonly Block[]): string {
   return out
 }
 
+export function codeBody(block: Block): { start: number; end: number } | null {
+  if (block.kind !== 'code' || !codeClosed(block)) return null
+  const start = block.source.indexOf('\n') + 1
+  return { start, end: Math.max(start, block.source.lastIndexOf('\n')) }
+}
+
 export function codeClosed(block: Block): boolean {
   const lines = block.source.split('\n')
   return lines.length > 1 && closesFence(lines[lines.length - 1], FENCE.exec(lines[0])![1])

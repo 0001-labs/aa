@@ -388,7 +388,11 @@ function attachDragging(editor: Editor, options: EditorOptions, root: Element): 
     if (parseBlocks(editor.value).length !== children().length) return false
     const change = besideChange(editor.value, from, to, at)
     if (!change) return false
+    const words = parseBlocks(editor.value)[from].source
     editor.replace(change.start, change.end, change.text)
+    const landing = from < to ? to - 1 : to, column = readColumns(parseBlocks(editor.value)[landing]?.source ?? '').findIndex(each => each.trim() === words.trim())
+    const landed = children()[landing]?.querySelectorAll('.aa-columns > .aa-column')[column]?.querySelector<HTMLElement>('.aa-block')
+    if (landed && !wordless(landed)) { landed.focus({ preventScroll: true }); window.getSelection()?.selectAllChildren(landed); window.getSelection()?.collapseToEnd() }
     return true
   }
 

@@ -71,8 +71,8 @@ export function selectAcrossBlocks(host: HTMLElement, readOnly: () => boolean): 
     press = null
     if (event.pointerType !== 'mouse' || event.button !== 0 || event.altKey || event.metaKey || event.ctrlKey || readOnly()) return
     const target = (event.target as Node | null)?.nodeType === 1 ? event.target as Element : null
-    const block = blockOf(target)
-    if (!block || target?.closest(OWN)) return
+    const block = blockOf(target), own = target?.closest(OWN)
+    if (!block || own && block.contains(own)) return
     const at = placeAt(event.clientX, event.clientY)
     if (!at) return
     if (event.shiftKey) {

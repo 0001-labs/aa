@@ -322,6 +322,8 @@ AA evepUD aa-atom-source
 AA evsWEF aa-change
 AA evDQjQ aa-atom-change
 AA evmkkz aa-atom-leave
+AA evZUKk aa-caret-in
+AA evnQku aa-caret-out
 AA evXhmn aa-moved
 AA evnFvZ aa-column-carry
 AA evKsay aa-link-request
@@ -600,6 +602,8 @@ AA modKAu evKyoN
 AA modKAu evbcPt
 AA modKAu evqrAt
 AA modKAu evYwkC
+AA modKAu evZUKk
+AA modKAu evnQku
 AA mocFoY tdMthz
 AA mocFoY tdoyWz
 AA mocFoY tdJehi

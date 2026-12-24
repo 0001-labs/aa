@@ -203,7 +203,8 @@ export function editBlock(block: Block, from: number, to: number, text: string, 
     let after = 0
     for (const each of placed) after += pairs(blockRuns(each, atoms))
     const arriving = text.length > 1 && !text.includes('\n') && hasMarks({ kind: 'paragraph', source: text, prefix: 0 }, atoms)
-    const whole = after >= before - pairsWithin(runs, from, to) && !(arriving && insideMark(runs, from, to))
+    const emptied = !text && to > from && runs.some(run => run.kind === 'syntax' && run.group && !run.lone && run.to === from && runs.some(other => other.kind === 'syntax' && other.from === to && other.group?.[0] === run.group![0]))
+    const whole = !emptied && after >= before - pairsWithin(runs, from, to) && !(arriving && insideMark(runs, from, to))
     const plain = !/[*_~=`<[\\\n]/.test(text)
     const end = from + text.length, newRuns = placed.length === 1 ? blockRuns(placed[0], atoms) : []
     if (whole && (!plain || placed.length > 1 || worn(block.source, runs, 0, from) === worn(spliced, newRuns, 0, from) && worn(block.source, runs, to, Infinity) === worn(spliced, newRuns, end, Infinity))) return null

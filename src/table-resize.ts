@@ -41,22 +41,23 @@ export function resizeColumns(host: HTMLElement, options: Options): () => void {
     drag.widths = drag.before.map((width, at) => at === drag!.index ? Math.max(NARROWEST * drag!.unit, width + moved) : width)
     apply(drag.block, drag.widths)
   }
+  const restore = (block: HTMLElement, written: string) => { if (written) block.style.setProperty('--aa-table-columns', written); else block.style.removeProperty('--aa-table-columns') }
   const cancel = () => {
     if (!drag) return
-    const { block, written } = drag
-    if (written) block.style.setProperty('--aa-table-columns', written); else block.style.removeProperty('--aa-table-columns')
+    restore(drag.block, drag.written)
     stop()
   }
   const up = () => {
     if (!drag) return
-    const { block, widths, unit, index } = drag
+    const { block, before, widths, written, unit, index } = drag
+    if (widths[index] === before[index]) { cancel(); return }
     stop()
-    const squares = inSquares(widths, unit)
+    const squares = inSquares(widths, unit), same = squares[index] === inSquares(before, unit)[index]
     const settle = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     block.toggleAttribute('data-settling', settle)
     void block.getBoundingClientRect()
     apply(block, squares.map(width => width * unit))
-    const write = () => { block.removeAttribute('data-settling'); put(block, squares, index) }
+    const write = () => { block.removeAttribute('data-settling'); if (same) restore(block, written); else put(block, squares, index) }
     if (settle) setTimeout(write, SETTLE); else write()
   }
   const down = (event: PointerEvent) => {
