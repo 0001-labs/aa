@@ -172,7 +172,7 @@ a.aa-link { text-decoration-line: underline; text-decoration-thickness: 1px; tex
 @media (prefers-reduced-motion: reduce) { .aa-atom[data-atom="image"][data-settling] { transition: none; } }
 .aa-atom[data-atom="image"][data-width] img { width: 100%; }
 .aa-atom[data-atom="image"][data-fitted] { width: calc(var(--aa-picture-across) * var(--aa-unit)); max-width: none; }
-.aa-atom[data-atom="image"][data-fitted] img { width: 100%; height: calc(var(--aa-picture-down) * var(--aa-unit)); object-fit: contain; }
+.aa-atom[data-atom="image"][data-fitted] img { width: 100%; height: calc(var(--aa-picture-down) * var(--aa-unit)); object-fit: fill; }
 .aa-atom[data-atom="image"][data-settling] img { transition: height 0.14s cubic-bezier(0.2, 1, 0.1, 1); }
 @media (prefers-reduced-motion: reduce) { .aa-atom[data-atom="image"][data-settling] img { transition: none; } }
 .aa-atom[data-atom="image"][data-linked] img { outline: calc(2px * var(--aa-sf)) solid var(--aa-accent); outline-offset: calc(2px * var(--aa-sf)); }

@@ -139,6 +139,18 @@ export const drag_block = registerCustomAction("drag_block", async (document: Do
   window.Element.prototype.setPointerCapture = capture;
 });
 
+export const drag_grip = registerCustomAction("drag_grip", async (document: Document, window: Window, selector: string, across: number) => {
+  const grip = document.querySelector<HTMLElement>("#editor " + selector);
+  if (!grip) { ((window as unknown as { aaLog?: string[] }).aaLog ??= []).push("nothing matches " + selector); return; }
+  const box = grip.getBoundingClientRect(), pause = (ms: number) => new Promise(done => window.setTimeout(done, ms));
+  grip.setPointerCapture = () => {};
+  const fire = (type: string, x: number) => grip.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, isPrimary: true, pointerType: "mouse", clientX: x, clientY: box.top + 2, button: 0, buttons: type === "pointerup" ? 0 : 1 }));
+  fire("pointerdown", box.left);
+  for (let step = 1; step <= 5; step++) { fire("pointermove", box.left + across * step / 5); await pause(10); }
+  fire("pointerup", box.left + across);
+  await pause(300);
+});
+
 export const scroll_by = registerCustomAction("scroll_by", async (_document: Document, window: Window, distance: number) => { window.scrollBy(0, distance); });
 
 export const span = registerCustomAction("span", async (document: Document, window: Window, from: number, to: number) => {

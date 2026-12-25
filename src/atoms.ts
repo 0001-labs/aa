@@ -27,6 +27,8 @@ export function personAtom(people: () => readonly string[], colour?: (name: stri
 }
 
 const PICTURE_MIN = 4
+const onGrid = (squares: number) => Math.max(0.5, Math.round(squares * 2) / 2)
+const roomFor = (width: number, unit: number) => Math.floor(width / unit * 2 + 0.01) / 2
 
 export function squareIn(element: HTMLElement): number {
   const probe = document.createElement('span')
@@ -40,7 +42,7 @@ export function squareIn(element: HTMLElement): number {
 function setPictureFrame(element: HTMLElement, across: number, image = element.querySelector('img')) {
   element.style.setProperty('--aa-picture-across', String(across))
   if (image?.naturalWidth && image.naturalHeight) {
-    const rows = Math.ceil(across * image.naturalHeight / image.naturalWidth)
+    const rows = onGrid(across * image.naturalHeight / image.naturalWidth)
     element.style.setProperty('--aa-picture-down', String(rows))
   }
 }
@@ -51,9 +53,9 @@ export function fitPicture(element: HTMLElement) {
   const fit = () => {
     if (!image.naturalWidth || !image.naturalHeight || !element.isConnected || element.hasAttribute('data-sizing')) return
     const unit = squareIn(element)
-    const room = Math.floor(((element.closest('.aa-block') as HTMLElement | null)?.clientWidth ?? element.getBoundingClientRect().width) / unit)
-    const asked = Number(element.dataset.width) || Math.floor(Math.min(16, image.naturalWidth / unit))
-    const across = Math.max(1, Math.min(room || asked, asked))
+    const room = roomFor((element.closest('.aa-block') as HTMLElement | null)?.clientWidth ?? element.getBoundingClientRect().width, unit)
+    const asked = Number(element.dataset.width) || onGrid(Math.min(16, image.naturalWidth / unit))
+    const across = Math.min(room || asked, asked)
     setPictureFrame(element, across, image)
     element.setAttribute('data-fitted', '')
   }
@@ -67,7 +69,7 @@ export function fitPicture(element: HTMLElement) {
 }
 
 function picturesBeside(element: HTMLElement): HTMLElement[] {
-  const across = (picture: HTMLElement) => Math.round(Number(picture.style.getPropertyValue('--aa-picture-across')) || Number(picture.dataset.width) || 0)
+  const across = (picture: HTMLElement) => Number(picture.style.getPropertyValue('--aa-picture-across')) || Number(picture.dataset.width) || 0
   const width = across(element)
   if (!width) return []
   const near = Math.max(2, Math.round(width / 4))
@@ -112,25 +114,25 @@ function pictureGrip(element: HTMLElement, alt: string, src: string) {
     event.preventDefault(); event.stopPropagation()
     const unit = squareIn(element)
     const start = event.clientX, from = element.getBoundingClientRect().width
-    const room = (target: HTMLElement) => Math.max(PICTURE_MIN, Math.floor(((target.closest('.aa-block') as HTMLElement | null)?.clientWidth ?? from) / unit))
+    const room = (target: HTMLElement) => Math.max(PICTURE_MIN, roomFor((target.closest('.aa-block') as HTMLElement | null)?.clientWidth ?? from, unit))
     const most = room(element)
     if (event.shiftKey && !named.length) name(true)
     const together = event.shiftKey ? [element, ...named] : [element]
     const before = together.map(target => Number(target.dataset.width) || null)
     const rooms = together.map(room)
-    let squares = Math.round(from / unit)
+    let squares = onGrid(from / unit)
     grip.setPointerCapture(event.pointerId)
     for (const target of together) target.setAttribute('data-sizing', '')
     const set = (wanted: number) => {
       together.forEach((target, index) => {
         const width = Math.min(wanted, rooms[index])
-        target.style.setProperty('--aa-picture-width', String(width)); target.dataset.width = String(Math.round(width))
+        target.style.setProperty('--aa-picture-width', String(width)); target.dataset.width = String(onGrid(width))
         setPictureFrame(target, width)
       })
     }
     const move = (moved: PointerEvent) => {
       const width = Math.min(most, Math.max(PICTURE_MIN, (from + moved.clientX - start) / unit))
-      squares = Math.round(width)
+      squares = onGrid(width)
       set(width)
     }
     const up = () => {

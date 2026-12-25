@@ -12,6 +12,7 @@ const DOCUMENTS: Record<string, string> = {
   table: '# Table\n\nBefore the table.\n\n| **Name** | **Role** |\n| --- | --- |\n| Ada | Writer |\n| Bo | Editor |\n\nAfter the table.',
   lists: '- one\n- two\n  - nested\n- [ ] todo\n- [x] done\n\n1. first\n2. second\n\nA paragraph.',
   nested: 'Page\n\n<columns>\n<column>\nLeft\n\n- one\n- two\n</column>\n<column>\n| a | b |\n| --- | --- |\n| c | d |\n</column>\n</columns>\n\n<tabs>\n<tab name="A">\nFirst\n</tab>\n<tab name="B">\nSecond **bold**\n</tab>\n</tabs>\n\nAfter',
+  pictures: '![One](data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%22333%22%20height=%22217%22/%3E)\n\n<columns>\n<column>\n![Two](data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%22901%22%20height=%22457%22/%3E "w30")\n</column>\n<column>\n![Three](data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2237%22%20height=%2253%22/%3E)\n</column>\n</columns>\n\nAfter',
   marks: 'Plain **bold** *italic* ~~strike~~ <u>under</u> `code` ==mark== [link](https://example.com) <span color="red">red</span> end.',
 }
 
@@ -101,6 +102,16 @@ function layout() {
   }
 }
 
+function pictures() {
+  const half = 10 * (Number(getComputedStyle(document.documentElement).getPropertyValue('--ds-sf')) || 1)
+  for (const picture of host.querySelectorAll<HTMLElement>('.aa-atom[data-atom="image"][data-fitted]:not([data-sizing]):not([data-settling])')) {
+    const image = picture.querySelector('img')
+    if (!image?.offsetWidth || picture.getAnimations({ subtree: true }).length) continue
+    const box = image.getBoundingClientRect(), off = (size: number) => Math.abs(size / half - Math.round(size / half)) * half
+    if (off(box.width) > 0.1 || off(box.height) > 0.1) note('picture_grid', 'a picture is ' + box.width.toFixed(2) + ' by ' + box.height.toFixed(2) + 'px, off the 10px grid', picture.dataset.source)
+  }
+}
+
 const paint = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!
 function rgba(color: string): [number, number, number, number] {
   paint.clearRect(0, 0, 1, 1)
@@ -185,7 +196,7 @@ const fit = () => { copyHost.style.width = host.getBoundingClientRect().width + 
 fit()
 new ResizeObserver(fit).observe(host)
 document.addEventListener('selectionchange', schedule)
-setInterval(() => { try { layout(); access() } catch (error) { note('layout_threw', String(error)) } }, 400)
+setInterval(() => { try { layout(); pictures(); access() } catch (error) { note('layout_threw', String(error)) } }, 400)
 if (params.has('dark')) document.documentElement.style.colorScheme = 'dark'
 const opened: string[] = []
 window.open = ((url?: string | URL) => { opened.push(String(url)); return null }) as typeof window.open
@@ -199,13 +210,13 @@ const harness = {
   problems,
   mentionsIn: (field: MentionField) => createFieldMentions(field, mentions),
   changes: 0,
-  check() { check(); layout(); access() },
+  check() { check(); layout(); pictures(); access() },
   start: initial,
   parse: (markdown: string) => parseBlocks(markdown),
   reset(markdown = initial) { editor.destroy(); editor = mount(markdown, host, true); opening = editor.value; problems.length = 0; harness.start = markdown },
   async undoRedoKeys(time = 450) {
     const active = document.activeElement as HTMLElement | null
-    if (editor.readOnly || !active || !host.contains(active) || active.closest('.aa-caption, .aa-tab-name, input, textarea') || active.shadowRoot?.activeElement) return
+    if (editor.readOnly || !active || !host.contains(active) || active.closest('.aa-tab-name, input, textarea') || active.shadowRoot?.activeElement) return
     const walk = async (shiftKey: boolean, most = Infinity) => {
       const until = performance.now() + time
       let steps = 0

@@ -750,10 +750,9 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
   const onBeforeInput = (event: InputEvent) => {
     if (destroyed) return
     if (readOnly) { event.preventDefault(); return }
-    if ((event.target as HTMLElement).closest?.('.aa-caption')) return
     const type = event.inputType
-    if (type === 'historyUndo') { event.preventDefault(); undo(); return }
-    if (type === 'historyRedo') { event.preventDefault(); redo(); return }
+    if (type === 'historyUndo' || type === 'historyRedo') { if (!event.defaultPrevented) { event.preventDefault(); if (type === 'historyUndo') undo(); else redo() } return }
+    if ((event.target as HTMLElement).closest?.('.aa-caption')) return
     if (composing || event.isComposing) return
     const selection = readSelection()
     if (!selection) return
@@ -810,9 +809,20 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     if (caption) {
       const atom = caption.closest('.aa-atom') as HTMLElement
       const blockElement = atom.closest('.aa-block') as HTMLElement
+      if (blockElement.parentElement !== host) return
       const index = elements().indexOf(blockElement)
       const source = atom.dataset.source ?? ''
-      const nextSource = source.replace(/^!\[[^\]]*\]/, `![${(caption.textContent ?? '').replace(/\]/g, '').replace(/\n/g, ' ')}]`)
+      const plain = (text: string) => text.replace(/\]/g, '').replace(/\n/g, ' ')
+      const words = plain(caption.textContent ?? '')
+      if (words !== caption.textContent) {
+        const selection = window.getSelection(), before = document.createRange()
+        before.selectNodeContents(caption)
+        if (selection?.focusNode && caption.contains(selection.focusNode)) before.setEnd(selection.focusNode, selection.focusOffset)
+        const at = plain(before.toString()).length
+        caption.textContent = words
+        if (document.activeElement === caption) selection?.collapse(caption.firstChild ?? caption, caption.firstChild ? at : 0)
+      }
+      const nextSource = source.replace(/^!\[[^\]]*\]/, () => `![${words}]`)
       atom.dataset.source = nextSource
       const next = [...blocks]
       next[index] = { ...blocks[index], source: readBlock(blockElement) }
@@ -1081,9 +1091,12 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (destroyed || readOnly || composing || event.isComposing || event.defaultPrevented) return
+    const mod = isMac ? event.metaKey : event.ctrlKey
+    if (mod && !event.altKey && event.key.toLowerCase() === 'z') { event.preventDefault(); if (event.shiftKey) redo(); else undo(); return }
+    if (mod && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'y') { event.preventDefault(); redo(); return }
     const caption = (event.target as HTMLElement).closest?.('.aa-caption')
     if (caption) {
-      if ((isMac ? event.metaKey : event.ctrlKey) && event.key.toLowerCase() === 'a') {
+      if (mod && event.key.toLowerCase() === 'a') {
         event.preventDefault(); const range = document.createRange(); range.selectNodeContents(caption)
         const selection = window.getSelection(); selection?.removeAllRanges(); selection?.addRange(range)
         return
@@ -1092,14 +1105,11 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
       else if (event.key === 'Enter') { event.preventDefault(); (event.target as HTMLElement).blur() }
       return
     }
-    const mod = isMac ? event.metaKey : event.ctrlKey
     if (options.onSubmit && (event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && event.key === 'Enter') {
       event.preventDefault()
       if (!event.repeat) options.onSubmit()
       return
     }
-    if (mod && !event.altKey && event.key.toLowerCase() === 'z') { event.preventDefault(); if (event.shiftKey) redo(); else undo(); return }
-    if (mod && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'y') { event.preventDefault(); redo(); return }
     if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); dismiss(); return }
     const selection = readSelection()
     if (!selection) return
@@ -1355,7 +1365,7 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     readInput(target)
     if (pendingDecorations) redecorate(pendingDecorations)
   }
-  const onSelectionChange = () => { if (!destroyed && !composing && !settingSelection && document.activeElement?.closest('[data-aa-interactive]') && host.contains(document.activeElement)) applyReveal(null); if (!destroyed && !composing && !settingSelection && !ownControl() && !(window.getSelection()?.anchorNode?.parentElement?.closest('.aa-caption'))) { if (carry) { const at = readSelection(); if (!at || at.focus.offset !== carry.offset || at.anchor.offset !== carry.offset || blocks[at.focus.block] !== carry.block) carry = null } if (holdingAcross(host) && !selected) { const at = readSelection(); if (at && at.anchor.block === at.focus.block) setSelection(at.anchor, at.focus) } applyReveal(); showPlaceholder(); markCells(); host.dispatchEvent(new Event('aa-selectionchange')); correction?.moved() } }
+  const onSelectionChange = () => { if (!destroyed && !composing && !settingSelection && ownControl() && host.contains(document.activeElement)) applyReveal(null); if (!destroyed && !composing && !settingSelection && !ownControl() && !(window.getSelection()?.anchorNode?.parentElement?.closest('.aa-caption'))) { if (carry) { const at = readSelection(); if (!at || at.focus.offset !== carry.offset || at.anchor.offset !== carry.offset || blocks[at.focus.block] !== carry.block) carry = null } if (holdingAcross(host) && !selected) { const at = readSelection(); if (at && at.anchor.block === at.focus.block) setSelection(at.anchor, at.focus) } applyReveal(); showPlaceholder(); markCells(); host.dispatchEvent(new Event('aa-selectionchange')); correction?.moved() } }
   const onAtomChange = (event: Event) => {
     const source = (event as CustomEvent<{ source?: unknown }>).detail?.source
     const element = (event.target as HTMLElement | null)?.closest?.('.aa-block') as HTMLElement | null

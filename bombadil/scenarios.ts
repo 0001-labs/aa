@@ -1,5 +1,5 @@
 import type { ActionTemplate } from "@antithesishq/bombadil/browser";
-import { aa_select, at, at_start_of, compose, drag_block, expect, focus_on, key, paste, pick, place, press, press_on, typed, undoRedoKeys } from "./actions.ts";
+import { aa_select, at, at_start_of, compose, drag_block, drag_grip, expect, focus_on, key, paste, pick, place, press, press_on, typed, undoRedoKeys } from "./actions.ts";
 
 export type Scenario = { name: string; doc: string; steps: ActionTemplate[]; expect: string };
 
@@ -11,6 +11,8 @@ const keysComeBack = "const p = aa.problems.find(p => p.kind === 'undo_keys'); r
 const undo = key("z", false, true, false), redo = key("z", true, true, false);
 const COLUMNS = "Page\n\n<columns>\n<column>\nLeft\n</column>\n<column>\nRight\n</column>\n</columns>";
 const TABS = 'Page\n\n<tabs>\n<tab name="A">\nFirst\n</tab>\n<tab name="B">\nSecond\n</tab>\n</tabs>';
+const picture = (width: number, height: number) => "![P](data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%22" + width + "%22%20height=%22" + height + "%22/%3E)";
+const shownAs = (width: number, height: number) => "aa.check(); const b = document.querySelector('#editor img').getBoundingClientRect(); return b.width === " + width + " && b.height === " + height + " && !aa.problems.length || b.width + 'x' + b.height + ' ' + JSON.stringify(aa.problems)";
 const is = (value: string) => "return editor.value === " + JSON.stringify(value) + " || editor.value";
 
 const wait = "Wait" as ActionTemplate;
@@ -43,6 +45,11 @@ export const SCENARIOS: Scenario[] = [
   { name: "a word typed in a column is one step to undo, and typing goes on where it was", doc: COLUMNS, steps: [at(".aa-column:first-child .aa-block", 2), typed("xy"), undo, expect("undone in one step", "return editor.value === aa.start || editor.value"), redo, typed("z"), undo, typed("w")], expect: "return editor.value === aa.start.replace('Left', 'Lexywft') || editor.value" },
   { name: "undo in the page after undo in a column does not bring the words back", doc: COLUMNS, steps: [at(".aa-block", -1), typed("X"), at(".aa-column:first-child .aa-block", -1), typed("Y"), undo, at(".aa-block", -1), undo], expect: "return editor.value === aa.start || editor.value" },
   { name: "undo on a diagram's board keeps the keys on the board", doc: diagram + "\n\nAfter", steps: [at("aa-diagram-board", 0), addNote, press(13), undo, "Wait" as ActionTemplate], expect: "return editor.value === aa.start && document.activeElement.localName === 'aa-diagram-board' || document.activeElement.localName + ' ' + editor.value" },
+  { name: "a caption typed in a column is undone and redone", doc: "Page\n\n<columns>\n<column>\n" + picture(200, 100) + "\n</column>\n<column>\nRight\n</column>\n</columns>", steps: [at(".aa-column .aa-caption", -1), typed("x"), undo, expect("caption undone", "return editor.value === aa.start || editor.value"), redo], expect: "return editor.value === aa.start.replace('![P]', '![Px]') || editor.value" },
+  { name: "a caption shows only what it keeps", doc: picture(200, 100), steps: [at(".aa-caption", 0), typed("a]b")], expect: "const shown = document.querySelector('#editor .aa-caption').textContent; return shown === 'abP' && editor.value.startsWith('![abP]') || shown + ' ' + editor.value" },
+  { name: "an address the caret was in folds when the caret goes into a caption", doc: "See https://example.com now\n\n" + picture(200, 100), steps: [at(".aa-block", 8), at(".aa-caption", -1)], expect: "aa.check(); return !aa.problems.length || JSON.stringify(aa.problems)" },
+  { name: "a picture is drawn to the nearest 10px both ways", doc: picture(213, 127) + "\n\nAfter", steps: ["Wait" as ActionTemplate], expect: shownAs(210, 130) },
+  { name: "a picture sized by its grip settles on the nearest 10px and keeps it", doc: picture(200, 100) + "\n\nAfter", steps: ["Wait" as ActionTemplate, drag_grip(".aa-picture-grip", -28)], expect: "if (!editor.value.includes(' \"w8.5\")')) return editor.value; " + shownAs(170, 90) },
   { name: "undo from a column width handle keeps the keys in the page", doc: "| a | b |\n| --- | --- |\n| c | d |\n\nAfter", steps: [at("[data-cell='1:1']", -1), typed("x"), focus_on(".ds-table-column-resize"), undo], expect: "return editor.value === aa.start && editor.element.contains(document.activeElement) || document.activeElement.localName + ' ' + editor.value" },
   { name: "undo of a block carried past columns keeps the keys in the page", doc: COLUMNS, steps: [drag_block(0, 1, true), expect("carried", "return editor.value !== aa.start || editor.value"), undo], expect: "return editor.value === aa.start && editor.element.contains(document.activeElement) || document.activeElement.localName + ' ' + editor.value" },
   { name: "undo keeps the empty line at a column's end", doc: COLUMNS, steps: [at(".aa-column:first-child .aa-block", -1), press(13), undo, redo, typed("x"), undo, typed("y")], expect: "return editor.value === aa.start.replace('Left', 'Left\\n\\ny') || editor.value" },

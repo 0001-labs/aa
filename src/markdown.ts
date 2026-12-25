@@ -298,10 +298,10 @@ export function atomPattern(name: string, pattern: RegExp, accept?: (match: RegE
   }
 }
 
-export const IMAGE = atomPattern('image', /!\[[^\]\n]*\]\([^\s()]+(?: "w\d+")?\)/)
+export const IMAGE = atomPattern('image', /!\[[^\]\n]*\]\([^\s()]+(?: "w\d+(?:\.5)?")?\)/)
 
 export function readPicture(source: string): { alt: string; src: string; width: number | null } {
-  const [, alt = '', src = '', width] = /^!\[([^\]]*)\]\(([^\s)]*)(?: "w(\d+)")?\)$/.exec(source) ?? []
+  const [, alt = '', src = '', width] = /^!\[([^\]]*)\]\(([^\s)]*)(?: "w(\d+(?:\.5)?)")?\)$/.exec(source) ?? []
   return { alt, src, width: width ? Number(width) : null }
 }
 
