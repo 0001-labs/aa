@@ -73,9 +73,9 @@ export const mentionCommand: Command = {
 }
 
 type Trigger = { start: number; end: number; query: string; owner: HTMLElement; rect(): DOMRect }
-type Surface = { host: HTMLElement; events: readonly string[]; find(): Trigger | null; insert(at: Trigger, text: string): void }
+type Surface = { host: HTMLElement; events: readonly string[]; hold(menu: HTMLElement): void; find(): Trigger | null; insert(at: Trigger, text: string): void }
 
-function attachMentions({ host, events, find, insert }: Surface, mentions: Mentions): () => void {
+function attachMentions({ host, events, hold, find, insert }: Surface, mentions: Mentions): () => void {
   drawStyles(host)
   const doc = host.ownerDocument, view = doc.defaultView ?? window
   const menu = doc.createElement('div')
@@ -85,7 +85,7 @@ function attachMentions({ host, events, find, insert }: Surface, mentions: Menti
   menu.hidden = true
   const popover = typeof menu.showPopover === 'function'
   if (popover) menu.popover = 'manual'
-  ;(host.closest('dialog') ?? doc.body).append(menu)
+  hold(menu)
 
   let roots: readonly MentionChoice[] = [], shown: { choice: MentionChoice; depth: number }[] = [], active: MentionChoice | undefined
   const opened = new Map<MentionChoice, readonly MentionChoice[]>()
@@ -237,6 +237,7 @@ function attachMentions({ host, events, find, insert }: Surface, mentions: Menti
   host.addEventListener('focusout', leave, { signal })
   host.addEventListener('compositionstart', () => { composing = true; close() }, { signal })
   host.addEventListener('compositionend', () => { composing = false; refresh() }, { signal })
+  if (host.contains(doc.activeElement)) refresh()
   return () => { listening.abort(); close(); menu.remove() }
 }
 
@@ -245,6 +246,7 @@ export function createMentionMenu(editor: Editor, source: Mentions | (() => read
   const mentions = typeof source === 'function' ? { search: (query: string) => rankMentions(source(), query, options.limit), label: options.label } : source
   return attachMentions({
     host, events: ['aa-change', 'aa-selectionchange'],
+    hold: menu => (host.closest('dialog') ?? host.ownerDocument.body).append(menu),
     find() {
       const selection = editor.selection(), block = editor.activeBlock()
       if (editor.readOnly || !selection || selection.start !== selection.end || !block || !holdsMentions(editor)) return null
@@ -265,6 +267,7 @@ export function createMentionMenu(editor: Editor, source: Mentions | (() => read
 export function createFieldMentions(field: MentionField, mentions: Mentions): () => void {
   return attachMentions({
     host: field, events: ['input', 'keyup', 'pointerup'],
+    hold: menu => field.after(menu),
     find() {
       const { value, selectionStart: caret, selectionEnd } = field
       const found = caret === null || caret !== selectionEnd ? null : mentionQuery(value, caret)
