@@ -1,4 +1,3 @@
-import type { Editor } from './editor'
 import { BUTTON_STATES, paintButton, readButtonPartial, writeButtonPartial, type ButtonPartial, type ButtonState } from './button-partial'
 import { blockRuns, type Block } from './markdown'
 import '@0001-labs/design-system-1/ds1/2-core/ds-button'
@@ -77,54 +76,6 @@ export function drawButtonPartial(element: HTMLElement, source: string, canWrite
     if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); open() }
   })
   return () => { observer.disconnect(); disposePanel?.() }
-}
-
-export function createPartialPicker(editor: Editor): () => void {
-  const host = editor.element, doc = host.ownerDocument
-  const menu = doc.createElement('ds-menu')
-  menu.floating = true; menu.focusOnOpen = false; menu.setAttribute('aria-label', word('Button state'))
-  menu.id = `aa-partials-${crypto.randomUUID()}`
-  let query: { start: number; end: number } | null = null, composing = false, dismissed = ''
-  const close = () => { menu.open = false; query = null }
-  const rows = BUTTON_STATES.map((state, index) => {
-    const row = doc.createElement('ds-button'); row.menuItem = true; row.setAttribute('role', 'option'); row.id = `${menu.id}-${index}`
-    row.textContent = state[0].toUpperCase() + state.slice(1)
-    row.addEventListener('click', () => {
-      const at = query
-      if (!at || editor.readOnly || !/^@button$/i.test(editor.value.slice(at.start, at.end))) return
-      const source = writeButtonPartial({ label: 'Button', state })
-      close(); editor.replace(at.start, at.end, source); editor.selectRange(at.start + source.length)
-    })
-    return row
-  })
-  menu.append(...rows)
-  ;(host.closest('dialog') ?? doc.body).append(menu)
-  const refresh = () => {
-    if (composing) return
-    const selection = editor.selection(), block = editor.activeBlock()
-    if (editor.readOnly || !selection || selection.start !== selection.end || !block || ['code', 'table'].includes(block.block.kind)) { close(); return }
-    const before = editor.value.slice(block.start, selection.end)
-    const match = /(?:^|\s)(@button)$/i.exec(before)
-    const signature = `${selection.end}:${editor.value}`
-    if (!match || dismissed === signature) { close(); return }
-    const range = editor.rangeOf(selection.end - 7, selection.end)
-    const parent = range?.startContainer.parentElement
-    if (parent?.closest('.aa-c, code, a')) { close(); return }
-    query = { start: selection.end - match[1].length, end: selection.end }
-    menu.controller = host.children[block.index] as HTMLElement
-    menu.anchor = range?.getBoundingClientRect?.() ?? menu.controller.getBoundingClientRect()
-    if (!menu.open) menu.activeId = rows[0].id
-    menu.open = true
-    menu.renderNow()
-  }
-  menu.addEventListener('ds-menu-close', () => { dismissed = `${editor.selection()?.end}:${editor.value}`; query = null })
-  const start = () => { composing = true; close() }, end = () => { composing = false; refresh() }
-  host.addEventListener('aa-change', refresh); host.addEventListener('aa-selectionchange', refresh)
-  host.addEventListener('compositionstart', start); host.addEventListener('compositionend', end)
-  return () => {
-    menu.remove(); host.removeEventListener('aa-change', refresh); host.removeEventListener('aa-selectionchange', refresh)
-    host.removeEventListener('compositionstart', start); host.removeEventListener('compositionend', end)
-  }
 }
 
 export function createTableOfContents(element: HTMLElement, blocks: () => readonly Block[], target: HTMLElement, navigate: (index: number) => void): () => void {

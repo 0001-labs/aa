@@ -97,6 +97,7 @@ export const da: Readonly<Record<string, string>> = {
   "month": "måned",
   "More": "Mere",
   "Move down": "Flyt ned",
+  "Mention": "Nævn",
   "Move up": "Flyt op",
   "Moved {name}": "Flyttede {name}",
   "Name": "Navn",

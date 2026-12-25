@@ -1,4 +1,4 @@
-import { createEditor, createWriter, imageAtom, memoryCommentStore, parseBlocks, serialize, tableRows, type Atom, type Editor, type EditorOptions } from '../src/index'
+import { atomPattern, createEditor, createFieldMentions, createWriter, imageAtom, memoryCommentStore, rankMentions, type MentionChoice, type MentionField, type Mentions, parseBlocks, serialize, tableRows, type Atom, type Editor, type EditorOptions } from '../src/index'
 import { diagramAtom } from '../src/diagram'
 import { SAMPLE } from '../playground-sample'
 import { EXAMPLES } from '../website/src/lib/examples/index'
@@ -30,6 +30,18 @@ const people = [me, { id: 'ann', name: 'Ann Lund' }, { id: 'bo', name: 'Bo Ek' }
 const ZERO_WIDTH = String.fromCharCode(0x200b)
 
 const atoms: Atom[] = [imageAtom, diagramAtom]
+const lists: Record<string, string[]> = { Groceries: ['Milk', 'Bread'], Later: [] }
+const soon = <T>(answer: T) => new Promise<T>(done => setTimeout(done, 40, answer))
+const mentions: Mentions = {
+  label: 'Mention someone or a list',
+  search: query => soon(rankMentions<MentionChoice>([
+    ...people.map(person => ({ label: person.name, text: `@${person.name} `, kind: 'person' as const })),
+    ...Object.entries(lists).map(([label, items]) => ({ label, text: `@[list:${label}] `, icon: 'bullet', empty: 'No items', ...(query ? {} : { children: () => soon(items.map(item => ({ label: item, text: `@[item:${item}] ` }))) }) })),
+    ...(query ? Object.values(lists).flat().map(item => ({ label: item, detail: 'Groceries', text: `@[item:${item}] ` })) : []),
+  ], query)),
+  match: atomPattern('mention', /@\[(?:list|item):[A-Za-z]+\]/).match,
+  draw(element, source) { element.textContent = source.replace(/^.*:|\]$/g, '') },
+}
 const correct: EditorOptions['correct'] = async text => text
 
 function note(kind: string, detail: string, value = '') {
@@ -141,7 +153,7 @@ function access() {
 function mount(value: string, into: HTMLElement, live: boolean): Editor {
   into.replaceChildren()
   const options: EditorOptions = {
-    partials: true, value, atoms, toolbar: example?.toolbar ?? true, readOnly: example?.readOnly, placeholder: example?.placeholder,
+    partials: true, mentions, value, atoms, toolbar: example?.toolbar ?? true, readOnly: example?.readOnly, placeholder: example?.placeholder,
     drawEquation: (element, tex) => { element.textContent = tex },
     ...(example?.ai || params.has('ai') ? { correct } : { correcting: false }),
   }
@@ -185,6 +197,7 @@ document.addEventListener('click', event => {
 const harness = {
   get editor() { return editor },
   problems,
+  mentionsIn: (field: MentionField) => createFieldMentions(field, mentions),
   changes: 0,
   check() { check(); layout(); access() },
   start: initial,

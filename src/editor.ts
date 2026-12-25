@@ -17,7 +17,8 @@ import { holdingAcross, releaseAcross, selectAcrossBlocks, selectFromTo } from '
 import type { Correction, Corrector } from './correction'
 import { shimmer } from './shimmer'
 import { drawStyles } from './styles'
-import { buttonPartialAtom, createPartialPicker, createTableOfContents } from './partials'
+import { buttonMentions, buttonPartialAtom, createTableOfContents } from './partials'
+import { createMentionMenu, mentionAtom, mentionCommand, type Mentions } from './mentions'
 import { lazy } from './lazy'
 import { createCommentsView, type CommentsView } from './comments-view'
 import type { AnchoredThread, CommentKind, CommentStore } from './comments'
@@ -35,6 +36,7 @@ export type EditorOptions = {
   onSubmit?: () => void
   atoms?: readonly Atom[]
   partials?: boolean
+  mentions?: Mentions
   onFiles?: (files: File[]) => void
   nonModalSheets?: boolean
   toolbar?: boolean | readonly ToolbarAction[]
@@ -136,11 +138,11 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
   let decorations: readonly Decoration[] = []
   const decorationLayers = new Map<string, readonly Decoration[]>()
   let stopControls = () => {}
-  let stopPartials = () => {}
+  let stopMentions = () => {}
   let transactionDepth = 0
   let historyProvider: { undo(): boolean; redo(): boolean } | null = null
   const contents = new Map<HTMLElement, () => void>()
-  const atoms: readonly Atom[] = [...(options.atoms ?? [imageAtom]), ...(options.partials ? [buttonPartialAtom(() => !readOnly)] : []), { ...EQUATION, draw: (element, source) => options.drawEquation ? options.drawEquation(element, source.slice(1, -1), false) : void (element.textContent = source.slice(1, -1)) }, { name: 'equation-block', match: () => 0, draw: (element, source) => options.drawEquation ? options.drawEquation(element, source.replace(/^\$\$\n?|\n?\$\$$/g, ''), true) : void (element.textContent = source.replace(/^\$\$\n?|\n?\$\$$/g, '')) }, { name: 'columns', match: () => 0, draw: (element, source) => drawColumns(element, source), insert: { label: 'Columns', icon: 'column', keywords: 'side by side layout pictures images', source: writeColumns(['', '']) } }, { name: 'toc', match: () => 0, draw: element => drawContents(element), insert: { label: 'Table of contents', icon: 'bullet', keywords: 'toc outline headings navigation', source: '<table_of_contents/>' } }, { name: 'tabs', match: () => 0, draw: (element, source) => drawTabs(element, source), insert: { label: 'Tabs', icon: 'tabs', keywords: 'tab pages sections panels', source: writeTabs([{ name: word('Tab {number}', { number: 1 }), content: '' }, { name: word('Tab {number}', { number: 2 }), content: '' }]) } }]
+  const atoms: readonly Atom[] = [...(options.mentions ? [mentionAtom(options.mentions)] : []), ...(options.atoms ?? [imageAtom]), ...(options.partials ? [buttonPartialAtom(() => !readOnly)] : []), { ...EQUATION, draw: (element, source) => options.drawEquation ? options.drawEquation(element, source.slice(1, -1), false) : void (element.textContent = source.slice(1, -1)) }, { name: 'equation-block', match: () => 0, draw: (element, source) => options.drawEquation ? options.drawEquation(element, source.replace(/^\$\$\n?|\n?\$\$$/g, ''), true) : void (element.textContent = source.replace(/^\$\$\n?|\n?\$\$$/g, '')) }, { name: 'columns', match: () => 0, draw: (element, source) => drawColumns(element, source), insert: { label: 'Columns', icon: 'column', keywords: 'side by side layout pictures images', source: writeColumns(['', '']) } }, { name: 'toc', match: () => 0, draw: element => drawContents(element), insert: { label: 'Table of contents', icon: 'bullet', keywords: 'toc outline headings navigation', source: '<table_of_contents/>' } }, { name: 'tabs', match: () => 0, draw: (element, source) => drawTabs(element, source), insert: { label: 'Tabs', icon: 'tabs', keywords: 'tab pages sections panels', source: writeTabs([{ name: word('Tab {number}', { number: 1 }), content: '' }, { name: word('Tab {number}', { number: 2 }), content: '' }]) } }]
   function drawContents(element: HTMLElement) {
     const update = createTableOfContents(element, () => blocks, host, index => {
       const target = elements()[index]
@@ -161,7 +163,7 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
 
   const { columnEditors, drawColumns, drawTabs, updateNested } = createNesting((target, value, onChange) => {
     const nested = createCoreEditor(target, {
-      value, readOnly, reordering, placing, atoms: options.atoms, partials: options.partials, drawEquation: options.drawEquation, blockPlaceholder: '', onChange,
+      value, readOnly, reordering, placing, atoms: options.atoms, partials: options.partials, mentions: options.mentions, drawEquation: options.drawEquation, blockPlaceholder: '', onChange,
     })
     nested.setHistoryProvider({ undo, redo })
     return nested
@@ -1666,7 +1668,7 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
       stopSpanning()
       stopColumns()
       stopControls()
-      stopPartials()
+      stopMentions()
       comments?.destroy()
       sweep(true)
     },
@@ -1708,7 +1710,12 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     selectRange: (start, end) => editor.selectRange(start, end),
     readOnly: () => readOnly,
   })
-  stopControls = createControls(editor, { ...options, atoms })
-  if (options.partials && options.menus !== false) stopPartials = createPartialPicker(editor)
+  const { mentions } = options, buttons = options.partials && options.menus !== false
+  stopControls = createControls(editor, { ...options, atoms, commands: [...(options.commands ?? []), ...(mentions ? [mentionCommand] : [])] })
+  if (buttons || mentions) stopMentions = createMentionMenu(editor, !buttons ? mentions! : {
+    ...mentions,
+    label: mentions ? mentions.label : buttonMentions.label,
+    search(query) { const states = buttonMentions.search(query); return 'length' in states && states.length ? states : mentions?.search(query) ?? [] },
+  })
   return editor
 }

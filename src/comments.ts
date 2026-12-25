@@ -168,7 +168,7 @@ export function mentionQuery(text: string, caret: number): { start: number; quer
   const at = before.lastIndexOf('@')
   if (at < 0 || (at > 0 && !/\s/.test(before[at - 1]))) return null
   const query = before.slice(at + 1)
-  if (/\s/.test(query) || query.length > 40) return null
+  if (/[\s[\]]/.test(query) || query.length > 40) return null
   return { start: at, query }
 }
 
