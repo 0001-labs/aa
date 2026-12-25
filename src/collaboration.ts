@@ -34,11 +34,26 @@ export function connectCollaboration(editor: Editor, transport: CollaborationTra
     const hold = (index: number, side: number) => Y.createRelativePositionFromTypeIndex(text, Math.min(index, text.length), side)
     return { anchor: hold(selection.start, selection.start === selection.end ? BEFORE : AFTER), focus: hold(selection.end, BEFORE) }
   }
+  let peers: readonly PeerSelection[] = [], peersShown = false
+  const showPeers = () => {
+    if (stopped || !initialized) return
+    const ranges = peers.filter(peer => peer.id !== options.id).flatMap(peer => {
+      try {
+        const anchor = Y.createAbsolutePositionFromRelativePosition(Y.decodeRelativePosition(peer.anchor), doc)
+        const focus = Y.createAbsolutePositionFromRelativePosition(Y.decodeRelativePosition(peer.focus), doc)
+        if (!anchor || !focus) return []
+        return [{ from: Math.min(anchor.index, focus.index), to: Math.max(anchor.index, focus.index), className: 'aa-peer-selection', label: peer.label }]
+      } catch { return [] }
+    })
+    if (!ranges.length && !peersShown) return
+    peersShown = ranges.length > 0
+    editor.decorate(ranges, 'presence')
+  }
   const showText = (change?: () => void) => {
     const held = heldSelection()
     change?.()
     const markdown = text.toString()
-    if (editor.value === markdown) return
+    if (editor.value === markdown) { showPeers(); return }
     applying = true
     try {
       editor.value = markdown
@@ -47,6 +62,7 @@ export function connectCollaboration(editor: Editor, transport: CollaborationTra
         if (a && b) editor.selectRange(Math.min(a.index, b.index), b.index)
       }
     } finally { applying = false }
+    showPeers()
   }
   const step = (stack: 'undoStack' | 'redoStack') => {
     if (!undo[stack].length) return false
@@ -66,6 +82,7 @@ export function connectCollaboration(editor: Editor, transport: CollaborationTra
     if (stopped || caret === null) return true
     applying = true
     try { editor.value = text.toString(); editor.selectRange(caret) } finally { applying = false }
+    showPeers()
     return true
   }
   const flush = async () => {
@@ -102,6 +119,7 @@ export function connectCollaboration(editor: Editor, transport: CollaborationTra
     if (correction) undo.stopCapturing()
     doc.transact(() => { if (change.end > change.start) text.delete(change.start, change.end - change.start); if (change.text) text.insert(change.start, change.text) }, LOCAL)
     if (correction) undo.stopCapturing()
+    showPeers()
   }
   const publish = () => {
     if (!initialized || stopped || applying || !transport.publishSelection) return
@@ -109,18 +127,7 @@ export function connectCollaboration(editor: Editor, transport: CollaborationTra
     const peer = held ? { id: options.id, label: options.label ?? options.id, anchor: Y.encodeRelativePosition(held.anchor), focus: Y.encodeRelativePosition(held.focus) } : null
     void transport.publishSelection(peer).catch(fail)
   }
-  const stopSelections = transport.subscribeSelections?.(peers => {
-    if (stopped || !initialized) return
-    const ranges = peers.filter(peer => peer.id !== options.id).flatMap(peer => {
-      try {
-        const anchor = Y.createAbsolutePositionFromRelativePosition(Y.decodeRelativePosition(peer.anchor), doc)
-        const focus = Y.createAbsolutePositionFromRelativePosition(Y.decodeRelativePosition(peer.focus), doc)
-        if (!anchor || !focus) return []
-        return [{ from: Math.min(anchor.index, focus.index), to: Math.max(anchor.index, focus.index), className: 'aa-peer-selection', label: peer.label }]
-      } catch { return [] }
-    })
-    editor.decorate(ranges, 'presence')
-  }) ?? (() => {})
+  const stopSelections = transport.subscribeSelections?.(next => { peers = next; showPeers() }) ?? (() => {})
   editor.element.addEventListener('aa-change', local)
   editor.element.addEventListener('aa-selectionchange', publish)
   editor.element.addEventListener('compositionstart', composeStart)
