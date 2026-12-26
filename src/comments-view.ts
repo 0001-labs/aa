@@ -130,6 +130,15 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     if (store.tray && store.tray.lastElementChild !== resolvedToggle) store.tray.append(resolvedToggle)
     store.tray?.toggleAttribute('data-empty', !store.tray.querySelector('.aa-comment-mark') && !count)
   }
+  const markComment = (comment: Comment): [HTMLElement, HTMLElement] => {
+    const meta = el('span', 'aa-comment-meta'), name = el('span', 'aa-comment-author'), time = el('span', 'aa-comment-time'), body = el('span', 'aa-comment-body')
+    name.textContent = comment.author.name
+    time.textContent = momentLabel(comment.createdAt)
+    meta.append(personAvatar(comment.author), name, time)
+    if (comment.internal) meta.append(Object.assign(el('span', 'aa-comment-internal'), { textContent: word('Internal') }))
+    body.append(...mentionPieces(comment.body, comment.mentions ?? []))
+    return [meta, body]
+  }
   const drawMark = (id: string, button: HTMLElement) => {
     const thread = placed.find(each => each.id === id), first = thread?.comments[0]
     if (!thread || !first) {
@@ -137,24 +146,18 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
       button.replaceChildren(...(store.me ? [personAvatar(store.me)] : []))
       return
     }
-    const meta = el('span', 'aa-comment-meta'), name = el('span', 'aa-comment-author'), time = el('span', 'aa-comment-time'), body = el('span', 'aa-comment-body')
-    name.textContent = first.author.name
-    time.textContent = momentLabel(first.createdAt)
-    meta.append(personAvatar(first.author), name, time)
-    body.append(...mentionPieces(first.body, first.mentions ?? []))
-    button.replaceChildren(meta, body)
+    const [[meta, body], ...replies] = thread.comments.map(markComment)
+    button.replaceChildren(meta, body, ...replies.map(pieces => { const entry = el('span', 'aa-comment-entry'); entry.append(...pieces); return entry }))
     if (thread.orphaned && thread.quote) {
       const quote = el('span', 'aa-thread-quote')
       quote.textContent = word('“{quote}” is no longer in the text', { quote: thread.quote.replace(/\s+/g, ' ').slice(0, 80) })
       meta.after(quote)
     }
-    const replies = thread.comments.length - 1
-    if (replies) { const count = el('span', 'aa-comment-replies'); count.textContent = replies === 1 ? word('1 reply') : word('{count} replies', { count: replies }); button.append(count) }
-    button.setAttribute('aria-label', `${first.author.name}: ${first.body}`)
+    button.setAttribute('aria-label', thread.comments.map(comment => `${comment.author.name}: ${comment.body}`).join('\n'))
   }
   const lookOf = (id: string) => {
     const thread = placed.find(each => each.id === id), first = thread?.comments[0]
-    return JSON.stringify(first ? [first.author, first.body, momentLabel(first.createdAt), thread.comments.length, thread.orphaned && thread.quote] : [store.me?.id ?? ''])
+    return JSON.stringify(first ? [thread.comments.map(comment => [comment.author, comment.body, comment.mentions, comment.internal, momentLabel(comment.createdAt)]), thread.orphaned && thread.quote] : [store.me?.id ?? ''])
   }
 
   const rectsOf = (id: string): DOMRect[] => layer?.rectsOf(id).length ? layer.rectsOf(id) : Array.from(host.querySelectorAll<HTMLElement>('[data-comment]')).filter(span => (span.getAttribute('data-comment') ?? '').split(' ').includes(id)).flatMap(span => Array.from(span.getClientRects()))
