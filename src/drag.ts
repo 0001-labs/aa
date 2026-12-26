@@ -3,11 +3,11 @@ import type { Editor, EditorOptions } from './editor'
 import { createSortable, type SortableController, type SortableResult, type SortableStart } from '@0001-labs/drag/sortable'
 import { createGrid } from '@0001-labs/drag/grid'
 import { besideChange, parseBlocks, readColumns, serialize, writeColumns, type Block } from './markdown'
-import { holdingAcross } from './span'
+import { holdingAcross, OWN } from './span'
+import { selectByBox } from './marquee'
 
 export const HOLD = 400
 
-const OWN = 'button, input, textarea, select, video, audio, .aa-caption, [data-aa-interactive]'
 const ownPress = (target: Element | null, block: HTMLElement) => { const own = target?.closest(OWN); return !!own && block.contains(own) }
 const CARRIED = ['--aa-unit', '--aa-sf', '--aa-rule-color', '--aa-gap', '--aa-indent']
 
@@ -15,6 +15,8 @@ type Lane = {
   id: string
   host: HTMLElement
   editor: Editor
+  gather(id: string): void
+  readonly gathered: boolean
   start(start: SortableStart): void
   prepare(result: SortableResult): HTMLElement | null | (() => HTMLElement | null)
   end(result: SortableResult): void
@@ -65,6 +67,7 @@ function surfaceFor(top: HTMLElement): Surface {
     inheritProperties: CARRIED,
     stay: point => surface.carrying?.aim(point) ?? false,
     onPreview: (preview, source) => { for (const each of surface.lanes.values()) if (source.parentElement === each.host) each.dress(preview, source) },
+    onBeforeCapture: ({ draggableId }) => { for (const each of surface.lanes.values()) each.gather(draggableId) },
     onDragStart: start => { surface.carrying = lane(start.source.droppableId) ?? null; surface.carrying?.start(start) },
     prepareDrop: result => {
       const from = lane(result.source.droppableId), to = lane(result.destination?.droppableId)
@@ -164,6 +167,25 @@ function attachDragging(editor: Editor, options: EditorOptions, root: Element): 
   let side: { index: number; at: 'start' | 'end' } | null = null
   let across: { slot: number } | { swap: number } | null = null
   const children = () => Array.from(host.children) as HTMLElement[]
+  let bundle: { element: HTMLElement; blocks: HTMLElement[]; stop(): void } | null = null
+  const gather = (id: string) => {
+    const blocks = press?.selected ?? []
+    if (blocks.length < 2 || registered.get(press!.block)?.id !== id) return
+    const element = document.createElement('div')
+    element.className = 'aa-bundle'
+    if (blocks[0].previousElementSibling) element.style.setProperty('--aa-bundle-gap', getComputedStyle(blocks[0]).marginTop)
+    for (const block of blocks) { registered.get(block)?.stop(); registered.delete(block) }
+    blocks[0].before(element)
+    element.append(...blocks)
+    bundle = { element, blocks, stop: sortable.item({ element, id, type: 'aa-block', text: { hold: () => 0 } }) }
+  }
+  const spill = () => {
+    if (!bundle) return
+    bundle.stop()
+    if (bundle.element.isConnected) bundle.element.replaceWith(...bundle.element.children)
+    bundle = null
+  }
+  const reveal = () => { for (const element of host.querySelectorAll(':scope > [data-landing]')) element.removeAttribute('data-landing') }
   const movable = () => !editor.readOnly && options.menus !== false && (editor.reordering || editor.placing)
   const placeable = () => movable() && editor.placing
   host.toggleAttribute('data-movable', movable())
@@ -192,12 +214,13 @@ function attachDragging(editor: Editor, options: EditorOptions, root: Element): 
   const top = topOf(host), surface = surfaceFor(top), sortable = surface.sortable
   const laneId = `aa-lane-${++lanes}`
   const lane: Lane = {
-    id: laneId, host, editor,
+    id: laneId, host, editor, gather,
+    get gathered() { return !!bundle },
     aim: point => aim(point),
     release: () => { preparedDrop = true; release() },
     down: () => {},
     dress: (preview, source) => {
-      for (const element of [preview, ...preview.querySelectorAll('[data-aa-selection],[data-selected],[data-ghost]')]) { element.removeAttribute('data-aa-selection'); element.removeAttribute('data-selected'); element.removeAttribute('data-ghost') }
+      for (const element of [preview, ...preview.querySelectorAll('[data-aa-selection],[data-selected]')]) { element.removeAttribute('data-aa-selection'); element.removeAttribute('data-selected') }
       for (const element of preview.querySelectorAll('.aa-add-caption')) element.remove()
       for (const caption of preview.querySelectorAll('.aa-caption')) if (!caption.textContent?.trim()) caption.remove()
       if (wordless(source)) preview.style.setProperty('background-color', 'transparent', 'important')
@@ -205,11 +228,10 @@ function attachDragging(editor: Editor, options: EditorOptions, root: Element): 
     start: start => {
       const block = children()[start.source.index]
       const selected = press?.selected ?? []
-      const group = block && selected.includes(block) ? selected : []
+      const group = bundle?.blocks ?? (block && selected.includes(block) ? selected : [])
       sideTargets = children().map(element => element.getBoundingClientRect())
       liftedScroll = { x: window.scrollX, y: window.scrollY }
       carried = { caret: group.length ? null : editor.selection(), group, from: start.source.index }
-      for (const element of group) if (element !== block) element.setAttribute('data-ghost', '')
       host.setAttribute('data-dragging', '')
       raiseLines()
       document.addEventListener('selectionchange', keepClear, { signal })
@@ -217,6 +239,12 @@ function attachDragging(editor: Editor, options: EditorOptions, root: Element): 
     },
     prepare: result => {
       preparedDrop = true
+      if (bundle) {
+        applyDrop(result)
+        const landed = children().filter(element => element.hasAttribute('data-selected'))
+        for (const element of landed.slice(1)) element.setAttribute('data-landing', '')
+        return () => landed[0] ?? null
+      }
       const source = children()[result.source.index];
       const text = source?.textContent;
       const atomSource = source?.querySelector<HTMLElement>(':scope > .aa-atom')?.dataset.source;
@@ -250,12 +278,13 @@ function attachDragging(editor: Editor, options: EditorOptions, root: Element): 
       return matches.find(block => !existing.has(block)) ?? matches[0] ?? null;
       }
     },
-    end: result => { if (!preparedDrop) applyDrop(result); preparedDrop = false; queueMicrotask(keepKeys) },
+    end: result => { if (!preparedDrop) applyDrop(result); preparedDrop = false; reveal(); queueMicrotask(keepKeys) },
   }
   surface.lanes.set(laneId, lane)
   const accepts = () => {
     const carrying = surface.carrying
     if (!carrying || carrying === lane) return true
+    if (carrying.gathered) return false
     return [carrying, lane].every(each => each.host === topOf(each.host) || each.host.classList.contains('aa-column'))
   }
   const overAnotherColumn = (point: { x: number; y: number }) => {
@@ -281,22 +310,22 @@ function attachDragging(editor: Editor, options: EditorOptions, root: Element): 
     selection.addRange(range)
   }
   function release() {
+      spill()
       carried = null
       sideTargets = []
       side = null; across = null; sideLine.hidden = true; sideLine.removeAttribute('data-swap')
       lowerLines()
-      for (const element of host.querySelectorAll(':scope > [data-ghost]')) element.removeAttribute('data-ghost')
       host.removeAttribute('data-dragging')
       document.removeEventListener('selectionchange', keepClear)
   }
   function applyDrop(result: SortableResult) {
       const { caret, group } = carried ?? { caret: null, group: [] as HTMLElement[] }
+      spill()
       carried = null
       sideTargets = []
       const beside = side, over = across
       side = null; across = null; sideLine.hidden = true; sideLine.removeAttribute('data-swap')
       lowerLines()
-      for (const element of host.querySelectorAll(':scope > [data-ghost]')) element.removeAttribute('data-ghost')
       host.removeAttribute('data-dragging')
       document.removeEventListener('selectionchange', keepClear)
       const all = children(), from = result.source.index, to = result.destination?.index
@@ -308,9 +337,8 @@ function attachDragging(editor: Editor, options: EditorOptions, root: Element): 
       if (result.reason === 'DROP' && to !== undefined && movable() && editor.reordering) {
         if (group.length > 1) {
           const first = all.indexOf(group[0]), count = group.length
-          const rest = all.filter((_, index) => index !== from)
-          const before = rest.slice(0, to).filter(element => !group.includes(element)).length
-          if (before !== first) editor.moveBlock(first, before, count)
+          if (first < 0) return
+          if (to !== first) editor.moveBlock(first, to, count)
           else editor.selectBlocks(first, first + count - 1)
           moved()
           return
@@ -408,7 +436,7 @@ function attachDragging(editor: Editor, options: EditorOptions, root: Element): 
       mouse: event.pointerType === 'mouse' && event.button === 0,
       plain: !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey,
       own: ownPress(target, block),
-      inSelection: insideSelection(event.clientX, event.clientY),
+      inSelection: !selected.length && insideSelection(event.clientX, event.clientY),
       selected,
       x: event.clientX, y: event.clientY,
     }
@@ -417,18 +445,19 @@ function attachDragging(editor: Editor, options: EditorOptions, root: Element): 
   lane.down = down
 
   let count = 0
-  const registered = new Map<HTMLElement, () => void>()
+  const registered = new Map<HTMLElement, { id: string; stop(): void }>()
   function register() {
-    for (const [block, stop] of registered) if (block.parentElement !== host) { stop(); registered.delete(block) }
+    for (const [block, { stop }] of registered) if (block.parentElement !== host) { stop(); registered.delete(block) }
     for (const block of children()) {
       if (registered.has(block) || !block.classList.contains('aa-block')) continue
-      registered.set(block, sortable.item({
+      const id = `${laneId}-block-${++count}`
+      registered.set(block, { id, stop: sortable.item({
         element: block,
-        id: `${laneId}-block-${++count}`,
+        id,
         type: 'aa-block',
         text: { hold: () => press?.block === block && (press.selected.length || wordless(block)) ? 0 : HOLD, carries: overAnotherColumn },
         canDrag: ({ input }) => input === 'mouse' && movable() && !!press && press.block === block && press.mouse && press.plain && !press.own && !press.inSelection,
-      }))
+      }) })
     }
   }
   register()
@@ -446,6 +475,8 @@ function attachDragging(editor: Editor, options: EditorOptions, root: Element): 
   window.addEventListener('pointerup', up, { capture: true, signal })
   window.addEventListener('pointercancel', up, { capture: true, signal })
 
+
+  if (options.marquee && host === top) selectByBox(editor, root, { may: movable, moved, keepKeys, placeCaret }, signal)
 
   const landing = (y: number) => {
     const index = children().findIndex(block => { const rect = block.getBoundingClientRect(); return y < rect.top + rect.height / 2 })
@@ -490,7 +521,8 @@ function attachDragging(editor: Editor, options: EditorOptions, root: Element): 
   return () => {
     listening.abort()
     observer.disconnect()
-    for (const stop of registered.values()) stop()
+    for (const { stop } of registered.values()) stop()
+    spill(); reveal()
     registered.clear()
     stopList()
     surface.lanes.delete(laneId)

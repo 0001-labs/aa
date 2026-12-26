@@ -2,6 +2,10 @@
 
 > **Read first** · [Aa](../../AGENTS.md).
 
+## Selecting by a box
+
+With `marquee: true` a mouse drag that starts beside the page, on an element that contains the editor, draws a box and selects every whole block it touches (`src/marquee.ts`). Alt starts one over the words, where a plain drag still selects words. The host carries `data-marquee` during the press, so a page with its own marquee can stand back. Any selected block lifts at once and takes the others with it: `gather` in `src/drag.ts` stands the group in one `aa-bundle`, which Drag carries as a single item, and `spill` puts the blocks back before the one change is written.
+
 ## Reorder settling
 
 Reordering and placing blocks must settle once into the final layout. Aa commits the destination, including new or removed column wrappers, through Drag’s `prepareDrop` hook before the overlay measures and animates its landing. Return the final authored node after redraw, retain one history step, and keep the source hidden until the handoff finishes. A later grid correction or second snap is a regression; verify actual pointer placement with mixed-height blocks and columns.

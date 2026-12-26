@@ -440,7 +440,7 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
       dismissToolbar(); linkBar.hidden = true; linkTarget = null
     }
   }
-  const changed = () => { updateCommands(); refreshFind(); if (editor.readOnly) { toolbar.hidden = true; linkBar.hidden = true; linkTarget = null } }
+  const changed = () => { updateCommands(); refreshFind(); if (editor.readOnly) { toolbar.hidden = true; linkBar.hidden = true; linkTarget = null } else if (options.marquee && !draggable) soon(startDragging) }
   const contextMenu = (event: MouseEvent) => {
     const element = event.target as HTMLElement
     const block = element.closest('.aa-block')
@@ -476,15 +476,19 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
   window.visualViewport?.addEventListener('resize', viewport, { signal })
   window.visualViewport?.addEventListener('scroll', viewport, { signal })
   let stopDragging = () => {}
+  let draggable = false
+  const soon = (start: () => void) => (window.requestIdleCallback ?? window.setTimeout)(start)
   const reached = ['pointerover', 'focusin', 'dragenter', 'touchstart'] as const
   const startDragging = () => {
+    if (draggable) return
     if (disposed || editor.readOnly || (options.menus === false && !options.onFiles)) return
+    draggable = true
     for (const type of reached) host.removeEventListener(type, startDragging)
     stopDragging = dragging.when(({ createDragging }) => createDragging(editor, options, overlayRoot))
   }
   for (const type of reached) host.addEventListener(type, startDragging, { passive: true, signal })
   if (dragging.here()) startDragging()
-  else (window.requestIdleCallback ?? window.setTimeout)(startDragging)
+  else soon(startDragging)
   return () => {
     listening.abort()
     clearPreview(); preview.remove()

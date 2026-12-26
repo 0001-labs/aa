@@ -46,6 +46,7 @@ export type EditorOptions = {
   colors?: boolean
   reordering?: boolean
   placing?: boolean
+  marquee?: boolean
   drawEquation?: (element: HTMLElement, source: string, display: boolean) => void | (() => void)
   correct?: Corrector
   correcting?: boolean
@@ -218,7 +219,7 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
   describe()
 
   let children: HTMLElement[] | null = null
-  const elements = () => children ??= Array.from(host.children) as HTMLElement[]
+  const elements = () => children ??= (Array.from(host.children) as HTMLElement[]).flatMap(element => element.classList.contains('aa-bundle') ? Array.from(element.children) as HTMLElement[] : [element])
   const blockChanges = new window.MutationObserver(() => { children = null })
   blockChanges.observe(host, { childList: true })
 
@@ -262,6 +263,8 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
   const syncDom = (next: Block[]): boolean => {
     const old = blocks
     const els = elements()
+    const carried = host.querySelector(':scope > .aa-bundle')
+    carried?.replaceWith(...carried.children)
     let start = 0
     while (start < old.length && start < next.length && old[start] === next[start]) start++
     let endOld = old.length, endNew = next.length

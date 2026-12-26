@@ -2,7 +2,7 @@ import { caretAt } from './placement'
 import { offsetIn, pointAt } from './render'
 
 const EDGE = 24
-const OWN = 'button, input, textarea, select, video, audio, .aa-caption, [data-aa-interactive]'
+export const OWN = 'button, input, textarea, select, video, audio, .aa-caption, [data-aa-interactive]'
 
 type Point = { node: Node; offset: number }
 
@@ -117,12 +117,9 @@ export function selectAcrossBlocks(host: HTMLElement, readOnly: () => boolean): 
 
   const scrollNearEdge = () => {
     if (frame || !press?.anchor) return
-    const step = press.y < EDGE ? press.y - EDGE : press.y > window.innerHeight - EDGE ? press.y - (window.innerHeight - EDGE) : 0
-    if (!step) return
     frame = requestAnimationFrame(() => {
       frame = 0
-      if (!press?.anchor) return
-      scrollerOf(host).scrollBy(0, Math.sign(step) * Math.min(Math.abs(step), EDGE))
+      if (!press?.anchor || !scrollAtEdge(host, press.y)) return
       follow()
       scrollNearEdge()
     })
@@ -147,6 +144,13 @@ export function selectAcrossBlocks(host: HTMLElement, readOnly: () => boolean): 
     listening.abort()
     end()
   }
+}
+
+export function scrollAtEdge(host: HTMLElement, y: number): boolean {
+  const height = host.ownerDocument.defaultView!.innerHeight
+  const step = y < EDGE ? y - EDGE : y > height - EDGE ? y - (height - EDGE) : 0
+  if (step) scrollerOf(host).scrollBy(0, Math.sign(step) * Math.min(Math.abs(step), EDGE))
+  return !!step
 }
 
 function scrollerOf(element: HTMLElement): Element | Window {

@@ -139,6 +139,16 @@ export const drag_block = registerCustomAction("drag_block", async (document: Do
   window.Element.prototype.setPointerCapture = capture;
 });
 
+export const box_blocks = registerCustomAction("box_blocks", async (document: Document, window: Window, from: number, to: number, overWords: boolean) => {
+  const all = document.querySelectorAll<HTMLElement>("#editor > .aa-block"), first = all[from].getBoundingClientRect(), last = all[to].getBoundingClientRect(), down = from <= to;
+  const x = overWords ? first.left + 30 : first.left - 12, y = down ? first.top + 3 : first.bottom - 3, endX = last.left + 120, endY = down ? last.top + last.height / 2 : last.bottom - last.height / 2;
+  const fire = (type: string, clientX: number, clientY: number, buttons: number) => (document.elementFromPoint(clientX, clientY) ?? document.body).dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, pointerId: 7, isPrimary: true, pointerType: "mouse", clientX, clientY, button: 0, buttons, altKey: overWords }));
+  fire("pointerdown", x, y, 1);
+  for (let step = 1; step <= 8; step++) { fire("pointermove", x + (endX - x) * step / 8, y + (endY - y) * step / 8, 1); await new Promise(done => window.setTimeout(done, 16)); }
+  fire("pointerup", endX, endY, 0);
+  await new Promise(done => window.setTimeout(done, 100));
+});
+
 export const drag_grip = registerCustomAction("drag_grip", async (document: Document, window: Window, selector: string, across: number) => {
   const grip = document.querySelector<HTMLElement>("#editor " + selector);
   if (!grip) { ((window as unknown as { aaLog?: string[] }).aaLog ??= []).push("nothing matches " + selector); return; }

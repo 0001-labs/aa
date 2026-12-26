@@ -167,7 +167,7 @@ let discussion: Discussion | undefined = example?.comments
 function mount(value: string, into: HTMLElement, live: boolean): Editor {
   into.replaceChildren()
   const options: EditorOptions = {
-    partials: true, mentions, value, atoms, toolbar: example?.toolbar ?? true, readOnly: example?.readOnly, placeholder: example?.placeholder,
+    partials: true, marquee: true, mentions, value, atoms, toolbar: example?.toolbar ?? true, readOnly: example?.readOnly, placeholder: example?.placeholder,
     drawEquation: (element, tex) => { element.textContent = tex },
     ...(example?.ai || params.has('ai') ? { correct } : { correcting: false }),
   }

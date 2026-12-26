@@ -34,7 +34,8 @@
 :where(.aa-block[data-selected], .aa-block[data-lifted]) { border-radius: calc(2px * var(--aa-sf)); }
 .aa[data-movable] > .aa-block[data-selected] { cursor: grab; }
 .aa[data-dragging], .aa[data-dragging] *, .aa[data-dragging] *::before { cursor: grabbing; -webkit-user-select: none; user-select: none; }
-.aa-block[data-ghost] { opacity: 0.4; }
+.aa-bundle:not(:first-child) { margin-top: var(--aa-bundle-gap, var(--aa-gap, var(--aa-unit))); }
+.aa-block[data-landing] { visibility: hidden; }
 .aa-block[data-aa-selection] { isolation: isolate; }
 .aa-block[data-aa-selection="before"]::before,
 .aa-block[data-aa-selection="after"]::after {
@@ -173,7 +174,7 @@ a.aa-link { cursor: text; }
   font-feature-settings: var(--ds-font-features, normal);
   letter-spacing: var(--ds-type-letterspacing-default, calc(-0.3px * var(--aa-sf)));
 }
-.aa-controls[hidden], .aa-drop-line[hidden] { display: none; }
+.aa-controls[hidden], .aa-drop-line[hidden], .aa-marquee[hidden] { display: none; }
 .aa-toolbar { max-width: 100vw; }
 .aa-toolbar.aa-controls:not([data-docked]) { flex-wrap: wrap; width: calc(5 * var(--aa-square) - 1px); height: auto; max-height: none; }
 
@@ -197,6 +198,7 @@ a.aa-link { cursor: text; }
 .aa-sheet-group { display: flex; flex-direction: column; flex: 0 0 auto; }
 .aa-sheet :is(.aa-sheet-label, .aa-sheet-row) { padding-inline: 0; }
 .aa-sheet-words { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aa-marquee { position: fixed; z-index: 1000; box-sizing: border-box; border-radius: calc(3px * var(--ds-sf, 1)); background: color-mix(in srgb, var(--ds-accent-color, var(--ds-sharp-blue, Highlight)) 16%, transparent); pointer-events: none; }
 .aa-drop-line { position: fixed; z-index: 1000; height: calc(2px * var(--aa-sf, 1)); margin-top: calc(-1px * var(--aa-sf, 1)); background: var(--aa-accent); pointer-events: none; }
 .aa-find { display: flex; flex-wrap: wrap; align-items: center; width: calc(16 * var(--aa-square)); max-width: calc(100vw - 2 * var(--aa-square) - 2px); border: 1px solid var(--aa-rule, var(--ds-border-color, currentColor)); color: var(--ds-text-color, CanvasText); background: var(--ds-paper, var(--ds-background, Canvas)); }
 .aa-find .ds-button { --ds-button-height: var(--aa-square); }
