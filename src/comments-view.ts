@@ -52,7 +52,7 @@ const textButton = (label: string, action: () => void, className = ''): HTMLButt
 
 export const avatar = (person: CommentPerson): HTMLSpanElement => {
   const mark = document.createElement('span')
-  mark.className = 'aa-avatar ds-avatar'
+  mark.className = 'aa-ui aa-avatar ds-avatar'
   mark.textContent = initialOf(person.name)
   mark.style.setProperty('--aa-person', personColour(person))
   mark.setAttribute('aria-hidden', 'true')
@@ -373,7 +373,7 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
       for (const person of menuChoices) people.set(person.id, person)
       if (!menu) {
         menu = doc.createElement('div')
-        menu.className = 'aa-controls aa-menu ds-menu aa-comments-people'
+        menu.className = 'aa-ui aa-controls aa-menu ds-menu aa-comments-people'
         menu.setAttribute('role', 'listbox'); menu.setAttribute('aria-label', word('People to mention'))
         root.append(menu)
       }
@@ -538,7 +538,7 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     pickerTrigger = button
     button.setAttribute('aria-expanded', 'true')
     picker = doc.createElement('div')
-    picker.className = 'aa-controls aa-menu ds-context ds-context--bar aa-reaction-picker'
+    picker.className = 'aa-ui aa-controls aa-menu ds-context ds-context--bar aa-reaction-picker'
     picker.setAttribute('role', 'menu'); picker.setAttribute('aria-label', 'Reactions')
     picker.append(...REACTION_EMOJIS.map(emoji => menuCell(doc, word('React with {emoji}', { emoji }), emoji, () => { hidePicker(); void write(`react:${commentId}`, () => store.react!(commentId, emoji)) })))
     picker.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); hidePicker(); button.focus() } })
@@ -692,7 +692,7 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
   const ensurePopover = () => {
     if (popover) return popover
     popover = panel ?? doc.createElement('div')
-    popover.classList.add('aa-comments')
+    popover.classList.add('aa-ui', 'aa-comments')
     popover.dataset.mode = panel ? 'panel' : 'popover'
     popover.setAttribute('role', panel ? 'region' : 'dialog')
     popover.setAttribute('aria-label', word('Comments'))
@@ -800,7 +800,7 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
       layer?.destroy()
       resolvedToggle.remove()
       hideMenu(); hidePicker()
-      if (panel) { panel.replaceChildren(); panel.classList.remove('aa-comments') } else popover?.remove()
+      if (panel) { panel.replaceChildren(); panel.classList.remove('aa-ui', 'aa-comments') } else popover?.remove()
       popover = null
       options.decorate([])
     },

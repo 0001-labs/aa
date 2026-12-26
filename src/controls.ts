@@ -124,7 +124,7 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
   const document = host.ownerDocument, window = document.defaultView!
   const visible = () => viewportOf(window), coarse = () => isCoarse(window)
   const toolbar = document.adoptNode(globalThis.document.createElement('aa-toolbar')) as AaToolbarElement
-  toolbar.className = 'aa-controls aa-toolbar'; toolbar.hidden = true; toolbar.editor = editor
+  toolbar.className = 'aa-ui aa-controls aa-toolbar'; toolbar.hidden = true; toolbar.editor = editor
   toolbar.dataset.tooltipOver = ''
   let saved: { start: number; end: number } | null = null
   let dismissedSelection: { start: number; end: number } | null = null
@@ -170,15 +170,15 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
   if (options.toolbar) overlayRoot.append(toolbar)
 
   const menu = document.createElement('div')
-  menu.className = 'aa-controls aa-menu ds-context'; menu.hidden = true; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', word('Block commands'))
+  menu.className = 'aa-ui aa-controls aa-menu ds-context'; menu.hidden = true; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', word('Block commands'))
   const list = document.createElement('div'); list.className = 'aa-menu-list'; list.setAttribute('role', 'none')
   const closeRow = button('Close', 'close', () => close(), true)
   closeRow.classList.add('note-menu-row', 'ds-context__item'); closeRow.dataset.command = 'close'; closeRow.setAttribute('role', 'menuitem'); closeRow.tabIndex = -1
   closeRow.querySelector('.aa-icon')?.remove()
   const esc = document.createElement('kbd'); esc.className = 'ds-context__shortcut'; esc.textContent = 'esc'; closeRow.append(esc)
-  const findBar = document.createElement('div'); findBar.className = 'aa-controls aa-find'; findBar.hidden = true; findBar.setAttribute('role', 'search')
+  const findBar = document.createElement('div'); findBar.className = 'aa-ui aa-controls aa-find'; findBar.hidden = true; findBar.setAttribute('role', 'search')
   const preview = document.createElement('div')
-  preview.className = 'aa-controls aa-command-preview'; preview.hidden = true
+  preview.className = 'aa-ui aa-controls aa-command-preview'; preview.hidden = true
   preview.setAttribute('aria-hidden', 'true')
   let previewed: Command | undefined, stopPreview: (() => void) | void
   const clearPreview = () => { stopPreview?.(); stopPreview = undefined; previewed = undefined; preview.replaceChildren(); preview.hidden = true; preview.remove() }
@@ -204,7 +204,7 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
   }
   overlayRoot.append(menu, findBar)
   const linkBar = document.createElement('form')
-  linkBar.className = 'aa-controls aa-find aa-link-editor'; linkBar.hidden = true
+  linkBar.className = 'aa-ui aa-controls aa-find aa-link-editor'; linkBar.hidden = true
   linkBar.setAttribute('aria-label', word('Edit link'))
   const linkUrl = document.createElement('input'); linkUrl.className = 'ds-input'; linkUrl.type = 'text'; linkUrl.placeholder = word('Link URL'); linkUrl.setAttribute('aria-label', word('Link URL'))
   const applyLink = document.createElement('button'); applyLink.className = 'ds-button ds-button--primary'; applyLink.type = 'submit'; applyLink.textContent = word('Apply')
@@ -243,7 +243,7 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
     hideIconPicker()
     if (editor.readOnly) return
     const picker = document.createElement('div')
-    picker.className = 'aa-controls aa-menu ds-context ds-context--bar aa-reaction-picker'
+    picker.className = 'aa-ui aa-controls aa-menu ds-context ds-context--bar aa-reaction-picker'
     picker.setAttribute('role', 'menu'); picker.setAttribute('aria-label', word('Callout icon'))
     const choose = (icon: string | null) => { hideIconPicker(); editor.callout({ icon }, index); editor.focus() }
     picker.append(...REACTION_EMOJIS.map(emoji => menuCell(document, word('Icon {emoji}', { emoji }), emoji, () => choose(emoji))))

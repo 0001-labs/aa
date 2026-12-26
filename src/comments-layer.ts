@@ -41,7 +41,7 @@ export function createCommentsLayer(options: CommentsLayerOptions): CommentsLaye
   const { host, root, tray, layout } = options
   const document = host.ownerDocument, view = document.defaultView!
   const layer = document.createElement('div')
-  layer.className = 'aa-comments-layer'
+  layer.className = 'aa-ui aa-comments-layer'
   const frame = document.createElement('div')
   frame.className = 'aa-comment-frame'
   frame.hidden = true
@@ -165,7 +165,7 @@ export function createCommentsLayer(options: CommentsLayerOptions): CommentsLaye
       if (tray) {
         const kept = threads.map(thread => marks.get(thread.id)!.button).filter(button => button.parentElement === tray)
         kept.forEach((button, index) => { if (tray.children[index] !== button) tray.insertBefore(button, tray.children[index] ?? null) })
-        tray.classList.add('aa-comments', 'aa-comments-tray')
+        tray.classList.add('aa-ui', 'aa-comments', 'aa-comments-tray')
         tray.toggleAttribute('data-empty', !kept.length)
       }
       const floating = [...marks.values()].some(mark => mark.button.parentElement === layer)
@@ -183,7 +183,7 @@ export function createCommentsLayer(options: CommentsLayerOptions): CommentsLaye
       if (scheduled) view.cancelAnimationFrame(scheduled)
       for (const id of [...marks.keys()]) drop(id)
       layer.remove()
-      if (tray) { tray.classList.remove('aa-comments', 'aa-comments-tray'); tray.removeAttribute('data-empty') }
+      if (tray) { tray.classList.remove('aa-ui', 'aa-comments', 'aa-comments-tray'); tray.removeAttribute('data-empty') }
     },
   }
 }

@@ -79,7 +79,7 @@ function attachMentions({ host, events, hold, find, insert }: Surface, mentions:
   drawStyles(host)
   const doc = host.ownerDocument, view = doc.defaultView ?? window
   const menu = doc.createElement('div')
-  menu.className = 'aa-controls aa-menu ds-menu aa-mentions'
+  menu.className = 'aa-ui aa-controls aa-menu ds-menu aa-mentions'
   menu.id = `aa-mentions-${crypto.randomUUID()}`
   menu.setAttribute('role', 'listbox'); menu.setAttribute('aria-label', word(mentions.label ?? 'People to mention'))
   menu.hidden = true

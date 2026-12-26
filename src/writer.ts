@@ -52,9 +52,9 @@ export function createWriter(host: HTMLElement, options: WriterOptions = {}): Wr
 
   const element = document.createElement('div'); element.className = 'aa-writer'
   const frame = document.createElement('div'); frame.className = 'aa-writer-frame'
-  const bar = document.createElement('div'); bar.className = 'aa-writer-bar'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', word('Text formatting'))
+  const bar = document.createElement('div'); bar.className = 'aa-ui aa-writer-bar'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', word('Text formatting'))
   const page = document.createElement('div'); page.className = 'aa-writer-page'
-  const foot = document.createElement('div'); foot.className = 'aa-writer-foot'
+  const foot = document.createElement('div'); foot.className = 'aa-ui aa-writer-foot'
   frame.append(bar, page); element.append(frame, foot); host.append(element)
 
   let state: WriterState = restored ? 'draft' : 'saved'
@@ -134,7 +134,7 @@ export function createWriter(host: HTMLElement, options: WriterOptions = {}): Wr
     if (openMenu?.anchor === anchor) { closeMenu(); return }
     closeMenu()
     if (isCoarse(window)) { openSheet({ title: word(title), groups: [{ rows }], root: overlay, nonModal: true, onClose: chosen => { if (chosen) here() } }); return }
-    const panel = document.createElement('div'); panel.className = 'aa-controls aa-menu ds-menu aa-writer-menu'
+    const panel = document.createElement('div'); panel.className = 'aa-ui aa-controls aa-menu ds-menu aa-writer-menu'
     panel.setAttribute('role', 'menu'); panel.setAttribute('aria-label', word(title))
     for (const row of rows) {
       const node = button(row.label, row.icon, () => { closeMenu(); act(row.run)() }, true)

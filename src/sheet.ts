@@ -17,7 +17,7 @@ const EXIT = 400
 export function openSheet(options: SheetOptions): () => void {
   const doc = options.root.ownerDocument
   const dialog = doc.createElement('dialog')
-  dialog.className = 'aa-sheet ds-overlay ds-overlay--sheet'
+  dialog.className = 'aa-ui aa-sheet ds-overlay ds-overlay--sheet'
   dialog.setAttribute('aria-label', word(options.title))
   if (options.nonModal) dialog.style.zIndex = 'var(--ds-overlay-layer, 1)'
   const head = doc.createElement('div'); head.className = 'aa-sheet-head'

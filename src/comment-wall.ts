@@ -42,7 +42,7 @@ export function createCommentWall(host: HTMLElement, options: CommentWallOptions
   let editing: string | null = null
   let sending = false
 
-  host.classList.add('aa-wall')
+  host.classList.add('aa-ui', 'aa-wall')
   const composer = el('form', 'aa-wall-composer')
   const field = el('div', 'aa-wall-field')
   const send = el('button', 'ds-button ds-button--icon aa-wall-send')
@@ -150,7 +150,7 @@ export function createCommentWall(host: HTMLElement, options: CommentWallOptions
       for (const cleanup of cleanups) cleanup()
       for (const editor of editors) editor.destroy()
       editors.clear()
-      host.classList.remove('aa-wall')
+      host.classList.remove('aa-ui', 'aa-wall')
       composer.remove(); list.remove()
     },
   }

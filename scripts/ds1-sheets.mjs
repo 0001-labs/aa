@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -25,9 +25,18 @@ function copy(entries, to, flat) {
   for (const entry of entries) take(join(root, entry))
 }
 
+const source = readdirSync(join(here, 'src')).filter(name => name.endsWith('.ts')).map(name => readFileSync(join(here, 'src', name), 'utf8')).join('\n')
+const worn = name => new RegExp(`(?<![\\w-])${name}(?![\\w-])`).test(source)
+const camel = name => name.replace(/-(\w)/g, (_, letter) => letter.toUpperCase())
+const drawn = selector => !/(^|[\s>(])ds-|^a\./.test(selector)
+  && [...selector.matchAll(/\.(ds-[\w-]+)/g)].every(([, name]) => worn(name))
+  && [...selector.matchAll(/\[data-([\w-]+)(?:="([^"]*)")?/g)].every(([, name, value]) => [`dataset.${camel(name)} = '`, `data-${name}', '`].some(set => source.includes(value ? `${set}${value}'` : set.slice(0, -4))))
+const narrowed = selector => selector.replace(/:is\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)/g, (_, list) => {
+  const kept = parts(list, ',').filter(drawn)
+  return kept.length ? `:is(${kept.join(', ')})` : '.ds-unused'
+})
 const uses = /\.ds-(button|input|tabs|menu|avatar|icon|overlay)(?![a-z])/, leaves = /\.ds-(select|checkbox|radio|switch|range|flag|drop|badge|field)|type="file"/
-const within = ':where(.aa-controls, .aa-comments, .aa-sheet, .aa-wall, .aa-writer-bar, .aa-writer-foot, .aa-comments-layer, .aa-comments-tray, .aa-avatar)'
-const inside = ':where(&, & *)'
+const inside = ':where(.aa-ui, .aa-ui *)'
 
 function parts(text, mark) {
   const found = ['']
@@ -45,15 +54,33 @@ function controls() {
   const rules = parts(readFileSync(join(root, 'native-controls.css'), 'utf8').replace(/^@import[^;]*;/gm, ''), '}').flatMap(rule => {
     if (rule.startsWith('@')) return []
     const open = rule.indexOf('{')
-    const kept = parts(rule.slice(0, open), ',').filter(selector => selector.endsWith('[hidden]') || uses.test(selector) && !leaves.test(selector))
+    const kept = parts(rule.slice(0, open), ',').filter(selector => selector.endsWith('[hidden]') || uses.test(selector) && !leaves.test(selector)).map(narrowed).filter(drawn)
     if (!kept.length) return []
     if (kept[0].startsWith(':where(.ds-icon')) { free.push(`${kept.join(',\n')} ${rule.slice(open)}`); return [] }
-    const drawn = kept.map(selector => selector.includes('::') ? selector.replace('::', `${inside}::`) : `${selector}${inside}`)
-    return `${drawn.join(',\n')} ${rule.slice(open)}`
+    const placed = kept.map(selector => selector.includes('::') ? selector.replace('::', `${inside}::`) : `${selector}${inside}`)
+    return `${placed.join(',\n')} ${rule.slice(open)}`
   })
-  writeFileSync(join(here, 'src/ds1/controls.css'), `${free.join('\n\n')}\n\n${within} {\n${rules.join('\n\n')}\n}\n`)
+  writeFileSync(join(here, 'src/ds1/controls.css'), `${free.join('\n\n')}\n\n${rules.join('\n\n')}\n`)
+}
+
+function tokens() {
+  const path = join(here, 'src/ds1/component-tokens.css')
+  const sheets = ['aa.css', 'ds1/controls.css', 'ds1/context.css', 'ds1/overlay.css', 'ds1/component-metrics.css', 'ds1/component-appearance.css'].map(name => readFileSync(join(here, 'src', name), 'utf8'))
+  const names = text => [...text.matchAll(/--ds-[\w-]+/g)].map(([name]) => name)
+  const text = readFileSync(path, 'utf8').replace(/^@import "\.\/(inter-arrows|component-metrics)\.css";\n/gm, '')
+  const declared = /[ \t]*(--ds-[\w-]+):([^;]+);\n/g
+  const values = Map.groupBy([...text.matchAll(declared)], ([, name]) => name)
+  const needed = new Set(), queue = names([...sheets, source].join('\n'))
+  while (queue.length) {
+    const name = queue.pop()
+    if (needed.has(name)) continue
+    needed.add(name)
+    for (const [, , value] of values.get(name) ?? []) queue.push(...names(value))
+  }
+  writeFileSync(path, text.replace(declared, (line, name) => needed.has(name) ? line : ''))
 }
 
 copy(['component-tokens.css', 'context.css', 'overlay.css', 'inter-arrows.css'], join(here, 'src/ds1'), true)
 controls()
+tokens()
 copy(['one.css', 'prose.css'], join(here, 'public/ds1'), false)
