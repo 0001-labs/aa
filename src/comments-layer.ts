@@ -3,7 +3,7 @@ import { quoteOf } from './comment-anchors'
 import { lazy } from './lazy'
 import { watchLayout } from './selection'
 
-const CARD = 12
+const CARD = 11, ASIDE = 2
 const dragging = lazy(() => import('./drag'))
 
 export type CommentsLayout = {
@@ -30,6 +30,8 @@ export type CommentsLayerOptions = {
 export type CommentsLayer = {
   draw(threads: readonly LayerThread[], openId: string | null, movable: boolean): void
   rectsOf(id: string): DOMRect[]
+  cardOf(id: string): HTMLElement | null
+  cover(area: DOMRect | null): void
   holds(node: Node): boolean
   spot(x: number, y: number): CommentRange
   destroy(): void
@@ -70,11 +72,23 @@ export function createCommentsLayer(options: CommentsLayerOptions): CommentsLaye
     const room = width - unit / 2
     const gutter = box.right + unit <= width ? box.right : box.right - unit
     const put = (element: HTMLElement, left: number, top: number) => { element.style.left = `${left - origin.left}px`; element.style.top = `${top - origin.top}px` }
-    const rows = shown.map(mark => ({ ...mark, at: anchorOf(mark.thread) })).sort((a, b) => a.at.top - b.at.top || a.at.left - b.at.left)
+    const lineOf = (at: DOMRect) => {
+      const block = layout.blockAt(at.top + 1), rect = block && layout.rectOf(block.from, block.to)
+      return rect ? rect.top + Math.round((at.top - rect.top) / unit) * unit : at.top
+    }
+    const onWords = (left: number, top: number, height: number) => {
+      if (left >= box.right) return false
+      for (let y = top + unit / 2; y < top + height; y += unit) {
+        const block = layout.blockAt(y), rect = block && layout.rectOf(block.from, block.to)
+        if (rect && rect.top <= y && y <= rect.bottom && left < rect.right) return true
+      }
+      return false
+    }
+    const rows = shown.map(mark => { const at = anchorOf(mark.thread); return { ...mark, at, line: mark.thread.place ? at.top : lineOf(at) } }).sort((a, b) => a.at.top - b.at.top || a.at.left - b.at.left)
     let pinFloor = -Infinity, cardFloor = -Infinity
-    for (const { button, thread, at } of rows) {
+    for (const { button, thread, at, line } of rows) {
       const beside = thread.kind !== 'element' && !thread.place
-      const left = thread.place ? at.left + thread.place.x * unit : box.right + 1.5 * unit
+      const left = thread.place ? at.left + thread.place.x * unit : box.right + ASIDE * unit
       const fits = left + CARD * unit <= room
       button.hidden = !thread.kind && !fits
       if (button.hidden) continue
@@ -86,9 +100,11 @@ export function createCommentsLayer(options: CommentsLayerOptions): CommentsLaye
         put(button, gutter, top)
         continue
       }
-      const top = beside ? Math.max(at.top, cardFloor) : at.top + (thread.place?.y ?? 0) * unit
-      put(button, Math.max(unit / 2, Math.min(left, room - CARD * unit)), top)
-      if (beside) cardFloor = top + button.offsetHeight + unit / 2
+      const top = beside ? Math.max(line, cardFloor) : at.top + (thread.place?.y ?? 0) * unit
+      const start = Math.max(unit / 2, Math.min(left, room - CARD * unit)), height = button.offsetHeight
+      put(button, start, top)
+      button.toggleAttribute('data-over', !beside && onWords(start, top, height))
+      if (beside) cardFloor = top + height + unit
     }
     const framed = marks.get(hovered ?? openId ?? '')
     const rect = framed && !framed.thread.orphaned && framed.thread.quote ? anchorOf(framed.thread) : null
@@ -176,6 +192,13 @@ export function createCommentsLayer(options: CommentsLayerOptions): CommentsLaye
       place()
     },
     rectsOf(id) { const mark = marks.get(id); return mark?.button.isConnected ? [mark.button.getBoundingClientRect()] : [] },
+    cardOf(id) { const button = marks.get(id)?.button; return button?.isConnected && !button.hidden && button.dataset.kind !== 'element' && !button.hasAttribute('data-pinned') ? button : null },
+    cover(area) {
+      for (const { button } of marks.values()) {
+        const box = button.getBoundingClientRect()
+        button.toggleAttribute('data-covered', !!area && button.parentElement === layer && !button.hasAttribute('data-open') && box.left < area.right && area.left < box.right && box.top < area.bottom && area.top < box.bottom)
+      }
+    },
     holds: node => layer.contains(node) || !!tray?.contains(node),
     spot,
     destroy() {

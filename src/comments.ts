@@ -48,6 +48,7 @@ export type CommentStore = {
   subscribe(receive: (threads: readonly CommentThread[]) => void): () => void
   me?: CommentPerson
   renderAvatar?(person: CommentPerson): HTMLElement
+  colour?(person: CommentPerson): string
   add(range: CommentRange, body: string, mentions: readonly CommentPerson[], suggestion?: string): Promise<unknown>
   reply(threadId: string, body: string, mentions: readonly CommentPerson[], suggestion?: string): Promise<unknown>
   applied?(commentId: string): Promise<unknown>
@@ -66,6 +67,10 @@ export type CommentStore = {
 }
 
 export const suggestible = ({ from, to, quote, kind }: CommentRange) => kind !== 'message' && !!quote && to - from === quote.length
+
+const RUN = 3_600_000
+
+export const continues = (before: Comment | undefined, comment: Comment) => !!before && before.author.id === comment.author.id && !!before.internal === !!comment.internal && !comment.editedAt && comment.createdAt - before.createdAt < RUN
 
 export type TextEdit = { start: number; end: number; text: string }
 

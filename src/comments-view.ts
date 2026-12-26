@@ -1,7 +1,7 @@
 import { cardByWords } from '@0001-labs/design-system-1/ds1/1-root/grid-place'
 import { menuCell } from './controls'
 import { watchLayout } from './selection'
-import { anchorThreads, applyEdit, countThreads, initialOf, mapRange, mentionQuery, mentionsIn, movedThreads, personColour, REACTION_EMOJIS, momentLabel, relocate, sortThreads, suggestible, textChange, threadsAt, type AnchoredThread, type Comment, type CommentKind, type CommentMove, type CommentPerson, type CommentRange, type CommentStore, type CommentSuggestion, type CommentThread } from './comments'
+import { anchorThreads, applyEdit, continues, countThreads, initialOf, mapRange, mentionQuery, mentionsIn, movedThreads, personColour, REACTION_EMOJIS, momentLabel, relocate, sortThreads, suggestible, textChange, threadsAt, type AnchoredThread, type Comment, type CommentKind, type CommentMove, type CommentPerson, type CommentRange, type CommentStore, type CommentSuggestion, type CommentThread } from './comments'
 import type { Decoration } from './render'
 import { iconElement } from './icons'
 import { aaLanguage, word } from './words'
@@ -33,7 +33,7 @@ export type CommentsView = {
   destroy(): void
 }
 
-const MOVE_DELAY = 800
+const MOVE_DELAY = 800, MOMENT_TICK = 30_000
 
 const iconButton = (english: string, name: string, action: () => void): HTMLButtonElement => {
   const label = word(english)
@@ -70,7 +70,19 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     mark.classList.add('aa-comment-avatar')
     return mark
   }
+  const colourOf = (person: CommentPerson) => store.colour?.(person) ?? personColour(person)
   const doc = host.ownerDocument, view = doc.defaultView!
+  const moments = new Map<HTMLTimeElement, number>()
+  const showMoments = () => {
+    if (doc.hidden) return
+    for (const [time, at] of moments) {
+      const label = momentLabel(at)
+      if (!time.isConnected) moments.delete(time)
+      else if (time.textContent !== label) time.textContent = label
+    }
+  }
+  const ticking = view.setInterval(showMoments, MOMENT_TICK)
+  doc.addEventListener('visibilitychange', showMoments, { signal })
   const root = options.root ?? host.closest('dialog') ?? doc.body
   const panel = store.panel ?? null
   const conversation = !!(options.conversation && panel)
@@ -139,14 +151,38 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     line.append(Object.assign(el('del', ''), { textContent: replaces }), Object.assign(el('ins', ''), { textContent: text }))
     return line
   }
-  const markComment = (comment: Comment): HTMLElement[] => {
-    const meta = el('span', 'aa-comment-meta'), name = el('span', 'aa-comment-author'), time = el('span', 'aa-comment-time'), body = el('span', 'aa-comment-body')
-    name.textContent = comment.author.name
+  const whoOf = (comment: Comment) => {
+    const who = el('span', 'aa-comment-who'), time = el('time', 'aa-comment-time')
+    time.dateTime = new Date(comment.createdAt).toISOString()
+    time.title = new Date(comment.createdAt).toLocaleString(aaLanguage())
     time.textContent = momentLabel(comment.createdAt)
-    meta.append(personAvatar(comment.author), name, time)
-    if (comment.internal) meta.append(Object.assign(el('span', 'aa-comment-internal'), { textContent: word('Internal') }))
-    body.append(...mentionPieces(comment.body, comment.mentions ?? []))
-    return [meta, ...(comment.body ? [body] : []), ...(comment.suggestion ? [wordingOf(comment.suggestion)] : [])]
+    moments.set(time, comment.createdAt)
+    who.style.setProperty('--aa-person', colourOf(comment.author))
+    who.append(Object.assign(el('span', 'aa-comment-author'), { textContent: comment.author.name }), time)
+    if (comment.editedAt) who.append(Object.assign(el('span', 'aa-comment-time'), { textContent: word('Edited') }))
+    if (comment.internal) who.append(Object.assign(el('span', 'aa-comment-internal'), { textContent: word('Internal') }))
+    return who
+  }
+  const lineIn = (entry: HTMLElement, comment: Comment, before: Comment | undefined, headed = false) => {
+    const line = el('span', 'aa-comment-line'), words = el('span', 'aa-comment-words'), follows = continues(before, comment)
+    entry.classList.add('aa-comment-entry--line')
+    entry.style.setProperty('--aa-person', colourOf(comment.author))
+    entry.toggleAttribute('data-follows', follows)
+    if (!follows) line.append(personAvatar(comment.author))
+    line.append(words)
+    if (!follows && !headed) entry.append(whoOf(comment))
+    entry.append(line)
+    return { line, words }
+  }
+  const markComment = (comment: Comment, before: Comment | undefined): HTMLElement => {
+    const entry = el('span', 'aa-comment-entry'), { words } = lineIn(entry, comment, before)
+    if (comment.body) {
+      const body = el('span', 'aa-comment-body')
+      body.append(...mentionPieces(comment.body, comment.mentions ?? []))
+      words.append(body)
+    }
+    if (comment.suggestion) words.append(wordingOf(comment.suggestion))
+    return entry
   }
   const drawMark = (id: string, button: HTMLElement) => {
     const thread = placed.find(each => each.id === id), first = thread?.comments[0]
@@ -155,18 +191,17 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
       button.replaceChildren(...(store.me ? [personAvatar(store.me)] : []))
       return
     }
-    const [opening, ...replies] = thread.comments.map(markComment)
-    button.replaceChildren(...opening, ...replies.map(pieces => { const entry = el('span', 'aa-comment-entry'); entry.append(...pieces); return entry }))
+    button.replaceChildren(...thread.comments.map((comment, index) => markComment(comment, thread.comments[index - 1])))
     if (thread.orphaned && thread.quote) {
       const quote = el('span', 'aa-thread-quote')
       quote.textContent = word('“{quote}” is no longer in the text', { quote: thread.quote.replace(/\s+/g, ' ').slice(0, 80) })
-      opening[0].after(quote)
+      button.prepend(quote)
     }
     button.setAttribute('aria-label', thread.comments.map(comment => [`${comment.author.name}:`, comment.body, comment.suggestion && `${comment.suggestion.replaces} → ${comment.suggestion.text}`].filter(Boolean).join(' ')).join('\n'))
   }
   const lookOf = (id: string) => {
     const thread = placed.find(each => each.id === id), first = thread?.comments[0]
-    return JSON.stringify(first ? [thread.comments.map(comment => [comment.author, comment.body, comment.mentions, comment.internal, comment.suggestion, momentLabel(comment.createdAt)]), thread.orphaned && thread.quote] : [store.me?.id ?? ''])
+    return JSON.stringify(first ? [thread.comments.map(comment => [comment.author, comment.body, comment.mentions, comment.internal, comment.suggestion, comment.createdAt, comment.editedAt]), thread.orphaned && thread.quote] : [store.me?.id ?? ''])
   }
 
   const rectsOf = (id: string): DOMRect[] => layer?.rectsOf(id).length && placed.find(thread => thread.id === id)?.kind !== undefined || id === 'draft' && draft?.kind ? layer!.rectsOf(id) : Array.from(host.querySelectorAll<HTMLElement>('[data-comment]')).filter(span => (span.getAttribute('data-comment') ?? '').split(' ').includes(id)).flatMap(span => Array.from(span.getClientRects()))
@@ -429,7 +464,7 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
       pieces.push(text.slice(last, match.index))
       const mention = el('span', 'aa-comment-mention'); mention.textContent = match[0]
       const person = names.find(each => `@${each.name.trim()}` === match[0])
-      if (person) mention.style.setProperty('--aa-person', personColour(person))
+      if (person) mention.style.setProperty('--aa-person', colourOf(person))
       pieces.push(mention)
       last = match.index + match[0].length
     }
@@ -512,28 +547,31 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     return form
   }
 
-  const commentRow = (thread: AnchoredThread, comment: Comment): HTMLElement => {
+  const commentRow = (thread: AnchoredThread, comment: Comment, before?: Comment, headed = false): HTMLElement => {
     const row = doc.createElement('div')
     row.className = comment.internal ? 'aa-comment-entry aa-comment-entry--internal' : 'aa-comment-entry'
-    const meta = el('div', 'aa-comment-meta')
+    const inline = conversation ? null : lineIn(row, comment, before, headed)
     const own = !!store.me && comment.author.id === store.me.id
-    const name = el('span', 'aa-comment-author'); name.textContent = comment.author.name
-    const time = el('time', 'aa-comment-time'); time.dateTime = new Date(comment.createdAt).toISOString()
-    const timeLabel = rows ? new Date(comment.createdAt).toLocaleTimeString(aaLanguage(), { hour: 'numeric', minute: '2-digit' }) : momentLabel(comment.createdAt)
-    time.textContent = `${timeLabel}${editing === comment.id ? ` · ${word('Editing')}` : comment.editedAt ? ` · ${word('Edited')}` : ''}`
-    time.title = new Date(comment.createdAt).toLocaleString(aaLanguage())
-    const message = conversation ? el('div', rows ? 'aa-conversation-message' : 'aa-conversation-bubble') : row
-    const actions = conversation ? el('div', 'aa-conversation-actions') : meta
+    const message = inline?.words ?? el('div', rows ? 'aa-conversation-message' : 'aa-conversation-bubble')
+    const actions = el(conversation ? 'div' : 'span', conversation ? 'aa-conversation-actions' : 'aa-comment-controls')
     if (conversation) {
       row.toggleAttribute('data-own', own)
       if (!rows && !own) row.append(personAvatar(comment.author))
       row.append(message)
-    } else meta.append(personAvatar(comment.author))
-    if (!conversation || rows || !own) meta.append(name, time)
-    if (comment.internal) { const mark = doc.createElement('span'); mark.className = 'aa-comment-internal'; mark.textContent = word('Internal'); meta.append(mark) }
+      const meta = el('div', 'aa-comment-meta')
+      if (rows || !own) {
+        const name = el('span', 'aa-comment-author'); name.textContent = comment.author.name
+        const time = el('time', 'aa-comment-time'); time.dateTime = new Date(comment.createdAt).toISOString()
+        const timeLabel = rows ? new Date(comment.createdAt).toLocaleTimeString(aaLanguage(), { hour: 'numeric', minute: '2-digit' }) : momentLabel(comment.createdAt)
+        time.textContent = `${timeLabel}${editing === comment.id ? ` · ${word('Editing')}` : comment.editedAt ? ` · ${word('Edited')}` : ''}`
+        time.title = new Date(comment.createdAt).toLocaleString(aaLanguage())
+        meta.append(name, time)
+      }
+      if (comment.internal) meta.append(Object.assign(el('span', 'aa-comment-internal'), { textContent: word('Internal') }))
+      if (meta.childElementCount) message.append(meta)
+    }
     const canEdit = own && !!store.edit && canWrite() && (conversation || !thread.resolvedAt) && (store.canEditComment?.(comment) ?? true)
     if (canEdit && editing !== comment.id) actions.append(textButton('Edit', () => { editing = comment.id; drafts.set(`edit:${comment.id}`, comment.body); render(); popover?.querySelector<HTMLTextAreaElement>(`[data-edit="${comment.id}"]`)?.focus() }, 'aa-comment-edit'))
-    if (meta.childElementCount) message.append(meta)
     if (canEdit && editing === comment.id) {
       const field = doc.createElement('textarea')
       field.className = 'aa-comment-body aa-comment-editing ds-input ds-input--line'; field.setAttribute('aria-label', word('Edit comment')); field.dataset.edit = comment.id
@@ -584,14 +622,13 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
         more.classList.add('aa-reaction-add')
         more.setAttribute('aria-haspopup', 'menu')
         more.setAttribute('aria-expanded', 'false')
-        if (conversation) actions.append(more)
-        else line.append(more)
+        actions.append(more)
       }
-      if (line.childElementCount) row.append(line)
+      if (line.childElementCount) (inline?.words ?? row).append(line)
     }
-    if (conversation && actions.childElementCount) message.append(actions)
+    if (actions.childElementCount) (inline?.line ?? message).append(actions)
     const error = errors.get(`edit:${comment.id}`) ?? errors.get(`apply:${comment.id}`) ?? errors.get(`react:${comment.id}`)
-    if (error) { const line = doc.createElement('p'); line.className = 'aa-comments-error'; line.setAttribute('role', 'alert'); line.textContent = error; row.append(line) }
+    if (error) { const line = doc.createElement('p'); line.className = 'aa-comments-error'; line.setAttribute('role', 'alert'); line.textContent = error; (inline?.words ?? row).append(line) }
     return row
   }
 
@@ -686,7 +723,6 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     }
   }
 
-  const long = (thread: AnchoredThread) => thread.comments.length >= 3 && thread.comments.reduce((lines, comment) => lines + 1 + Math.ceil(comment.body.length / 40), 0) >= 10
   const threadElement = (thread: AnchoredThread, expanded: boolean): HTMLElement => {
     const article = el('article', 'aa-thread')
     article.dataset.thread = thread.id
@@ -694,11 +730,11 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     article.toggleAttribute('data-resolved', !conversation && !!thread.resolvedAt)
     article.toggleAttribute('data-orphaned', thread.orphaned)
     article.toggleAttribute('data-unread', !!thread.unread)
+    const named = !!panel || (thread.orphaned && !!thread.quote)
     if (!conversation) {
       const head = doc.createElement(panel ? 'button' : 'div')
       head.className = 'aa-thread-head'
       if (head instanceof HTMLButtonElement) { head.type = 'button'; head.setAttribute('aria-expanded', String(expanded)); head.addEventListener('click', () => { if (expanded) { openId = null; decorate(); render() } else { open(thread.id); options.selectRange(thread.from, thread.to) } }) }
-      const named = !!panel || (thread.orphaned && !!thread.quote)
       if (named) {
         const quote = el('span', 'aa-thread-quote')
         quote.textContent = thread.orphaned ? word('“{quote}” is no longer in the text', { quote: thread.quote }) : thread.quote.replace(/\s+/g, ' ')
@@ -725,14 +761,11 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
           actions.append(remove)
         }
       }
-      if (!named && long(thread)) {
-        head.append(Object.assign(doc.createElement('span'), { className: 'aa-thread-title', textContent: `${thread.comments.length} comments` }))
-        article.toggleAttribute('data-titled', true)
-      }
+      if (!named && thread.comments.length) head.append(whoOf(thread.comments[0]))
       head.append(actions)
     }
     if (rows) conversationRows(article, thread)
-    else for (const comment of thread.comments) article.append(commentRow(thread, comment))
+    else for (const [index, comment] of thread.comments.entries()) article.append(commentRow(thread, comment, thread.comments[index - 1], !named && !index))
     const error = errors.get(`resolve:${thread.id}`) ?? errors.get(`remove:${thread.id}`) ?? errors.get(thread.id)
     if (error) { const line = doc.createElement('p'); line.className = 'aa-comments-error'; line.setAttribute('role', 'alert'); line.textContent = error; article.append(line) }
     if (!conversation && thread.resolvedAt) {
@@ -802,7 +835,7 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
       element.replaceChildren(...children)
     } else {
       const thread = openThread()
-      if (!thread && !draft) { popover?.remove(); popover = null; hideMenu(); return }
+      if (!thread && !draft) { layer?.cover(null); popover?.remove(); popover = null; hideMenu(); return }
       const element = ensurePopover()
       element.replaceChildren(draft ? draftElement() : threadElement(thread!, true))
       place()
@@ -819,8 +852,20 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     const id = draft ? 'draft' : openId
     const rects = id ? rectsOf(id) : []
     const square = 20 * (parseFloat(getComputedStyle(host).getPropertyValue('--aa-sf')) || 1)
-    const width = Math.min(16, Math.floor(view.innerWidth / square - 1)) * square
+    const card = draft || !id ? null : layer?.cardOf(id)?.querySelector('.aa-comment-line')?.getBoundingClientRect()
+    const room = card ? Math.max(13, Math.floor((view.innerWidth - card.left) / square)) : Math.floor(view.innerWidth / square - 1)
+    const width = Math.min(16, room) * square
     popover.style.width = `${width}px`
+    popover.toggleAttribute('data-beside', !!card)
+    popover.toggleAttribute('data-over', !!card && !!layer?.cardOf(id!)?.hasAttribute('data-over'))
+    if (!card) layer?.cover(null)
+    else {
+      const drop = (popover.querySelector('.aa-comment-line') ?? popover).getBoundingClientRect().top - popover.getBoundingClientRect().top + popover.scrollTop
+      popover.style.left = `${Math.max(0, Math.min(card.left - square / 2, view.innerWidth - width))}px`
+      popover.style.top = `${Math.max(square / 2, Math.min(card.top - drop, view.innerHeight - square / 2 - popover.offsetHeight))}px`
+      layer!.cover(popover.getBoundingClientRect())
+      return
+    }
     const now = host.getBoundingClientRect(), first = (host.querySelector('.aa-block') ?? host).getBoundingClientRect()
     const words = rects.length ? { left: Math.min(...rects.map(rect => rect.left)), top: Math.min(...rects.map(rect => rect.top)), bottom: Math.max(...rects.map(rect => rect.bottom)), width: 0 } : { left: now.left, top: now.top, bottom: now.top, width: 0 }
     const spot = cardByWords(words, { width, height: popover.offsetHeight }, { left: square / 2, top: square / 2, width: view.innerWidth - square, height: view.innerHeight - square }, first, square)
@@ -865,6 +910,8 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
       destroyed = true
       stop()
       clearTimeout(moveTimer)
+      view.clearInterval(ticking)
+      moments.clear()
       if (frame) view.cancelAnimationFrame(frame)
       stopWatching()
       layer?.destroy()
