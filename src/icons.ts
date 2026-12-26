@@ -1,3 +1,4 @@
+import background from '@0001-labs/design-system-1/ds1/x-icon/background.svg?raw'
 import bold from '@0001-labs/design-system-1/ds1/x-icon/bold.svg?raw'
 import box from '@0001-labs/design-system-1/ds1/x-icon/box.svg?raw'
 import bullet from '@0001-labs/design-system-1/ds1/x-icon/bullet.svg?raw'
@@ -12,6 +13,7 @@ import color from '@0001-labs/design-system-1/ds1/x-icon/color.svg?raw'
 import column from '@0001-labs/design-system-1/ds1/x-icon/column.svg?raw'
 import comment from '@0001-labs/design-system-1/ds1/x-icon/comment.svg?raw'
 import connect from '@0001-labs/design-system-1/ds1/x-icon/connect.svg?raw'
+import copy from '@0001-labs/design-system-1/ds1/x-icon/copy.svg?raw'
 import cursor from '@0001-labs/design-system-1/ds1/x-icon/cursor.svg?raw'
 import deleteIcon from '@0001-labs/design-system-1/ds1/x-icon/delete.svg?raw'
 import divider from '@0001-labs/design-system-1/ds1/x-icon/divider.svg?raw'
@@ -34,6 +36,7 @@ import plus from '@0001-labs/design-system-1/ds1/x-icon/plus.svg?raw'
 import quote from '@0001-labs/design-system-1/ds1/x-icon/quote.svg?raw'
 import right from '@0001-labs/design-system-1/ds1/x-icon/right.svg?raw'
 import search from '@0001-labs/design-system-1/ds1/x-icon/search.svg?raw'
+import send from '@0001-labs/design-system-1/ds1/x-icon/send.svg?raw'
 import slash from '@0001-labs/design-system-1/ds1/x-icon/slash.svg?raw'
 import strike from '@0001-labs/design-system-1/ds1/x-icon/strike.svg?raw'
 import table from '@0001-labs/design-system-1/ds1/x-icon/table.svg?raw'
@@ -45,13 +48,7 @@ import underline from '@0001-labs/design-system-1/ds1/x-icon/underline.svg?raw'
 import undo from '@0001-labs/design-system-1/ds1/x-icon/undo.svg?raw'
 import up from '@0001-labs/design-system-1/ds1/x-icon/up.svg?raw'
 
-const own = import.meta.glob<string>('./icons/*.svg', { query: '?raw', import: 'default', eager: true })
-const shared: Record<string, string> = { bold, box, bullet, callout, check, 'chevron-down': chevronDown, 'chevron-up': chevronUp, close, 'code-block': codeBlock, code, color, column, comment, connect, cursor, delete: deleteIcon, divider, down, duplicate, equation, h1, h2, h3, handle, image, indent, italic, link, mention, note, numbered, outdent, plus, quote, right, search, slash, strike, table, tabs, text, todo, toggle, underline, undo, up }
-
-export const icons: Record<string, string> = {
-  ...shared,
-  ...Object.fromEntries(Object.entries(own).map(([path, svg]) => [path.slice('./icons/'.length, -'.svg'.length), svg])),
-}
+export const icons: Record<string, string> = { background, bold, box, bullet, callout, check, 'chevron-down': chevronDown, 'chevron-up': chevronUp, close, 'code-block': codeBlock, code, color, column, comment, connect, copy, cursor, delete: deleteIcon, divider, down, duplicate, equation, h1, h2, h3, handle, image, indent, italic, link, mention, note, numbered, outdent, plus, quote, right, search, send, slash, strike, table, tabs, text, todo, toggle, underline, undo, up }
 
 export function iconMask(name: string): string {
   let mask = masks.get(name)
