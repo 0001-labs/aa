@@ -1717,6 +1717,7 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     value: () => toMarkdown(blocks),
     selection: () => editor.selection(),
     decorate: ranges => editor.decorate(ranges, 'comments'),
+    replace: (start, end, text) => editor.replace(start, end, text),
     selectRange: (start, end) => editor.selectRange(start, end),
     readOnly: () => readOnly,
   })

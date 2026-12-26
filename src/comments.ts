@@ -11,6 +11,8 @@ export type CommentRange = { from: number; to: number; quote: string; kind?: Com
 
 export type CommentReaction = { emoji: string; count: number; reacted: boolean; names: readonly string[] }
 
+export type CommentSuggestion = { text: string; replaces: string; appliedAt?: number }
+
 export type Comment = {
   id: string
   author: CommentPerson
@@ -21,6 +23,7 @@ export type Comment = {
   mentions?: readonly CommentPerson[]
   reactions?: readonly CommentReaction[]
   internal?: boolean
+  suggestion?: CommentSuggestion
 }
 
 export const REACTION_EMOJIS = ['👍', '❤️', '😂', '🎉', '🙏', '👏', '😊', '🔥', '✅', '👀', '🤔', '💡', '🚀', '✨', '🙌', '💯'] as const
@@ -45,8 +48,9 @@ export type CommentStore = {
   subscribe(receive: (threads: readonly CommentThread[]) => void): () => void
   me?: CommentPerson
   renderAvatar?(person: CommentPerson): HTMLElement
-  add(range: CommentRange, body: string, mentions: readonly CommentPerson[]): Promise<unknown>
-  reply(threadId: string, body: string, mentions: readonly CommentPerson[]): Promise<unknown>
+  add(range: CommentRange, body: string, mentions: readonly CommentPerson[], suggestion?: string): Promise<unknown>
+  reply(threadId: string, body: string, mentions: readonly CommentPerson[], suggestion?: string): Promise<unknown>
+  applied?(commentId: string): Promise<unknown>
   replyToComment?(threadId: string, commentId: string, body: string, mentions: readonly CommentPerson[]): Promise<unknown>
   canEditComment?(comment: Comment): boolean
   edit?(commentId: string, body: string): Promise<unknown>
@@ -60,6 +64,8 @@ export type CommentStore = {
   tray?: HTMLElement
   anchors?: readonly CommentKind[]
 }
+
+export const suggestible = ({ from, to, quote, kind }: CommentRange) => kind !== 'message' && !!quote && to - from === quote.length
 
 export type TextEdit = { start: number; end: number; text: string }
 

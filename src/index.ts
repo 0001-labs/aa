@@ -16,7 +16,7 @@ export { select, turnInto, moveBlocks, duplicateBlocks, deleteBlocks, type Block
 export { createPlainEditor, type PlainEditorOptions } from './plain'
 export type { Corrector, CorrectionContext } from './correction'
 export { createFieldMentions, createMentionMenu, rankMentions, type MentionChoice, type MentionField, type MentionMenuOptions, type Mentions } from './mentions'
-export { REACTION_EMOJIS, textChange, mapRange, applyEdit, relocate, anchorThreads, movedThreads, sortThreads, threadsAt, countThreads, commentsLabel, mentionsIn, mentionQuery, relativeTime, momentLabel, initialOf, personColour, type CommentStore, type CommentThread, type Comment, type CommentPerson, type CommentReaction, type CommentRange, type CommentKind, type CommentPlace, type CommentMove, type AnchoredThread, type TextEdit } from './comments'
+export { REACTION_EMOJIS, textChange, mapRange, applyEdit, relocate, anchorThreads, movedThreads, sortThreads, threadsAt, countThreads, commentsLabel, mentionsIn, mentionQuery, relativeTime, momentLabel, initialOf, personColour, type CommentStore, type CommentThread, type Comment, type CommentPerson, type CommentReaction, type CommentSuggestion, type CommentRange, type CommentKind, type CommentPlace, type CommentMove, type AnchoredThread, type TextEdit } from './comments'
 export { memoryCommentStore, type MemoryCommentStore } from './comments-memory'
 export { createCommentsView, type CommentsView, type CommentsViewOptions } from './comments-view'
 export type { CommentsLayout } from './comments-layer'

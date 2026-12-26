@@ -161,6 +161,9 @@ function access() {
   }
 }
 
+type Discussion = readonly { quote: string; body: string; resolved?: boolean; replies?: readonly { body: string; suggestion?: { text: string; replaces: string } }[] }[]
+let discussion: Discussion | undefined = example?.comments
+
 function mount(value: string, into: HTMLElement, live: boolean): Editor {
   into.replaceChildren()
   const options: EditorOptions = {
@@ -169,15 +172,15 @@ function mount(value: string, into: HTMLElement, live: boolean): Editor {
     ...(example?.ai || params.has('ai') ? { correct } : { correcting: false }),
   }
   if (!live) return createEditor(into, { ...options, toolbar: false, menus: false, correcting: false, correct: undefined })
-  if (example?.comments) {
+  if (discussion) {
     const now = Date.now()
-    const store = memoryCommentStore({ me, people, delay: 50, threads: example.comments.map((thread, index) => {
+    const store = memoryCommentStore({ me, people, delay: 50, threads: discussion.map((thread, index) => {
       const from = value.indexOf(thread.quote), at = now - (index + 2) * 3_600_000
-      return { id: 't' + index, from, to: from + thread.quote.length, quote: thread.quote, createdAt: at, updatedAt: at,
-        comments: [{ id: 'c' + index, author: people[1], body: thread.body, createdAt: at }], ...(thread.resolved ? { resolvedAt: at, resolvedBy: me } : {}) }
+      return { id: 't' + index, from, to: from + thread.quote.length, quote: thread.quote, createdAt: at, updatedAt: at, ...(thread.quote ? {} : { kind: 'message' as const }),
+        comments: [{ body: thread.body }, ...thread.replies ?? []].map((comment, place) => ({ id: 'c' + index + (place ? '-' + place : ''), author: people[1], createdAt: at + place, ...comment })), ...(thread.resolved ? { resolvedAt: at, resolvedBy: me } : {}) }
     }) })
     const panel = document.querySelector<HTMLElement>('#comments')!
-    if (example.commentsPanel) { panel.hidden = false; store.panel = panel } else store.anchors = ['element', 'message']
+    if (example?.commentsPanel) { panel.hidden = false; store.panel = panel } else store.anchors = ['element', 'message']
     options.comments = store
   }
   if (example?.sourceComments) options.sourceComments = { me: { id: 'Jo4712', name: 'Joachim' } }
@@ -213,7 +216,8 @@ const harness = {
   check() { check(); layout(); pictures(); access() },
   start: initial,
   parse: (markdown: string) => parseBlocks(markdown),
-  reset(markdown = initial) { editor.destroy(); editor = mount(markdown, host, true); opening = editor.value; problems.length = 0; harness.start = markdown },
+  discuss(threads: Discussion) { const value = editor.value; editor.destroy(); discussion = threads; editor = mount(value, host, true) },
+  reset(markdown = initial) { discussion = example?.comments; editor.destroy(); editor = mount(markdown, host, true); opening = editor.value; problems.length = 0; harness.start = markdown },
   async undoRedoKeys(time = 450) {
     const active = document.activeElement as HTMLElement | null
     if (editor.readOnly || !active || !host.contains(active) || active.closest('.aa-tab-name, input, textarea') || active.shadowRoot?.activeElement) return

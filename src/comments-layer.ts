@@ -73,10 +73,12 @@ export function createCommentsLayer(options: CommentsLayerOptions): CommentsLaye
     const rows = shown.map(mark => ({ ...mark, at: anchorOf(mark.thread) })).sort((a, b) => a.at.top - b.at.top || a.at.left - b.at.left)
     let pinFloor = -Infinity, cardFloor = -Infinity
     for (const { button, thread, at } of rows) {
-      const beside = thread.kind === 'message' && !thread.place
+      const beside = thread.kind !== 'element' && !thread.place
       const left = thread.place ? at.left + thread.place.x * unit : box.right + 1.5 * unit
       const fits = left + CARD * unit <= room
-      const pinned = thread.kind !== 'message' || (!fits && left >= box.right - unit)
+      button.hidden = !thread.kind && !fits
+      if (button.hidden) continue
+      const pinned = thread.kind === 'element' || (!fits && left >= box.right - unit)
       button.toggleAttribute('data-pinned', pinned)
       if (pinned) {
         const top = Math.max(at.top, pinFloor)
@@ -158,7 +160,7 @@ export function createCommentsLayer(options: CommentsLayerOptions): CommentsLaye
         button.dataset.kind = thread.kind ?? 'text'
         const home = inTray(thread) ? tray! : layer
         if (button.parentElement !== home) {
-          button.removeAttribute('data-pinned'); button.style.left = button.style.top = ''
+          button.removeAttribute('data-pinned'); button.hidden = false; button.style.left = button.style.top = ''
           home.append(button)
         }
       }

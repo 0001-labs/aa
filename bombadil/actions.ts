@@ -220,7 +220,7 @@ export const expect = registerCustomAction("expect", async (document: Document, 
   const log = ((window as unknown as { aaLog?: string[] }).aaLog ??= []);
   try {
     const verdict = new Function("aa", "editor", "document", "window", body)(harness, harness.editor, document, window);
-    if (verdict !== true) log.push(name + ": " + (typeof verdict === "string" ? verdict : JSON.stringify(verdict)) + " || " + JSON.stringify(harness.editor.value).slice(0, 400));
+    if (verdict !== true) log.push(name + ": " + (typeof verdict === "string" ? verdict.replaceAll("\n", "\\n").slice(0, 400) : JSON.stringify(verdict)) + " || " + JSON.stringify(harness.editor.value).slice(0, 400));
   } catch (error) {
     log.push(name + ": threw " + String(error));
   }

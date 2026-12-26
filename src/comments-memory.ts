@@ -1,4 +1,4 @@
-import { REACTION_EMOJIS, type Comment, type CommentMove, type CommentPerson, type CommentRange, type CommentStore, type CommentThread } from './comments'
+import { REACTION_EMOJIS, suggestible, type Comment, type CommentMove, type CommentPerson, type CommentRange, type CommentStore, type CommentThread } from './comments'
 
 export type MemoryCommentStore = CommentStore & {
   readonly threads: readonly CommentThread[]
@@ -47,29 +47,40 @@ export function memoryCommentStore(options: MemoryCommentStoreOptions = {}): Mem
   const writer = (): CommentPerson => { if (!me) throw new Error('Sign in to comment'); return me }
   const find = (threadId: string) => { const thread = threads.find(each => each.id === threadId); if (!thread) throw new Error('This thread is gone'); return thread }
   const replace = (next: CommentThread) => { threads = threads.map(thread => thread.id === next.id ? next : thread) }
+  const proposal = (range: CommentRange, text?: string): Pick<Comment, 'suggestion'> => {
+    if (!text) return {}
+    if (!suggestible(range)) throw new Error('Suggest a wording for words in the text')
+    return { suggestion: { text, replaces: range.quote } }
+  }
   const store: MemoryCommentStore = {
     me,
     panel: options.panel,
     get threads() { return threads },
     put(thread) { if (threads.some(each => each.id === thread.id)) replace(thread); else threads = [...threads, thread]; tell() },
     subscribe(receive) { listeners.add(receive); receive(view()); return () => { listeners.delete(receive) } },
-    async add(range: CommentRange, body: string, mentions: readonly CommentPerson[]) {
+    async add(range: CommentRange, body: string, mentions: readonly CommentPerson[], suggestion?: string) {
       const author = writer(); await wait()
-      if (!body.trim()) throw new Error('Write a comment first')
+      if (!body.trim() && !suggestion) throw new Error('Write a comment first')
       const at = now()
-      const comment: Comment = { id: id('c'), author, body, createdAt: at, mentions: [...mentions] }
+      const comment: Comment = { id: id('c'), author, body, createdAt: at, mentions: [...mentions], ...proposal(range, suggestion) }
       const thread: CommentThread = { id: id('t'), ...range, comments: [comment], createdAt: at, updatedAt: at }
       threads = [...threads, thread]; seen.set(thread.id, at); tell()
       return thread.id
     },
-    async reply(threadId, body, mentions) {
+    async reply(threadId, body, mentions, suggestion) {
       const author = writer(); await wait()
-      if (!body.trim()) throw new Error('Write a comment first')
+      if (!body.trim() && !suggestion) throw new Error('Write a comment first')
       const thread = find(threadId)
       if (thread.resolvedAt) throw new Error('Reopen this thread before replying')
       const at = now()
-      replace({ ...thread, comments: [...thread.comments, { id: id('c'), author, body, createdAt: at, mentions: [...mentions] }], updatedAt: at })
+      replace({ ...thread, comments: [...thread.comments, { id: id('c'), author, body, createdAt: at, mentions: [...mentions], ...proposal(thread, suggestion) }], updatedAt: at })
       seen.set(threadId, at); tell()
+    },
+    async applied(commentId) {
+      const person = writer(); await wait()
+      const thread = threads.find(each => each.comments.some(comment => comment.id === commentId && comment.suggestion)), at = now()
+      if (!thread) throw new Error('This comment is gone')
+      replace({ ...thread, comments: thread.comments.map(comment => comment.id === commentId ? { ...comment, suggestion: { ...comment.suggestion!, appliedAt: at } } : comment), resolvedAt: at, resolvedBy: person, updatedAt: at }); tell()
     },
     async edit(commentId, body) {
       const author = writer(); await wait()

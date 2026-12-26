@@ -370,6 +370,12 @@ a.aa-link { text-decoration-line: underline; text-decoration-thickness: 1px; tex
 .aa-comments-layer > .aa-comment-mark { position: absolute; }
 .aa-comment-mark .aa-comment-meta { align-items: center; }
 .aa-comment-mark :is(.aa-comment-body, .aa-comment-entry) { display: block; }
+.aa-comment-mark[hidden] { display: none; }
+.aa-comment-wording { display: block; margin-left: var(--aa-unit); line-height: var(--aa-unit); white-space: pre-wrap; overflow-wrap: anywhere; }
+.aa-comment-wording > del { color: var(--aa-muted); }
+.aa-comment-wording > ins { text-decoration: none; }
+.aa-comment-wording > ins::before { content: " "; }
+.aa-comment-apply { display: flex; align-items: center; min-height: var(--aa-unit); margin-left: var(--aa-unit); color: var(--aa-muted); }
 .aa-comment-mark > .aa-thread-quote { display: block; margin-left: var(--aa-unit); color: var(--aa-muted); }
 .aa-comment-mark:is([data-unread], [data-open], :hover) { box-shadow: inset 0 0 0 1px var(--ds-orange, #fec20d); }
 .aa-comment-mark:focus-visible { outline: 2px solid var(--ds-focus-ring, #594dff); outline-offset: 1px; }
@@ -479,6 +485,8 @@ button.aa-thread-head:focus-visible { outline: 2px solid var(--ds-focus-ring, #5
 .aa-thread-head + .aa-composer, .aa-thread > .aa-composer:first-child { margin-top: 0; }
 .aa-composer textarea, .aa-comment-editing { box-sizing: border-box; flex: 1 1 auto; width: 100%; min-width: 0; min-height: var(--aa-unit); max-height: calc(8 * var(--aa-unit)); margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; line-height: var(--aa-unit); resize: none; overflow: hidden; outline: none; }
 .aa-comment-editing { display: block; width: calc(100% - var(--aa-unit)); margin-left: var(--aa-unit); background: transparent; padding: 0; }
+.aa-composer:has(> .aa-composer-wording) { flex-wrap: wrap; }
+.aa-composer > .aa-composer-wording { flex: 0 0 calc(100% - var(--aa-unit)); width: calc(100% - var(--aa-unit)); margin-left: var(--aa-unit); box-shadow: inset 0 -1px var(--aa-rule-color); }
 .aa-composer textarea::placeholder, .aa-comment-editing::placeholder { color: var(--aa-placeholder, var(--ds-input-placeholder-color, light-dark(#797979, #ababab))); }
 .aa-composer > .aa-comment-avatar { align-self: flex-start; margin-top: calc((var(--aa-unit) - 16px * var(--aa-sf, 1)) / 2); }
 .aa-composer > .aa-composer-send { align-self: flex-end; }

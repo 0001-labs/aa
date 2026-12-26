@@ -1,7 +1,7 @@
 import { cardByWords } from '@0001-labs/design-system-1/ds1/1-root/grid-place'
 import { menuCell } from './controls'
 import { watchLayout } from './selection'
-import { anchorThreads, applyEdit, countThreads, initialOf, mapRange, mentionQuery, mentionsIn, movedThreads, personColour, REACTION_EMOJIS, momentLabel, relocate, sortThreads, textChange, threadsAt, type AnchoredThread, type Comment, type CommentKind, type CommentMove, type CommentPerson, type CommentRange, type CommentStore, type CommentThread } from './comments'
+import { anchorThreads, applyEdit, countThreads, initialOf, mapRange, mentionQuery, mentionsIn, movedThreads, personColour, REACTION_EMOJIS, momentLabel, relocate, sortThreads, suggestible, textChange, threadsAt, type AnchoredThread, type Comment, type CommentKind, type CommentMove, type CommentPerson, type CommentRange, type CommentStore, type CommentSuggestion, type CommentThread } from './comments'
 import type { Decoration } from './render'
 import { iconElement } from './icons'
 import { aaLanguage, word } from './words'
@@ -14,6 +14,7 @@ export type CommentsViewOptions = {
   value: () => string
   selection: () => { start: number; end: number } | null
   decorate: (ranges: readonly Decoration[]) => void
+  replace?: (start: number, end: number, text: string) => void
   selectRange: (start: number, end?: number) => void
   readOnly: () => boolean
   root?: Element
@@ -91,6 +92,8 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
   const errors = new Map<string, string>()
   const busy = new Set<string>()
   const drafts = new Map<string, string>()
+  const wordings = new Map<string, string>()
+  let applying: { id: string; from: number; text: string } | null = null
   let editing: string | null = null
   let confirming: string | null = null
   let filter: 'open' | 'resolved' = 'open'
@@ -117,9 +120,10 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
   }
 
   const marked = (thread: AnchoredThread) => thread.kind || thread.orphaned
+  const carded = (thread: AnchoredThread) => marked(thread) || takes('message')
   const drawLayer = () => {
     if (!layer) return
-    const open = placed.filter(thread => marked(thread) && !thread.resolvedAt)
+    const open = placed.filter(thread => carded(thread) && !thread.resolvedAt)
     const resolved = store.tray && showResolved ? placed.filter(thread => marked(thread) && thread.resolvedAt) : []
     const drafted = draft?.kind ? [{ ...draft, id: 'draft' }] : []
     layer.draw([...open, ...resolved, ...drafted], draft ? 'draft' : openId, canWrite() && !!store.move)
@@ -130,14 +134,19 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     if (store.tray && store.tray.lastElementChild !== resolvedToggle) store.tray.append(resolvedToggle)
     store.tray?.toggleAttribute('data-empty', !store.tray.querySelector('.aa-comment-mark') && !count)
   }
-  const markComment = (comment: Comment): [HTMLElement, HTMLElement] => {
+  const wordingOf = ({ replaces, text }: CommentSuggestion) => {
+    const line = el('span', 'aa-comment-wording')
+    line.append(Object.assign(el('del', ''), { textContent: replaces }), Object.assign(el('ins', ''), { textContent: text }))
+    return line
+  }
+  const markComment = (comment: Comment): HTMLElement[] => {
     const meta = el('span', 'aa-comment-meta'), name = el('span', 'aa-comment-author'), time = el('span', 'aa-comment-time'), body = el('span', 'aa-comment-body')
     name.textContent = comment.author.name
     time.textContent = momentLabel(comment.createdAt)
     meta.append(personAvatar(comment.author), name, time)
     if (comment.internal) meta.append(Object.assign(el('span', 'aa-comment-internal'), { textContent: word('Internal') }))
     body.append(...mentionPieces(comment.body, comment.mentions ?? []))
-    return [meta, body]
+    return [meta, ...(comment.body ? [body] : []), ...(comment.suggestion ? [wordingOf(comment.suggestion)] : [])]
   }
   const drawMark = (id: string, button: HTMLElement) => {
     const thread = placed.find(each => each.id === id), first = thread?.comments[0]
@@ -146,21 +155,21 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
       button.replaceChildren(...(store.me ? [personAvatar(store.me)] : []))
       return
     }
-    const [[meta, body], ...replies] = thread.comments.map(markComment)
-    button.replaceChildren(meta, body, ...replies.map(pieces => { const entry = el('span', 'aa-comment-entry'); entry.append(...pieces); return entry }))
+    const [opening, ...replies] = thread.comments.map(markComment)
+    button.replaceChildren(...opening, ...replies.map(pieces => { const entry = el('span', 'aa-comment-entry'); entry.append(...pieces); return entry }))
     if (thread.orphaned && thread.quote) {
       const quote = el('span', 'aa-thread-quote')
       quote.textContent = word('“{quote}” is no longer in the text', { quote: thread.quote.replace(/\s+/g, ' ').slice(0, 80) })
-      meta.after(quote)
+      opening[0].after(quote)
     }
-    button.setAttribute('aria-label', thread.comments.map(comment => `${comment.author.name}: ${comment.body}`).join('\n'))
+    button.setAttribute('aria-label', thread.comments.map(comment => [`${comment.author.name}:`, comment.body, comment.suggestion && `${comment.suggestion.replaces} → ${comment.suggestion.text}`].filter(Boolean).join(' ')).join('\n'))
   }
   const lookOf = (id: string) => {
     const thread = placed.find(each => each.id === id), first = thread?.comments[0]
-    return JSON.stringify(first ? [thread.comments.map(comment => [comment.author, comment.body, comment.mentions, comment.internal, momentLabel(comment.createdAt)]), thread.orphaned && thread.quote] : [store.me?.id ?? ''])
+    return JSON.stringify(first ? [thread.comments.map(comment => [comment.author, comment.body, comment.mentions, comment.internal, comment.suggestion, momentLabel(comment.createdAt)]), thread.orphaned && thread.quote] : [store.me?.id ?? ''])
   }
 
-  const rectsOf = (id: string): DOMRect[] => layer?.rectsOf(id).length ? layer.rectsOf(id) : Array.from(host.querySelectorAll<HTMLElement>('[data-comment]')).filter(span => (span.getAttribute('data-comment') ?? '').split(' ').includes(id)).flatMap(span => Array.from(span.getClientRects()))
+  const rectsOf = (id: string): DOMRect[] => layer?.rectsOf(id).length && placed.find(thread => thread.id === id)?.kind !== undefined || id === 'draft' && draft?.kind ? layer!.rectsOf(id) : Array.from(host.querySelectorAll<HTMLElement>('[data-comment]')).filter(span => (span.getAttribute('data-comment') ?? '').split(' ').includes(id)).flatMap(span => Array.from(span.getClientRects()))
 
   const queueMoves = (moves: readonly CommentMove[]) => {
     if (!store.move || !moves.length) return
@@ -177,6 +186,7 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
   const receive = (threads: readonly CommentThread[]) => {
     if (destroyed) return
     const known = new Map(stored.map(thread => [thread.id, thread])), here = new Map(options.value() === lastValue ? placed.map(thread => [thread.id, thread]) : [])
+    for (const { id, from, to, quote } of threads) { const was = known.get(id); if (was && (was.from !== from || was.to !== to || was.quote !== quote)) pendingMoves.delete(id) }
     stored = threads
     lastValue = options.value()
     placed = anchorThreads(threads, lastValue).map(thread => {
@@ -200,7 +210,9 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     if (value === lastValue) { drawLayer(); return }
     const was = lastValue, edit = textChange(was, value)
     lastValue = value
+    const applied = applying
     placed = applyEdit(placed, edit, value, was).map(thread => {
+      if (thread.id === applied?.id) return { ...thread, from: applied.from, to: applied.from + applied.text.length, quote: applied.text, orphaned: false }
       if (!thread.orphaned) return thread
       const kept = stored.find(each => each.id === thread.id)
       const found = kept && !kept.orphaned && relocate(kept, value)
@@ -250,7 +262,7 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     if (panel) popover?.querySelector<HTMLElement>(`[data-thread="${id}"]`)?.scrollIntoView({ block: 'nearest' })
   }
 
-  const closeDraft = () => { draft = null; drafts.delete('draft'); awaiting = null }
+  const closeDraft = () => { draft = null; drafts.delete('draft'); wordings.delete('draft'); awaiting = null }
 
   const close = (): boolean => {
     const was = !!openId || !!draft
@@ -307,20 +319,31 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
 
   const people = new Map<string, CommentPerson>()
   const send = (key: string, body: string, branch?: { threadId: string; commentId: string }) => {
-    const words = body.trim()
-    if (!words || !canWrite()) return
+    const words = body.trim(), range = key === 'draft' ? draft : placed.find(thread => thread.id === key)
+    const wording = wordings.get(key), suggestion = wording?.trim() && range && wording !== range.quote ? wording : undefined
+    if ((!words && !suggestion) || !canWrite()) return
     const mentions = mentionsIn(words, [...people.values()])
     if (key === 'draft') {
       if (!draft) return
       const range = draft
       awaiting = range
-      void write(key, () => store.add(range, words, mentions), () => { drafts.delete('draft'); draft = null; decorate(); render() }).then(() => { if (errors.has('draft')) awaiting = null })
+      void write(key, () => store.add(range, words, mentions, suggestion), () => { drafts.delete('draft'); wordings.delete('draft'); draft = null; decorate(); render() }).then(() => { if (errors.has('draft')) awaiting = null })
     } else {
       const action = branch && store.replyToComment
         ? () => store.replyToComment!(branch.threadId, branch.commentId, words, mentions)
-        : () => store.reply(key, words, mentions)
-      void write(key, action, () => { drafts.delete(key); render() })
+        : () => store.reply(key, words, mentions, suggestion)
+      void write(key, action, () => { drafts.delete(key); wordings.delete(key); render() })
     }
+  }
+
+  const current = (thread: AnchoredThread, { replaces }: CommentSuggestion) => !thread.orphaned && suggestible(thread) && thread.quote === replaces
+  const apply = (threadId: string, comment: Comment) => {
+    const thread = openThread(), suggestion = comment.suggestion
+    if (!suggestion || !thread || thread.id !== threadId || !canWrite() || !options.replace || !current(thread, suggestion)) return
+    const { from, to } = thread
+    applying = { id: threadId, from, text: suggestion.text }
+    try { options.replace(from, to, suggestion.text); changed() } finally { applying = null }
+    void write(`apply:${comment.id}`, () => store.applied!(comment.id), () => { if (!panel) close() })
   }
 
   const hideMenu = () => { menu?.remove(); menu = null }
@@ -453,6 +476,32 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     post.classList.add('aa-composer-send')
     post.disabled = busy.has(key)
     form.append(wrap, post)
+    const range = key === 'draft' ? draft : branch ? null : placed.find(thread => thread.id === key)
+    if (store.applied && options.replace && range && suggestible(range)) {
+      const wording = wordings.get(key)
+      const suggest = textButton('Suggest', () => {
+        if (wordings.has(key)) wordings.delete(key); else wordings.set(key, range.quote)
+        render()
+        const next = popover?.querySelector<HTMLTextAreaElement>(`[data-composer="${key}"] ${wordings.has(key) ? '[data-wording]' : 'textarea'}`)
+        next?.focus()
+        if (next?.dataset.wording !== undefined) next.select()
+      }, 'aa-composer-suggest')
+      suggest.setAttribute('aria-pressed', String(wording !== undefined))
+      post.before(suggest)
+      if (wording !== undefined) {
+        const words = doc.createElement('textarea')
+        words.className = 'aa-composer-wording'; words.rows = 1; words.value = wording; words.dataset.wording = ''
+        words.setAttribute('aria-label', word('Suggested wording'))
+        words.disabled = busy.has(key)
+        words.addEventListener('input', () => { wordings.set(key, words.value); grow(words) })
+        words.addEventListener('keydown', event => {
+          if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); send(key, field.value, branch) }
+          if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); wordings.delete(key); render() }
+        })
+        form.append(words)
+        view.requestAnimationFrame(() => grow(words))
+      }
+    }
     form.addEventListener('submit', event => { event.preventDefault(); send(key, field.value, branch) })
     view.requestAnimationFrame(() => grow(field))
     return form
@@ -493,10 +542,23 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
       })
       message.append(field)
       view.requestAnimationFrame(() => grow(field))
-    } else {
+    } else if (comment.body) {
       const body = el('p', 'aa-comment-body')
       body.append(...mentionPieces(comment.body, comment.mentions ?? []))
       message.append(body)
+    }
+    if (comment.suggestion) {
+      const { suggestion } = comment
+      message.append(wordingOf(suggestion))
+      const line = el('div', 'aa-comment-apply')
+      if (suggestion.appliedAt) line.textContent = word('Applied')
+      else if (!current(thread, suggestion)) line.textContent = word('The words have changed since')
+      else if (canWrite() && !thread.resolvedAt && store.applied && options.replace) {
+        const button = textButton('Apply', () => apply(thread.id, comment))
+        button.disabled = busy.has(`apply:${comment.id}`)
+        line.append(button)
+      }
+      if (line.childNodes.length) message.append(line)
     }
     const canReact = !!store.react && canWrite() && (conversation || !thread.resolvedAt)
     if (comment.reactions?.length || canReact) {
@@ -523,7 +585,7 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
       if (line.childElementCount) row.append(line)
     }
     if (conversation && actions.childElementCount) message.append(actions)
-    const error = errors.get(`edit:${comment.id}`) ?? errors.get(`react:${comment.id}`)
+    const error = errors.get(`edit:${comment.id}`) ?? errors.get(`apply:${comment.id}`) ?? errors.get(`react:${comment.id}`)
     if (error) { const line = doc.createElement('p'); line.className = 'aa-comments-error'; line.setAttribute('role', 'alert'); line.textContent = error; row.append(line) }
     return row
   }
@@ -709,7 +771,7 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     const tree = popover?.getRootNode() as Document | ShadowRoot | undefined
     const active = tree?.activeElement ?? doc.activeElement
     const focused = popover?.contains(active) ? active as HTMLElement : null
-    const focusedKey = focused?.closest<HTMLElement>('[data-thread]')?.dataset.thread, focusedField = focused instanceof HTMLTextAreaElement ? { start: focused.selectionStart, end: focused.selectionEnd, edit: focused.dataset.edit, composer: focused.closest('form')?.dataset.composer } : null
+    const focusedKey = focused?.closest<HTMLElement>('[data-thread]')?.dataset.thread, focusedField = focused instanceof HTMLTextAreaElement ? { start: focused.selectionStart, end: focused.selectionEnd, edit: focused.dataset.edit, wording: focused.dataset.wording !== undefined, composer: focused.closest('form')?.dataset.composer } : null
     if (conversation) {
       const thread = openThread()
       ensurePopover().replaceChildren(...(thread ? [threadElement(thread, true)] : []))
@@ -741,7 +803,7 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
       place()
     }
     if (focusedKey) {
-      const again = popover?.querySelector<HTMLTextAreaElement>(focusedField?.edit ? `[data-edit="${focusedField.edit}"]` : focusedField?.composer ? `[data-composer="${focusedField.composer}"] textarea` : `[data-thread="${focusedKey}"] .aa-composer textarea`)
+      const again = popover?.querySelector<HTMLTextAreaElement>(focusedField?.edit ? `[data-edit="${focusedField.edit}"]` : focusedField?.composer ? `[data-composer="${focusedField.composer}"] ${focusedField.wording ? '[data-wording]' : 'textarea'}` : `[data-thread="${focusedKey}"] .aa-composer textarea`)
       if (again && focusedField) { again.focus({ preventScroll: true }); try { again.setSelectionRange(focusedField.start, focusedField.end) } catch {} }
     }
   }
