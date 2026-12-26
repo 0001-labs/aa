@@ -318,10 +318,14 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
   }
 
   const people = new Map<string, CommentPerson>()
+  const suggested = (key: string) => {
+    const range = key === 'draft' ? draft : placed.find(thread => thread.id === key), wording = wordings.get(key)
+    return wording?.trim() && range && wording !== range.quote ? wording : undefined
+  }
+  const sendable = (key: string, body: string) => canWrite() && !!(body.trim() || suggested(key))
   const send = (key: string, body: string, branch?: { threadId: string; commentId: string }) => {
-    const words = body.trim(), range = key === 'draft' ? draft : placed.find(thread => thread.id === key)
-    const wording = wordings.get(key), suggestion = wording?.trim() && range && wording !== range.quote ? wording : undefined
-    if ((!words && !suggestion) || !canWrite()) return
+    const words = body.trim(), suggestion = suggested(key)
+    if (!sendable(key, body)) return
     const mentions = mentionsIn(words, [...people.values()])
     if (key === 'draft') {
       if (!draft) return
@@ -441,7 +445,7 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     form.dataset.composer = key
     if (store.me && !rows) form.append(personAvatar(store.me))
     const field = doc.createElement('textarea')
-    field.rows = 1; field.placeholder = placeholder; field.setAttribute('aria-label', placeholder)
+    field.className = 'ds-input ds-input--line'; field.rows = 1; field.placeholder = placeholder; field.setAttribute('aria-label', placeholder)
     field.value = drafts.get(key) ?? ''
     const wrap = el('span', 'aa-composer-field')
     const backdrop = el('span', 'aa-composer-backdrop'); backdrop.setAttribute('aria-hidden', 'true')
@@ -454,7 +458,7 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     }
     paint()
     field.disabled = busy.has(key)
-    field.addEventListener('input', () => { drafts.set(key, field.value); paint(); grow(field); askPeople(field) })
+    field.addEventListener('input', () => { drafts.set(key, field.value); ready(); paint(); grow(field); askPeople(field) })
     field.addEventListener('keydown', event => {
       if (menuKeys(event)) return
       if (event.key === 'Backspace' && !event.isComposing && field.selectionStart === field.selectionEnd) {
@@ -474,7 +478,8 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     field.addEventListener('blur', () => setTimeout(() => { if (menuField === field && !menu?.contains(doc.activeElement)) hideMenu() }, 120))
     const post = iconButton(key === 'draft' ? 'Comment' : 'Reply', 'send', () => send(key, field.value, branch))
     post.classList.add('aa-composer-send')
-    post.disabled = busy.has(key)
+    const ready = () => { post.disabled = busy.has(key) || !sendable(key, field.value) }
+    ready()
     form.append(wrap, post)
     const range = key === 'draft' ? draft : branch ? null : placed.find(thread => thread.id === key)
     if (store.applied && options.replace && range && suggestible(range)) {
@@ -490,10 +495,10 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
       post.before(suggest)
       if (wording !== undefined) {
         const words = doc.createElement('textarea')
-        words.className = 'aa-composer-wording'; words.rows = 1; words.value = wording; words.dataset.wording = ''
+        words.className = 'aa-composer-wording ds-input ds-input--line'; words.rows = 1; words.value = wording; words.dataset.wording = ''
         words.setAttribute('aria-label', word('Suggested wording'))
         words.disabled = busy.has(key)
-        words.addEventListener('input', () => { wordings.set(key, words.value); grow(words) })
+        words.addEventListener('input', () => { wordings.set(key, words.value); ready(); grow(words) })
         words.addEventListener('keydown', event => {
           if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); send(key, field.value, branch) }
           if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); wordings.delete(key); render() }
@@ -531,7 +536,7 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     if (meta.childElementCount) message.append(meta)
     if (canEdit && editing === comment.id) {
       const field = doc.createElement('textarea')
-      field.className = 'aa-comment-body aa-comment-editing'; field.setAttribute('aria-label', word('Edit comment')); field.dataset.edit = comment.id
+      field.className = 'aa-comment-body aa-comment-editing ds-input ds-input--line'; field.setAttribute('aria-label', word('Edit comment')); field.dataset.edit = comment.id
       field.value = drafts.get(`edit:${comment.id}`) ?? comment.body
       field.rows = Math.max(1, field.value.split('\n').length)
       const save = () => { const words = field.value.trim(); if (!words) return; void write(`edit:${comment.id}`, () => store.edit!(comment.id, words), () => { editing = null; drafts.delete(`edit:${comment.id}`) }) }
