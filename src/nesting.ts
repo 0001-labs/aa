@@ -96,7 +96,7 @@ export function createNesting(nested: Nested, state: () => { readOnly: boolean; 
     let page: Editor | null = null
     let endNaming = () => {}
     const row = document.createElement('div')
-    row.className = 'aa-tabs-row'
+    row.className = 'aa-ui aa-tabs-row ds-tabs'
     const list = document.createElement('div')
     list.className = 'aa-tabs-list'
     list.setAttribute('role', 'tablist')
@@ -115,7 +115,7 @@ export function createNesting(nested: Nested, state: () => { readOnly: boolean; 
       list.replaceChildren(...tabs.map((tab, index) => {
         const button = document.createElement('button')
         button.type = 'button'
-        button.className = 'aa-tab'
+        button.className = 'aa-tab ds-button'
         button.setAttribute('role', 'tab')
         button.setAttribute('aria-selected', String(index === current))
         button.tabIndex = index === current ? 0 : -1
@@ -138,7 +138,7 @@ export function createNesting(nested: Nested, state: () => { readOnly: boolean; 
       if (!state().readOnly) {
         const add = document.createElement('button')
         add.type = 'button'
-        add.className = 'aa-tab aa-tab-add'
+        add.className = 'aa-tab aa-tab-add ds-button'
         add.setAttribute('aria-label', word('Add tab'))
         add.dataset.tooltip = word('Add tab')
         add.append(iconElement('plus'))

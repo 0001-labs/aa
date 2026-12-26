@@ -29,7 +29,7 @@ Aa is the text editor of 0001's products: Ezo's notes and writing blocks, Link's
 - **One settle per drop**, one undo step per action.
 - **Comments never leave with the text.** Downloads use `exportMarkdown`, never `editor.value`.
 - **Aa is a library.** Storage, people, permissions, uploads and domain atoms stay in the product. Controls come from Design system 1, movement from Drag.
-- Change a measure in Design system 1's `prose.css` first, then here. Every measure and colour is a `--ds-*` token with a fallback.
+- Text blocks, the code font and icons come from Design system 1 through `scripts/ds1-sheets.mjs`. Change them there. Every measure and colour is a `--ds-*` token with a fallback.
 - Every word Aa shows goes through `word()` and into every table.
 
 ## System parts
