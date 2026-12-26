@@ -148,11 +148,13 @@ export function liftPrefix(blocks: readonly Block[], index: number): Change | nu
 
 const WHOLE = new Set<Block['kind']>(['code', 'table', 'equation', 'columns', 'tabs', 'toc'])
 const blank = (block: Block) => !block.source.slice(block.prefix).trim()
+export const isEmptyLine = (block: Block | undefined) => block?.kind === 'paragraph' && blank(block)
 
 export function joinWithPrevious(blocks: readonly Block[], index: number, atoms: readonly AtomSyntax[] = DEFAULT_ATOMS): Change | null {
   if (index === 0) return null
   const previous = blocks[index - 1], current = blocks[index]
   const end = { block: index - 1, offset: previous.source.length }
+  if (isEmptyLine(current) && isEmptyLine(blocks[index + 1]) && !isEmptyLine(previous)) return { blocks: blocks.filter((_, at) => at !== index), caret: { block: index, offset: 0 } }
   if (previous.kind === 'divider') return replaceRange(blocks, { block: index - 1, offset: 0 }, { block: index, offset: 0 }, '', atoms)
   if (WHOLE.has(current.kind) && !WHOLE.has(previous.kind) && blank(previous)) return { blocks: blocks.filter((_, at) => at !== index - 1), caret: { block: index - 1, offset: 0 } }
   if (WHOLE.has(previous.kind) && !WHOLE.has(current.kind) && blank(current)) return { blocks: blocks.filter((_, at) => at !== index), caret: end }

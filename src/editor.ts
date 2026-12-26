@@ -7,7 +7,7 @@ import { fromMarkdown, toMarkdown, replaceRange, setSource, splitAt, liftPrefix,
 import { History, oneStep, type ChangeKind, type Snapshot } from './history'
 import { BOLD, CODE, HIGHLIGHT, ITALIC, STRIKE, isWritten, markOf, wordEdges, wornAt, editBlock, type Carry } from './rich'
 import { renderBlock, readBlock, offsetIn, pointAt, revealKey, stillShows, atomElement, type Reveal, type Decoration } from './render'
-import { indentBlocks, renumber, toggleCallout, setCallout } from './document'
+import { indentBlocks, isEmptyLine, renumber, toggleCallout, setCallout } from './document'
 import { htmlToMarkdown } from './paste'
 import { cellAt, cellIndex, cellRange, cellSource, editTable, fromTSV, inOneCell, setTableWidths, tableAlignments, tableRows, tableWidths, writeTable, type Cell, type TableAction } from './table'
 import { resizeColumns } from './table-resize'
@@ -1065,6 +1065,7 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
   const clearBlocks = () => {
     if (!selected) return
     selected = null
+    host.removeAttribute('data-blocks-selected')
     for (const element of elements()) element.removeAttribute('data-selected')
   }
   const selectBlocks = (anchor: number, focus = anchor) => {
@@ -1072,7 +1073,12 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     const first = Math.min(selected.anchor, selected.focus), last = Math.max(selected.anchor, selected.focus)
     setSelection({ block: first, offset: 0 }, { block: last, offset: blocks[last].source.length })
     applyReveal()
-    elements().forEach((element, index) => element.toggleAttribute('data-selected', index >= first && index <= last))
+    const filled = blocks.slice(first, last + 1).some(block => !isEmptyLine(block))
+    host.setAttribute('data-blocks-selected', '')
+    elements().forEach((element, index) => {
+      if (index < first || index > last) element.removeAttribute('data-selected')
+      else element.dataset.selected = filled && isEmptyLine(blocks[index]) ? 'gap' : ''
+    })
   }
   const changeBlocks = (action: 'delete' | 'duplicate' | 'up' | 'down', range: BlockSelection) => {
     if (!reordering && (action === 'up' || action === 'down')) return

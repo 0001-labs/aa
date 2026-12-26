@@ -3,9 +3,9 @@ import { OWN, scrollAtEdge } from './span'
 
 const START = 5
 
-type Press = { pointer: number; left: number; top: number; x: number; y: number; words: boolean; drawn: boolean; first: number; last: number }
+type Press = { pointer: number; left: number; top: number; x: number; y: number; words: boolean; drawn: boolean; gaps: readonly boolean[]; first: number; last: number }
 
-export function selectByBox(editor: Editor, root: Element, on: { may(): boolean; moved(): void; keepKeys(): void; placeCaret(x: number, y: number): void }, signal: AbortSignal): void {
+export function selectByBox(editor: Editor, root: Element, on: { may(): boolean; gaps(): readonly boolean[]; moved(): void; keepKeys(): void; placeCaret(x: number, y: number): void }, signal: AbortSignal): void {
   const host = editor.element, document = host.ownerDocument, window = document.defaultView!
   const box = document.createElement('div')
   box.className = 'aa-marquee'
@@ -31,19 +31,20 @@ export function selectByBox(editor: Editor, root: Element, on: { may(): boolean;
     const inside = host.contains(target)
     if (inside ? !event.altKey || !overWords(target) : !beside(target, event.clientX, event.clientY)) return
     const area = host.getBoundingClientRect()
-    press = { pointer: event.pointerId, left: event.clientX - area.left, top: event.clientY - area.top, x: event.clientX, y: event.clientY, words: inside, drawn: false, first: -1, last: -1 }
+    press = { pointer: event.pointerId, left: event.clientX - area.left, top: event.clientY - area.top, x: event.clientX, y: event.clientY, words: inside, drawn: false, gaps: on.gaps(), first: -1, last: -1 }
     host.setAttribute('data-marquee', '')
     event.preventDefault()
   }
 
   const follow = () => {
     if (!press?.drawn) return
+    const { gaps } = press
     const area = host.getBoundingClientRect(), startX = area.left + press.left, startY = area.top + press.top
     const left = Math.min(startX, press.x), right = Math.max(startX, press.x), top = Math.min(startY, press.y), bottom = Math.max(startY, press.y)
     Object.assign(box.style, { left: `${left}px`, top: `${top}px`, width: `${right - left}px`, height: `${bottom - top}px` })
     const rects = Array.from(host.children, block => block.getBoundingClientRect())
     const touched = (rect: DOMRect) => rect.left < right && rect.right > left && rect.top < bottom && rect.bottom > top
-    const chosen = rects.map(touched), first = chosen.indexOf(true), last = chosen.lastIndexOf(true)
+    const chosen = rects.map((rect, index) => !gaps[index] && touched(rect)), first = chosen.indexOf(true), last = chosen.lastIndexOf(true)
     if (first === press.first && last === press.last) return
     press.first = first; press.last = last
     if (first < 0) { editor.dismiss(); return }

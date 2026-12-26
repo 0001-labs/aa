@@ -5,6 +5,7 @@ import { createGrid } from '@0001-labs/drag/grid'
 import { besideChange, parseBlocks, readColumns, serialize, writeColumns, type Block } from './markdown'
 import { holdingAcross, OWN } from './span'
 import { selectByBox } from './marquee'
+import { isEmptyLine } from './document'
 
 export const HOLD = 400
 
@@ -476,7 +477,7 @@ function attachDragging(editor: Editor, options: EditorOptions, root: Element): 
   window.addEventListener('pointercancel', up, { capture: true, signal })
 
 
-  if (options.marquee && host === top) selectByBox(editor, root, { may: movable, moved, keepKeys, placeCaret }, signal)
+  if (options.marquee && host === top) selectByBox(editor, root, { may: movable, gaps: () => parseBlocks(editor.value).map(isEmptyLine), moved, keepKeys, placeCaret }, signal)
 
   const landing = (y: number) => {
     const index = children().findIndex(block => { const rect = block.getBoundingClientRect(); return y < rect.top + rect.height / 2 })

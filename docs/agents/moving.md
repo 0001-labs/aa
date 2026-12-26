@@ -4,7 +4,7 @@
 
 ## Selecting by a box
 
-With `marquee: true` a mouse drag that starts beside the page, on an element that contains the editor, draws a box and selects every whole block it touches (`src/marquee.ts`). Alt starts one over the words, where a plain drag still selects words. The host carries `data-marquee` during the press, so a page with its own marquee can stand back. Any selected block lifts at once and takes the others with it: `gather` in `src/drag.ts` stands the group in one `aa-bundle`, which Drag carries as a single item, and `spill` puts the blocks back before the one change is written.
+With `marquee: true` a mouse drag that starts beside the page, on an element that contains the editor, draws a box and selects every whole block it touches (`src/marquee.ts`). Empty lines at either end are left out, and one between two chosen blocks goes with them unpainted (`data-selected="gap"`). Alt starts one over the words, where a plain drag still selects words. The host carries `data-marquee` during the press, so a page with its own marquee can stand back. Any selected block lifts at once and takes the others with it: `gather` in `src/drag.ts` stands the group in one `aa-bundle`, which Drag carries as a single item, and `spill` puts the blocks back before the one change is written.
 
 ## Reorder settling
 
