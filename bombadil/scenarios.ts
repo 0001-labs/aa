@@ -1,11 +1,15 @@
 import type { ActionTemplate } from "@antithesishq/bombadil/browser";
-import { aa_select, at, at_start_of, compose, drag_block, drag_grip, expect, focus_on, key, paste, pick, place, press, press_on, typed, undoRedoKeys } from "./actions.ts";
+import { aa_select, at, at_start_of, compose, drag_block, drag_grip, drag_in, expect, focus_on, key, paste, pick, place, press, press_menu, press_on, typed, undoRedoKeys } from "./actions.ts";
 
 export type Scenario = { name: string; doc: string; steps: ActionTemplate[]; expect: string };
 
 const lastBlock = "> .aa-block:last-child";
 const diagram = "```diagram\n[Start] @ 0 0\n```";
-const addNote = press_on("aa-diagram-board", '[aria-label="Note (N)"]');
+const wait = "Wait" as ActionTemplate;
+const board = "aa-diagram-board";
+const addNote = [focus_on(board), key("n", false, false, false)];
+const chooseFirst = [focus_on(board), key("Tab", false, false, false), wait];
+const tool = (name: string) => press_on(board, "ds-context[bar] [aria-label='" + name + "']");
 const comesBack = "aa.undoRedoAll(); const p = aa.problems.find(p => p.kind === 'undo_redo'); return !p || p.detail + ' ' + p.value";
 const keysComeBack = "const p = aa.problems.find(p => p.kind === 'undo_keys'); return !p || p.detail + ' ' + p.value";
 const undo = key("z", false, true, false), redo = key("z", true, true, false);
@@ -15,7 +19,6 @@ const picture = (width: number, height: number) => "![P](data:image/svg+xml,%3Cs
 const shownAs = (width: number, height: number) => "aa.check(); const b = document.querySelector('#editor img').getBoundingClientRect(); return b.width === " + width + " && b.height === " + height + " && !aa.problems.length || b.width + 'x' + b.height + ' ' + JSON.stringify(aa.problems)";
 const is = (value: string) => "return editor.value === " + JSON.stringify(value) + " || editor.value";
 
-const wait = "Wait" as ActionTemplate;
 const mentionRows = (rows: string[]) => "const rows = [...document.querySelectorAll('.aa-mentions:popover-open button')].map(row => row.getAttribute('aria-label')); return rows.join() === " + JSON.stringify(rows.join()) + " || rows.join()";
 const noMentions = "return !document.querySelector('.aa-mentions:popover-open') || 'the mention menu is open'";
 
@@ -36,15 +39,27 @@ export const SCENARIOS: Scenario[] = [
   { name: "a dragged block keeps the keys: backspace takes it away", doc: "Alpha\n\nBeta\n\nGamma", steps: [drag_block(0, 2, true), press(8)], expect: is("Beta\n\nGamma") },
   { name: "a dragged block is one step to undo", doc: "Alpha\n\nBeta\n\nGamma", steps: [drag_block(0, 2, true), expect("moved", "return editor.value === 'Beta\\n\\nGamma\\n\\nAlpha' || editor.value"), key("z", false, true, false)], expect: is("Alpha\n\nBeta\n\nGamma") },
   { name: "undo and redo come back: paragraphs", doc: "One\n\nTwo", steps: [at(".aa-block", -1), typed(" more words"), press(13), typed("new line")], expect: comesBack },
-  { name: "undo with a diagram name still open", doc: diagram, steps: [addNote, typed("Draft")], expect: "if (document.activeElement?.shadowRoot?.activeElement?.value !== 'Draft') return 'missing draft'; " + comesBack },
-  { name: "leaving the diagram saves the name", doc: diagram + "\n\nAfter", steps: [addNote, typed("Draft"), at(lastBlock, -1)], expect: "return editor.value.includes('{Draft}') || editor.value" },
+  { name: "undo with a diagram name still open", doc: diagram, steps: [...addNote, typed("Draft")], expect: "if (document.activeElement?.shadowRoot?.activeElement?.value !== 'Draft') return 'missing draft'; " + comesBack },
+  { name: "leaving the diagram saves the name", doc: diagram + "\n\nAfter", steps: [...addNote, typed("Draft"), at(lastBlock, -1)], expect: "return editor.value.includes('{Draft}') || editor.value" },
+  { name: "the plus beside an item adds one joined to it", doc: diagram, steps: [...chooseFirst, press_on(board, ".handle[data-side=right]"), typed("Next"), press(13)], expect: "return editor.value === '```diagram\\n[Start] @ 0 0\\n[Next] @ 6 0\\nStart -> Next\\n```' || editor.value" },
+  { name: "a plus pressed while a name is open keeps the name", doc: diagram, steps: [focus_on(board), key("i", false, false, false), typed("One"), wait, press_on(board, ".handle[data-side=bottom]"), typed("Two"), press(13)], expect: "return editor.value === '```diagram\\n[Start] @ 0 0\\n[One] @ 0 2\\n[Two] @ 0 4\\nOne -> Two\\n```' || editor.value" },
+  { name: "tab while writing adds the next item", doc: diagram, steps: [...chooseFirst, press(13), typed("Begin"), press(9), typed("End"), press(13)], expect: "return editor.value === '```diagram\\n[Begin] @ 0 0\\n[End] @ 6 0\\nBegin -> End\\n```' || editor.value" },
+  { name: "a second item beside the same one stands under the first", doc: diagram, steps: [...chooseFirst, key("ArrowRight", false, true, false), press(27), press(27), key("Tab", false, false, false), key("ArrowRight", false, true, false), press(27)], expect: "return editor.value === '```diagram\\n[Start] @ 0 0\\n[Item] @ 6 0\\n[Item 2] @ 6 2\\nStart -> Item\\nStart -> Item 2\\n```' || editor.value" },
+  { name: "add opens its menu and a group is written row by row", doc: diagram, steps: [focus_on(board), wait, press_on(board, ".foot ds-button"), wait, press_menu(2), typed("Team"), press(13), key("Tab", false, false, false), press(13), typed("Ann"), press(13), typed("Bo"), press(13), press(13)], expect: "return editor.value === '```diagram\\n[Start] @ 0 0\\nTeam @ 0 2\\n- Ann\\n- Bo\\n- Item\\n```' || editor.value" },
+  { name: "the bar colours, copies and deletes what is chosen", doc: diagram, steps: [...chooseFirst, tool("Colour"), wait, press_menu(2), wait, tool("Duplicate"), wait, tool("Delete")], expect: "return editor.value === '```diagram\\n[Start] @ 0 0 light-green\\n```' || editor.value" },
+  { name: "the bar turns an arrow around", doc: "```diagram\n[A] @ 0 0\n[B] @ 6 0\nA -> B\n```", steps: [focus_on(board), key("Tab", true, false, false), wait, tool("Turn around")], expect: "return editor.value === '```diagram\\n[A] @ 0 0\\n[B] @ 6 0\\nB -> A\\n```' || editor.value" },
+  { name: "a plus carried to an item joins it", doc: "```diagram\n[A] @ 0 0\n[B] @ 6 0\n[C] @ 12 0\n```", steps: [...chooseFirst, drag_in(board, ".handle[data-side=bottom]", 240, -20)], expect: "return editor.value === '```diagram\\n[A] @ 0 0\\n[B] @ 6 0\\n[C] @ 12 0\\nA -> C\\n```' || editor.value" },
+  { name: "a plus carried to an empty square adds an item there", doc: diagram, steps: [...chooseFirst, drag_in(board, ".handle[data-side=right]", 60, 60), typed("Far"), press(13)], expect: "return editor.value === '```diagram\\n[Start] @ 0 0\\n[Far] @ 6 3\\nStart -> Far\\n```' || editor.value" },
+  { name: "the menu key opens the actions and a colour is chosen from them", doc: diagram, steps: [...chooseFirst, key("F10", true, false, false), wait, press_menu(1), wait, press(40), press(13), wait], expect: "return editor.value === '```diagram\\n[Start] @ 0 0 light-green\\n```' || editor.value" },
+  { name: "a colour chosen while a name is open keeps the name", doc: diagram, steps: [...chooseFirst, press(13), typed("Named"), tool("Colour"), wait, press_menu(4)], expect: "return editor.value === '```diagram\\n[Named] @ 0 0 pink\\n```' || editor.value" },
+  { name: "a press outside the colours leaves the diagram with its name", doc: diagram + "\n\nAfter", steps: [...chooseFirst, press(13), typed("Named"), tool("Colour"), wait, at(lastBlock, -1), expect("pressed away", "document.querySelector('#editor > .aa-block:last-child').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true })); return true"), wait, at(lastBlock, -1), wait], expect: "return editor.value.includes('[Named]') && !document.querySelector('aa-diagram-board').hasAttribute('data-active') || editor.value + ' ' + document.activeElement.localName" },
   { name: "undo and redo come back: tabs", doc: '<tabs>\n<tab name="A">\nFirst tab\n</tab>\n<tab name="B">\nSecond\n</tab>\n</tabs>', steps: [at("[data-kind=tabs] .aa-block", -1), typed(" more")], expect: comesBack },
   { name: "undo and redo come back: columns", doc: "<columns>\n<column>\nLeft\n</column>\n<column>\nRight\n</column>\n</columns>", steps: [at("[data-kind=columns] .aa-block", -1), typed(" more")], expect: comesBack },
   { name: "undo keys in a column go on through the page and back", doc: COLUMNS, steps: [at(".aa-block", -1), typed(" one"), at(".aa-column:first-child .aa-block", -1), typed(" two"), at(".aa-column:last-child .aa-block", -1), typed(" three"), undoRedoKeys()], expect: keysComeBack },
   { name: "undo keys in a tab go on through the page and back", doc: TABS, steps: [at(".aa-block", -1), typed(" one"), at("[data-kind=tabs] .aa-block", -1), typed(" two"), press_on(".aa-tab[data-tab='1']"), at("[data-kind=tabs] .aa-block", -1), typed(" three"), undoRedoKeys()], expect: keysComeBack },
   { name: "a word typed in a column is one step to undo, and typing goes on where it was", doc: COLUMNS, steps: [at(".aa-column:first-child .aa-block", 2), typed("xy"), undo, expect("undone in one step", "return editor.value === aa.start || editor.value"), redo, typed("z"), undo, typed("w")], expect: "return editor.value === aa.start.replace('Left', 'Lexywft') || editor.value" },
   { name: "undo in the page after undo in a column does not bring the words back", doc: COLUMNS, steps: [at(".aa-block", -1), typed("X"), at(".aa-column:first-child .aa-block", -1), typed("Y"), undo, at(".aa-block", -1), undo], expect: "return editor.value === aa.start || editor.value" },
-  { name: "undo on a diagram's board keeps the keys on the board", doc: diagram + "\n\nAfter", steps: [at("aa-diagram-board", 0), addNote, press(13), undo, "Wait" as ActionTemplate], expect: "return editor.value === aa.start && document.activeElement.localName === 'aa-diagram-board' || document.activeElement.localName + ' ' + editor.value" },
+  { name: "undo on a diagram's board keeps the keys on the board", doc: diagram + "\n\nAfter", steps: [at("aa-diagram-board", 0), ...addNote, press(13), undo, "Wait" as ActionTemplate], expect: "return editor.value === aa.start && document.activeElement.localName === 'aa-diagram-board' || document.activeElement.localName + ' ' + editor.value" },
   { name: "a caption typed in a column is undone and redone", doc: "Page\n\n<columns>\n<column>\n" + picture(200, 100) + "\n</column>\n<column>\nRight\n</column>\n</columns>", steps: [at(".aa-column .aa-caption", -1), typed("x"), undo, expect("caption undone", "return editor.value === aa.start || editor.value"), redo], expect: "return editor.value === aa.start.replace('![P]', '![Px]') || editor.value" },
   { name: "a caption shows only what it keeps", doc: picture(200, 100), steps: [at(".aa-caption", 0), typed("a]b")], expect: "const shown = document.querySelector('#editor .aa-caption').textContent; return shown === 'abP' && editor.value.startsWith('![abP]') || shown + ' ' + editor.value" },
   { name: "an address the caret was in folds when the caret goes into a caption", doc: "See https://example.com now\n\n" + picture(200, 100), steps: [at(".aa-block", 8), at(".aa-caption", -1)], expect: "aa.check(); return !aa.problems.length || JSON.stringify(aa.problems)" },

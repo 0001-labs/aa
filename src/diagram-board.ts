@@ -1,21 +1,20 @@
 import { DIAGRAM_COLORS, diagramFenceWrapped, diagramWraps, layoutDiagram, type Diagram, type DiagramColor, type DiagramGroup } from './diagram-language'
-import { addGroup, addJoin, colorTarget, deleteTarget, freeName, joinKind, moveGroup, referenceOf, renameTarget, resizeGroup, type DiagramTarget } from './diagram-edit'
+import { addGroup, addJoin, addRow, colorTarget, deleteTarget, duplicateGroup, flipJoin, freeName, joinKind, moveGroup, referenceOf, renameTarget, resizeGroup, type DiagramTarget } from './diagram-edit'
 import { createGrid, type GridController, type GridGesture, type GridPoint, type GridPress } from '@0001-labs/drag/grid'
 import styles from './diagram-board.css?inline'
-import boxIcon from '@0001-labs/design-system-1/ds1/x-icon/box.svg?raw'
-import noteIcon from '@0001-labs/design-system-1/ds1/x-icon/note.svg?raw'
-import connectIcon from '@0001-labs/design-system-1/ds1/x-icon/connect.svg?raw'
-import arrowIcon from '@0001-labs/design-system-1/ds1/x-icon/right.svg?raw'
-import deleteIcon from '@0001-labs/design-system-1/ds1/x-icon/delete.svg?raw'
-import wrapIcon from '@0001-labs/design-system-1/ds1/x-icon/column.svg?raw'
+import type { Context } from '@0001-labs/design-system-1/ds1/3-unit/ds-context'
+import { lazy } from './lazy'
 import { word } from './words'
 
 type DrawingElement = HTMLElement & { source?: string; diagram: Diagram; drawn?: () => void; updateComplete: Promise<boolean> }
 
-type Mode = 'choose' | 'line' | 'arrow'
 type Rect = { x: number; y: number; w: number; h: number }
-type State = { block: number; mode: Mode; target: DiagramTarget | null; renaming: DiagramTarget | null; active: boolean; keep: boolean; said: string }
+type Kind = 'box' | 'stack' | 'post-it'
+type Side = 'left' | 'right' | 'bottom'
+type State = { block: number; target: DiagramTarget | null; renaming: DiagramTarget | null; active: boolean; keep: boolean; said: string }
+type Command = { label: string; icon?: string; color?: DiagramColor | null; keys?: string; checked?: boolean; danger?: true; opens?: true; group?: true; run: (from: HTMLElement) => void }
 
+const tools = lazy(() => import('./diagram-tools'))
 const COLOR_NAMES: Record<DiagramColor, string> = { 'light-green': 'Green', 'light-blue': 'Blue', pink: 'Pink', yellow: 'Yellow', orange: 'Orange', red: 'Red', white: 'White' }
 const CHIPS: Record<DiagramColor, string> = {
   'light-green': 'var(--ds-apple-green, #99ff73)',
@@ -29,12 +28,14 @@ const CHIPS: Record<DiagramColor, string> = {
 const KIND_NAMES: Record<DiagramGroup['kind'], string> = { box: 'item', stack: 'group', 'post-it': 'note', month: 'month', grid: 'grid', chart: 'chart' }
 const NEAR_LINE = 0.3
 const SETTLE = 330
-const SIZES = { box: { w: 4, h: 1 }, 'post-it': { w: 8, h: 8 } } as const
-const HELP = 'Tab chooses each item and line. Arrows move what is chosen, Alt and arrows size it, Enter or a click writes in it, L or A joins it to another, I adds an item, N a note, Delete takes it away.'
+const GAP = 2
+const SIZES: Record<Kind, { w: number; h: number }> = { box: { w: 4, h: 1 }, stack: { w: 4, h: 3 }, 'post-it': { w: 8, h: 8 } }
+const SIDES: Record<Side, string> = { left: 'Add an item to the left', right: 'Add an item to the right', bottom: 'Add an item below' }
+const ARROWS: Record<string, Side | undefined> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowDown: 'bottom' }
+const HELP = 'Tab chooses each item and line. Arrows move what is chosen, Alt and arrows size it, Command or Control and arrows add an item joined to it, Enter or a click writes in it, Tab while writing adds the next one. L or A joins it to another, I adds an item, G a group, N a note, Delete takes it away.'
 
 const states = new WeakMap<Element, State>()
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
-const svgMask = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
 const same = (a: DiagramTarget | null, b: DiagramTarget | null) => JSON.stringify(a) === JSON.stringify(b)
 
 let liveRegion: HTMLElement | undefined
@@ -65,11 +66,14 @@ export class AaDiagramBoardElement extends Base {
   #ghost!: HTMLElement
   #lines!: SVGSVGElement
   #rename!: HTMLInputElement
-  #tools!: HTMLElement
-  #colors!: HTMLElement
+  #around!: HTMLElement
+  #foot!: HTMLElement
+  #add!: HTMLElement
+  #bar!: Context
+  #menu!: Context
+  #handles!: { side: Side; element: HTMLElement }[]
   #probe!: HTMLElement
-  #buttons!: { box: HTMLButtonElement; postIt: HTMLButtonElement; line: HTMLButtonElement; arrow: HTMLButtonElement; color: HTMLButtonElement; colors: HTMLButtonElement[]; wrap: HTMLButtonElement; delete: HTMLButtonElement }
-  #state: State = { block: -1, mode: 'choose', target: null, renaming: null, active: false, keep: false, said: '' }
+  #state: State = { block: -1, target: null, renaming: null, active: false, keep: false, said: '' }
   #grid: GridController | null = null
   #carrying = false
   #stop: (() => void)[] = []
@@ -91,13 +95,8 @@ export class AaDiagramBoardElement extends Base {
     style.textContent = styles
     const part = <K extends keyof HTMLElementTagNameMap>(name: K, className: string, hidden = false) => Object.assign(document.createElement(name), { className, hidden })
     this.#probe = part('div', 'probe')
-    this.#tools = part('div', 'tools')
-    this.#tools.setAttribute('role', 'toolbar')
-    this.#tools.setAttribute('aria-label', word('Diagram'))
-    this.#colors = part('div', 'colors', true)
-    this.#colors.setAttribute('role', 'menu')
-    this.#colors.setAttribute('aria-label', word('Colour'))
-    if ('popover' in HTMLElement.prototype) this.#colors.setAttribute('popover', 'manual')
+    this.#foot = part('div', 'foot')
+    this.#around = part('div', 'around', true)
     this.#paper = part('div', 'paper')
     this.#drawing = document.createElement(tag) as DrawingElement
     const layer = part('div', 'layer')
@@ -110,49 +109,122 @@ export class AaDiagramBoardElement extends Base {
     this.#lines.setAttribute('aria-hidden', 'true')
     this.#rename = Object.assign(part('input', 'rename', true), { type: 'text', spellcheck: false })
     this.#rename.setAttribute('aria-label', word('Name'))
-    layer.append(this.#ring, this.#aim, this.#ghost, this.#lines, this.#grip, this.#rename)
+    this.#handles = (Object.keys(SIDES) as Side[]).map(side => ({ side, element: this.#button('plus', SIDES[side], event => { if (!event.detail) this.#grow(side) }) }))
+    for (const { side, element } of this.#handles) { element.classList.add('handle'); element.dataset.side = side; element.hidden = true }
+    layer.append(this.#ring, this.#aim, this.#ghost, this.#lines, this.#around, ...this.#handles.map(handle => handle.element), this.#grip, this.#rename)
     this.#paper.append(document.createElement('slot'), layer)
-    root.append(style, this.#probe, this.#paper, this.#tools, this.#colors)
+    this.#add = this.#button('plus', 'Add', () => this.#openMenu(this.#add, this.#adding()), true)
+    this.#add.setAttribute('aria-haspopup', 'menu')
+    this.#foot.append(this.#add)
+    this.#bar = document.createElement('ds-context')
+    this.#bar.setAttribute('bar', '')
+    this.#bar.setAttribute('aria-label', word('Diagram'))
+    this.#menu = document.createElement('ds-context')
+    root.append(style, this.#probe, this.#paper, this.#foot, this.#bar)
     this.append(this.#drawing)
-
-    const button = (english: string, run: () => void, content: HTMLElement) => {
-      const label = word(english)
-      const node = document.createElement('button')
-      node.type = 'button'; node.title = label; node.setAttribute('aria-label', label)
-      node.append(content)
-      node.addEventListener('click', event => { event.stopPropagation(); run() })
-      return node
-    }
-    const icon = (svg: string) => { const node = part('span', 'icon'); node.style.setProperty('--icon', svgMask(svg)); return node }
-    const gap = () => part('span', 'gap')
-    const chip = (color: DiagramColor | null) => {
-      const node = part('span', 'chip')
-      if (color) node.style.setProperty('--chip', CHIPS[color]); else node.dataset.none = ''
-      return node
-    }
-    this.#buttons = {
-      box: button('Item (I)', () => this.#add('box'), icon(boxIcon)),
-      postIt: button('Note (N)', () => this.#add('post-it'), icon(noteIcon)),
-      line: button('Line (L)', () => this.#lineTool('line'), icon(connectIcon)),
-      arrow: button('Arrow (A)', () => this.#lineTool('arrow'), icon(arrowIcon)),
-      color: button('Colour', () => this.#pickColour(), chip(null)),
-      colors: [null, ...DIAGRAM_COLORS].map(color => {
-        const entry = button(color ? COLOR_NAMES[color] : 'No colour', () => { this.#closeColours(); this.#colour(color) }, chip(color))
-        entry.setAttribute('role', 'menuitemradio')
-        entry.append(Object.assign(document.createElement('span'), { textContent: word(color ? COLOR_NAMES[color] : 'No colour') }))
-        return entry
-      }),
-      wrap: button('Fit the width', () => this.#wrap(), icon(wrapIcon)),
-      delete: button('Delete', () => this.#delete(), icon(deleteIcon)),
-    }
-    const { box, postIt, line, arrow, color, colors } = this.#buttons
-    color.setAttribute('aria-haspopup', 'menu')
-    color.setAttribute('aria-expanded', 'false')
-    const last = gap(); last.classList.add('for-touch'); this.#buttons.delete.classList.add('for-touch')
-    this.#tools.append(box, postIt, gap(), line, arrow, gap(), color, gap(), this.#buttons.wrap, last, this.#buttons.delete)
-    this.#colors.append(...colors)
-    this.#drawTools()
   }
+
+  #button(icon: string, english: string, run: (event: MouseEvent) => void, labelled = false): HTMLElement {
+    const label = word(english)
+    const node = document.createElement('ds-button')
+    const picture = document.createElement('ds-icon')
+    picture.setAttribute('type', icon)
+    picture.setAttribute('aria-hidden', 'true')
+    node.setAttribute('secondary', '')
+    node.append(picture)
+    if (labelled) node.append(label)
+    else { node.setAttribute('aria-label', label); node.title = label }
+    node.addEventListener('click', run)
+    return node
+  }
+
+  #row(command: Command, icons: boolean): HTMLElement {
+    const label = word(command.label)
+    const row = document.createElement('button')
+    row.type = 'button'
+    row.setAttribute('role', command.checked === undefined ? 'menuitem' : 'menuitemradio')
+    if (command.checked !== undefined) row.setAttribute('aria-checked', String(command.checked))
+    if (command.keys) row.setAttribute('aria-keyshortcuts', command.keys)
+    if (command.opens) row.setAttribute('aria-haspopup', 'menu')
+    if (command.danger) row.dataset.danger = ''
+    if (icons || command.opens) row.dataset.keepOpen = ''
+    if (icons) { row.setAttribute('aria-label', label); row.title = label } else row.append(label)
+    const picture = document.createElement('ds-icon')
+    picture.setAttribute('aria-hidden', 'true')
+    if (command.color) {
+      const swatch = document.createElement('ds-swatch')
+      swatch.setAttribute('value', CHIPS[command.color])
+      picture.append(swatch)
+    } else if (command.icon) picture.setAttribute('type', command.icon)
+    if (!icons && command.checked) { const mark = document.createElement('ds-icon'); mark.setAttribute('type', 'check'); mark.setAttribute('aria-hidden', 'true'); mark.className = 'mark'; row.append(mark) }
+    if (command.color || command.icon) row.append(picture)
+    row.addEventListener('click', () => command.run(row))
+    return row
+  }
+
+  #rows(commands: Command[], icons = false): HTMLElement[] {
+    return commands.flatMap(command => {
+      const row = this.#row(command, icons)
+      if (!command.group) return [row]
+      const gap = document.createElement('hr')
+      gap.setAttribute('data-ds-menu-separator', '')
+      return [gap, row]
+    })
+  }
+
+  #openMenu(anchor: HTMLElement | DOMRect, commands: Command[]) {
+    if (!tools.here() || !this.#editable()) return
+    if (this.#menu.open && this.#menu.anchor === anchor) { this.#menu.requestClose('escape'); return }
+    this.#activate()
+    this.#menu.setAttribute('aria-label', word('Diagram'))
+    this.#menu.replaceChildren(...this.#rows(commands))
+    this.#menu.openOver(anchor)
+  }
+
+  #swapMenu(commands: Command[]) {
+    const before = Array.from(this.#menu.children), rows = this.#rows(commands)
+    this.#menu.append(...rows)
+    ;(rows.find(row => row.getAttribute('aria-checked') === 'true') ?? rows[0])?.focus({ preventScroll: true })
+    before.forEach(row => row.remove())
+  }
+
+  #adding(at?: GridPoint): Command[] {
+    const add = (kind: Kind) => () => this.#addGroup(kind, at && this.#spotAt(kind, at))
+    return [
+      { label: 'Item', icon: 'box', keys: 'I', run: add('box') },
+      { label: 'Group', icon: 'lists', keys: 'G', run: add('stack') },
+      { label: 'Note', icon: 'note', keys: 'N', run: add('post-it') },
+      { label: 'Fit the width', icon: 'column', checked: diagramWraps(this.#open), group: true, run: () => this.#wrap() },
+    ]
+  }
+
+  #commands(target: DiagramTarget): Command[] {
+    const remove: Command = { label: 'Delete', icon: 'delete', keys: 'Delete', danger: true, group: true, run: () => this.#delete() }
+    if ('join' in target) {
+      const arrow = !!this.#layout.lines[target.join]?.arrow
+      return [
+        ...(arrow
+          ? [{ label: 'Turn around', icon: 'transfer', run: () => this.#flip() }, { label: 'Make a line', icon: 'connect', keys: 'L', run: () => this.#kind('--') }]
+          : [{ label: 'Make an arrow', icon: 'right', keys: 'A', run: () => this.#kind('->') }]),
+        remove,
+      ]
+    }
+    const group = this.#layout.groups[target.group]
+    if (!group) return []
+    const worn = target.box !== undefined ? group.boxes[target.box]?.color ?? group.color : group.color
+    return [
+      ...(this.#written(group) ? [{ label: 'Colour', icon: 'color', color: worn, opens: true as const, run: (from: HTMLElement) => this.#menu.contains(from) ? this.#swapMenu(this.#colours(worn)) : this.#openMenu(from, this.#colours(worn)) }] : []),
+      ...(group.kind === 'stack' ? [{ label: 'Add to the group', icon: 'plus', run: () => this.#addRow() }] : []),
+      ...(target.box === undefined || group.kind === 'box' ? [{ label: 'Duplicate', icon: 'duplicate', keys: isMac ? 'Meta+D' : 'Control+D', run: () => this.#duplicate() }] : []),
+      remove,
+    ]
+  }
+
+  #colours(worn: DiagramColor | undefined): Command[] {
+    return [undefined, ...DIAGRAM_COLORS].map(color => ({ label: color ? COLOR_NAMES[color] : 'No colour', color, checked: color === worn, run: () => this.#colour(color ?? null) }))
+  }
+
+  #written(group: DiagramGroup): boolean { return group.kind === 'box' || group.kind === 'stack' || group.kind === 'post-it' }
 
   connectedCallback() {
     const host = this.#host()
@@ -168,8 +240,9 @@ export class AaDiagramBoardElement extends Base {
     this.setAttribute('aria-description', word(HELP))
     const index = Array.from(host.children).indexOf(block)
     const before = states.get(host)
-    this.#state = before && before.block === index ? before : { block: index, mode: 'choose', target: null, renaming: null, active: false, keep: false, said: '' }
+    this.#state = before && before.block === index ? before : { block: index, target: null, renaming: null, active: false, keep: false, said: '' }
     states.set(host, this.#state)
+    ;(host.closest('dialog') ?? document.body).append(this.#menu)
     const listen = <K extends keyof HTMLElementEventMap>(target: EventTarget, type: K, handler: (event: HTMLElementEventMap[K]) => void, options?: AddEventListenerOptions) => {
       target.addEventListener(type, handler as EventListener, options)
       this.#stop.push(() => target.removeEventListener(type, handler as EventListener, options))
@@ -177,22 +250,36 @@ export class AaDiagramBoardElement extends Base {
     const grid = this.#grid = createGrid()
     this.#stop.push(
       grid.surface({ element: this.#paper, unit: () => this.#unit(), press: press => this.#press(press) }),
-      grid.source({ element: this.#buttons.box, surface: this.#paper, press: press => this.#placing('box', press) }),
-      grid.source({ element: this.#buttons.postIt, surface: this.#paper, press: press => this.#placing('post-it', press) }),
       () => grid.destroy(),
     )
     listen(this.#paper, 'pointermove', event => this.#hover(event))
     listen(this.#paper, 'pointerleave', () => this.removeAttribute('data-over'))
     listen(this.#paper, 'dblclick', event => this.#doubleClick(event))
-    listen(this.#tools, 'pointerdown', event => { event.preventDefault(); event.stopPropagation(); this.#activate() })
+    listen(this.#paper, 'contextmenu', event => this.#contextMenu(event))
+    for (const part of [this.#foot, this.#bar, this.#menu]) {
+      listen(part, 'pointerdown', event => { event.stopPropagation(); if (part !== this.#menu) this.#activate() })
+      listen(part, 'mousedown', event => event.preventDefault())
+    }
+    for (const { side, element } of this.#handles) {
+      listen(element, 'mousedown', event => event.preventDefault())
+      listen(element, 'pointerenter', () => this.#preview(side))
+      listen(element, 'pointerleave', () => { if (!this.#carrying) this.#ghost.hidden = true })
+    }
+    listen(this.#bar, 'ds-menu-close' as 'close', event => this.#barClose(event))
+    let left = false
+    listen(this.#menu, 'ds-menu-close' as 'close', event => {
+      left = (event as CustomEvent<{ reason: string }>).detail.reason === 'outside'
+      if (left && !this.#rename.hidden) this.#finishRename(true)
+    })
+    listen(this.#menu, 'ds-menu-close-focus' as 'close', event => {
+      event.preventDefault()
+      if (!left && this.isConnected && this.#state.active) (this.#rename.hidden ? this : this.#rename).focus({ preventScroll: true })
+    })
+    listen(this, 'pointerenter', () => this.#ready())
     listen(this, 'keydown', event => this.#key(event))
     listen(this, 'focusin', () => { if (!this.#state.active && this.#editable()) { this.#state.active = true; this.#show(true) } })
     listen(this, 'focusout', event => this.#focusOut(event))
-    listen(this.#rename, 'blur', () => queueMicrotask(() => { if (this.isConnected && !this.#rename.hidden) this.#finishRename(true) }))
-    listen(this.#colors, 'pointerdown', event => { event.preventDefault(); event.stopPropagation() })
-    listen(this.#colors, 'keydown', event => this.#colourKey(event))
-    listen(window, 'scroll', () => this.#closeColours(), { capture: true, passive: true })
-    listen(window, 'resize', () => this.#closeColours())
+    listen(this.#rename, 'blur', () => queueMicrotask(() => { if (this.isConnected && !this.#rename.hidden && !this.#menu.open) this.#finishRename(true) }))
     for (const type of ['keyup', 'keypress', 'beforeinput', 'input', 'paste', 'cut', 'copy', 'compositionstart', 'compositionupdate', 'compositionend', 'click', 'dblclick'] as const) {
       listen(this, type, event => event.stopPropagation())
     }
@@ -214,7 +301,8 @@ export class AaDiagramBoardElement extends Base {
     this.#stop = []
     this.#grid = null
     this.#carrying = false
-    this.#closeColours()
+    this.#closeTools()
+    this.#menu.remove()
   }
 
   #host(): HTMLElement | null { return this.closest('.aa') as HTMLElement | null }
@@ -232,13 +320,12 @@ export class AaDiagramBoardElement extends Base {
   }
 
   #focusOut(event: FocusEvent) {
-    if (this.#state.keep || this.contains(event.relatedTarget as Node | null) || event.relatedTarget === this) return
+    if (this.#state.keep || this.#menu.open || this.contains(event.relatedTarget as Node | null) || event.relatedTarget === this) return
     queueMicrotask(() => {
       if (!this.isConnected || this.#state.keep || this.matches(':focus-within') || this.shadowRoot?.activeElement) return
       this.#grid?.cancel()
       this.#state.active = false
       this.#state.target = null
-      this.#state.mode = 'choose'
       this.#show(false)
     })
   }
@@ -246,11 +333,39 @@ export class AaDiagramBoardElement extends Base {
   #show(active: boolean) {
     this.toggleAttribute('data-active', active)
     this.#drawing?.toggleAttribute('data-editing', active)
-    this.dataset.mode = this.#state.mode
     this.#size(this.#layout)
     this.#drawTools()
     this.#drawChoice()
-    if (!active) this.#closeColours()
+    if (active) this.#ready(); else this.#closeTools()
+  }
+
+  #ready() {
+    if (tools.here()) return
+    void tools.get().then(() => { if (this.isConnected) this.#drawChoice() }, () => {})
+  }
+
+  #closeTools() {
+    if (!tools.here() || !this.#bar) return
+    this.#menu.open = false
+    this.#bar.open = false
+  }
+
+  #barClose(event: Event) {
+    if (!this.#state.active || !this.#state.target) return
+    event.preventDefault()
+    if ((event as CustomEvent<{ reason: string }>).detail.reason !== 'escape') return
+    if (this.#rename.hidden) this.#choose(null); else this.#finishRename(false)
+  }
+
+  #contextMenu(event: MouseEvent) {
+    if (!this.#editable() || !tools.here()) return
+    event.preventDefault()
+    event.stopPropagation()
+    if (this.#grid?.isDragging()) return
+    const at = this.#squaresAt(event), hit = this.#hit(at.x, at.y)
+    this.#activate()
+    this.#choose(hit)
+    this.#openMenu(new DOMRect(event.clientX, event.clientY), hit ? this.#commands(hit) : this.#adding(at))
   }
 
   #size(layout: Diagram) {
@@ -258,69 +373,19 @@ export class AaDiagramBoardElement extends Base {
     this.style.setProperty('--board-rows', String(Math.max(layout.rows + 3, this.#layout.rows + 3, 6)))
   }
 
-  #pickColour() {
-    if (!this.#colors.hidden) { this.#closeColours(); return }
-    this.#colors.hidden = false
-    this.#buttons.color.setAttribute('aria-expanded', 'true')
-    try { if (this.#colors.hasAttribute('popover')) this.#colors.showPopover() } catch {}
-    const tool = this.#buttons.color.getBoundingClientRect(), unit = this.#unit(), height = this.#colors.offsetHeight
-    this.#colors.style.left = `${Math.max(0, Math.min(tool.left, window.innerWidth - this.#colors.offsetWidth))}px`
-    this.#colors.style.top = `${tool.bottom + unit / 2 + height <= window.innerHeight ? tool.bottom + unit / 2 : Math.max(0, tool.top - unit / 2 - height)}px`
-    const current = this.#buttons.colors.find(entry => entry.getAttribute('aria-checked') === 'true') ?? this.#buttons.colors[0]
-    if (this.matches(':focus-visible') || this.shadowRoot?.activeElement === this.#buttons.color) current.focus({ preventScroll: true })
-  }
-
-  #closeColours() {
-    if (!this.#colors || this.#colors.hidden) return
-    this.#colors.hidden = true
-    this.#buttons.color.setAttribute('aria-expanded', 'false')
-    try { if (this.#colors.matches(':popover-open')) this.#colors.hidePopover() } catch {}
-    if (this.shadowRoot?.activeElement && this.#colors.contains(this.shadowRoot.activeElement)) this.focus({ preventScroll: true })
-  }
-
-  #colourKey(event: KeyboardEvent) {
-    const entries = this.#buttons.colors
-    const at = entries.indexOf(this.shadowRoot?.activeElement as HTMLButtonElement)
-    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); this.#closeColours(); return }
-    const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
-    if (!step) return
-    event.preventDefault(); event.stopPropagation()
-    entries[(at + step + entries.length) % entries.length].focus({ preventScroll: true })
-  }
-
   #drawTools() {
     const target = this.#state.target
-    const group = target && 'group' in target ? this.#layout.groups[target.group] : undefined
-    const colourable = !!group && (group.kind === 'box' || group.kind === 'stack' || group.kind === 'post-it')
-    const line = target && 'join' in target ? this.#layout.lines[target.join] : undefined
-    const { line: lineButton, arrow, color, colors } = this.#buttons
-    lineButton.setAttribute('aria-pressed', String(line ? !line.arrow : this.#state.mode === 'line'))
-    arrow.setAttribute('aria-pressed', String(line ? line.arrow : this.#state.mode === 'arrow'))
-    const worn = target && 'group' in target && group ? (target.box !== undefined ? group.boxes[target.box]?.color ?? group.color : group.color) : undefined
-    color.disabled = !colourable
-    if (!colourable) this.#closeColours()
-    const swatch = color.querySelector<HTMLElement>('.chip')!
-    if (worn) { swatch.style.setProperty('--chip', CHIPS[worn]); delete swatch.dataset.none } else { swatch.style.removeProperty('--chip'); swatch.dataset.none = '' }
-    colors.forEach((entry, index) => entry.setAttribute('aria-checked', String(([null, ...DIAGRAM_COLORS][index] ?? undefined) === worn)))
-    this.#buttons.delete.disabled = !target
-    this.#buttons.wrap.setAttribute('aria-pressed', String(diagramWraps(this.#open)))
+    this.#bar.replaceChildren(...(target ? this.#rows(this.#commands(target), true) : []))
   }
 
-  #lineTool(mode: 'line' | 'arrow') {
+  #kind(op: '--' | '->') {
     const target = this.#state.target
-    if (target && 'join' in target) {
-      this.#commit(joinKind(this.#source, this.#layout, target, mode === 'arrow' ? '->' : '--'), { target }, word(mode === 'arrow' ? 'Made an arrow' : 'Made a line'))
-      return
-    }
-    this.#setMode(this.#state.mode === mode ? 'choose' : mode)
+    if (target && 'join' in target) this.#commit(joinKind(this.#source, this.#layout, target, op), { target }, word(op === '->' ? 'Made an arrow' : 'Made a line'))
   }
 
-  #setMode(mode: Mode) {
-    this.#state.mode = mode
-    this.dataset.mode = mode
-    this.#ghost.hidden = true
-    this.#drawTools()
-    if (this.shadowRoot?.activeElement !== this.#rename) this.focus({ preventScroll: true })
+  #flip() {
+    const target = this.#state.target
+    if (target && 'join' in target) this.#commit(flipJoin(this.#source, this.#layout, target), { target }, word('Turned around'))
   }
 
   #rectOf(target: DiagramTarget, layout = this.#layout): Rect | null {
@@ -381,10 +446,37 @@ export class AaDiagramBoardElement extends Base {
     const sizable = !!group && (group.kind === 'box' || group.kind === 'stack' || group.kind === 'post-it')
     this.#place(this.#grip, sizable ? rect : null)
     this.#grip.toggleAttribute('data-corner', group?.kind === 'post-it')
+    this.#drawAround(target, layout)
     if (this.#carrying) return
     this.#lines.replaceChildren()
     const join = target && 'join' in target ? layout.lines[target.join] : undefined
     if (join) this.#lines.append(this.#path(join.segments.map((s, i) => `${i ? '' : `M${s.x1},${s.y1} `}L${s.x2},${s.y2}`).join(' ')))
+  }
+
+  #drawAround(target: DiagramTarget | null, layout: Diagram) {
+    const held = this.#carrying || ['data-moving', 'data-sizing'].some(name => this.hasAttribute(name))
+    const bounds = target && !held ? this.#boundsOf(target, layout) : null
+    const rect = bounds && target && 'group' in target && referenceOf(layout, target) ? this.#rectOf(target, layout) : null
+    this.#place(this.#around, bounds)
+    for (const { side, element } of this.#handles) {
+      this.#place(element, rect && this.#spotBeside(rect, side) && !(side === 'left' && this.#crossed(rect.x - 1, rect.y + rect.h / 2, layout)) ? rect : null)
+    }
+    if (!tools.here()) return
+    this.#bar.open = !!bounds
+    if (bounds) { this.#bar.openOver(this.#around); this.#bar.place() }
+  }
+
+  #crossed(x: number, y: number, layout: Diagram): boolean {
+    return layout.lines.some(line => line.segments.some(s => Math.min(s.x1, s.x2) <= x && Math.max(s.x1, s.x2) >= x && Math.abs(s.y1 - y) < 1 && Math.abs(s.y2 - y) < 1))
+  }
+
+  #boundsOf(target: DiagramTarget, layout: Diagram): Rect | null {
+    if (!('join' in target)) return this.#rectOf({ group: target.group }, layout)
+    const segments = layout.lines[target.join]?.segments ?? []
+    if (!segments.length) return null
+    const xs = segments.flatMap(s => [s.x1, s.x2]), ys = segments.flatMap(s => [s.y1, s.y2])
+    const x = Math.min(...xs), y = Math.min(...ys)
+    return { x, y: Math.floor(y), w: Math.max(...xs) - x, h: Math.ceil(Math.max(...ys)) - Math.floor(y) }
   }
 
   #place(element: HTMLElement, rect: Rect | null) {
@@ -417,8 +509,15 @@ export class AaDiagramBoardElement extends Base {
     return `${this.#nameOf(target) ?? word('Unnamed')}, ${word(target.box !== undefined ? 'item' : KIND_NAMES[group.kind])}`
   }
 
-  #commit(source: string, next: Partial<Pick<State, 'target' | 'renaming' | 'mode'>> = {}, said = '', open = this.#open) {
-    if (source === this.#source && open === this.#open) { Object.assign(this.#state, next); this.#drawTools(); this.#drawChoice(); return }
+  #commit(source: string, change: Partial<Pick<State, 'target' | 'renaming'>> = {}, said = '', open = this.#open) {
+    const next = { renaming: null, ...change }
+    if (source === this.#source && open === this.#open) {
+      Object.assign(this.#state, next)
+      if (!this.#rename.hidden) { this.#rename.hidden = true; this.focus({ preventScroll: true }) }
+      this.#drawTools()
+      this.#drawChoice()
+      return
+    }
     Object.assign(this.#state, next, { active: true, keep: true, said })
     const block = `${open}\n${source}${source ? '\n' : ''}${this.#close}`
     this.dispatchEvent(new CustomEvent('aa-atom-change', { bubbles: true, composed: true, detail: { source: block } }))
@@ -435,17 +534,16 @@ export class AaDiagramBoardElement extends Base {
     event.preventDefault()
     event.stopPropagation()
     this.#activate()
+    const chosen = this.#state.target
+    const path = event.composedPath()
+    const handle = this.#handles.find(each => path.includes(each.element))
+    if (handle && chosen) return { ...this.#joining(chosen, '->'), onClick: () => this.#grow(handle.side) }
     if (!this.#rename.hidden) {
       this.#finishRename(true)
       if (!this.isConnected) return null
     }
-    const chosen = this.#state.target
     if (pressed?.closest('.grip') && chosen && 'group' in chosen) return this.#sizing(chosen.group)
     const hit = this.#hit(point.x, point.y)
-    if (this.#state.mode !== 'choose') {
-      if (hit && !('join' in hit) && referenceOf(this.#layout, hit)) return this.#joining(hit, this.#state.mode)
-      this.#setMode('choose')
-    }
     this.#choose(hit)
     if (!hit || !('group' in hit)) return null
     return { ...this.#moving(hit), onClick: () => this.#startRename(hit) }
@@ -460,7 +558,7 @@ export class AaDiagramBoardElement extends Base {
       this.#drawChoice()
     }
     return {
-      onStart: () => this.setAttribute(attribute, ''),
+      onStart: () => { this.setAttribute(attribute, ''); this.#drawChoice() },
       onMove: drag => {
         const next = write(drag)
         if (next === working) return
@@ -515,6 +613,7 @@ export class AaDiagramBoardElement extends Base {
     return {
       onStart: () => {
         this.setAttribute('data-moving', '')
+        this.#drawChoice()
         drawing.drawn = find
         find()
       },
@@ -606,7 +705,7 @@ export class AaDiagramBoardElement extends Base {
     }
   }
 
-  #joining(from: DiagramTarget, mode: 'line' | 'arrow'): GridGesture {
+  #joining(from: DiagramTarget, op: '--' | '->'): GridGesture {
     const rect = this.#rectOf(from)!
     const start = { x: rect.x + rect.w / 2, y: rect.y + Math.min(rect.h, 1) / 2 }
     const name = referenceOf(this.#layout, from)!
@@ -619,23 +718,30 @@ export class AaDiagramBoardElement extends Base {
       this.#carrying = false
       this.removeAttribute('data-joining')
       this.#aim.hidden = true
+      this.#ghost.hidden = true
       this.#drawChoice()
     }
     return {
-      onStart: () => { this.#carrying = true; this.setAttribute('data-joining', '') },
-      onMove: ({ point }) => {
+      onStart: () => { this.#carrying = true; this.setAttribute('data-joining', ''); this.#drawChoice() },
+      onMove: ({ point, inside, input }) => {
         this.#lines.replaceChildren(this.#path(`M${start.x},${start.y} L${point.x},${point.y}`))
         const to = over(point)
         this.#place(this.#aim, to && this.#rectOf(to))
+        this.#place(this.#ghost, !to && inside && input !== 'keyboard' && !this.#hit(point.x, point.y) ? { ...this.#spotAt('box', point), ...SIZES.box } : null)
       },
-      onDrop: ({ point }) => {
+      onDrop: ({ point, inside, input }) => {
         clear()
         const to = over(point)
-        if (!to) { this.#setMode('choose'); return }
-        const end = referenceOf(this.#layout, to)!
-        const source = addJoin(this.#source, name, end, mode === 'arrow' ? '->' : '--')
-        const join = layoutDiagram(source).joins.length - 1
-        this.#commit(source, { target: join >= 0 ? { join } : from, mode: 'choose' }, word('Joined {name} to {end}', { name, end }))
+        if (!to) {
+          if (inside && input !== 'keyboard' && !this.#hit(point.x, point.y)) this.#addJoined(from, this.#spotAt('box', point), op)
+          return
+        }
+        const { source, layout } = this.#latest()
+        const start = referenceOf(layout, from), end = referenceOf(layout, to)
+        if (!start || !end) return
+        const next = addJoin(source, start, end, op)
+        const join = layoutDiagram(next).joins.length - 1
+        this.#commit(next, { target: join >= 0 ? { join } : from }, word('Joined {name} to {end}', { name: start, end }))
       },
       onCancel: clear,
       onClick: () => this.#choose(from),
@@ -653,45 +759,115 @@ export class AaDiagramBoardElement extends Base {
     return { x: rect.x + rect.w / 2, y: rect.y + Math.min(rect.h, 1) / 2 }
   }
 
-  #placing(kind: 'box' | 'post-it', { event }: GridPress): GridGesture | null {
-    if (!this.#editable()) return null
-    event.preventDefault()
-    const done = () => { this.#carrying = false; this.#ghost.hidden = true }
-    return {
-      onStart: () => { this.#activate(); this.#carrying = true },
-      onMove: ({ point, inside }) => this.#place(this.#ghost, inside ? { ...this.#spotAt(kind, point), ...SIZES[kind] } : null),
-      onDrop: ({ point, inside }) => { done(); if (inside) this.#add(kind, this.#spotAt(kind, point)) },
-      onCancel: done,
-    }
-  }
-
-  #spotAt(kind: 'box' | 'post-it', point: GridPoint): GridPoint {
+  #spotAt(kind: Kind, point: GridPoint): GridPoint {
     const { w, h } = SIZES[kind]
     const x = Math.max(0, Math.round(point.x - w / 2))
     return { x: kind === 'post-it' ? Math.round(x / 4) * 4 : x, y: Math.max(0, kind === 'post-it' ? Math.round(point.y - h / 2) : Math.floor(point.y)) }
   }
 
-  #freeSpot(kind: 'box' | 'post-it'): GridPoint {
+  #free(kind: Kind, { x, y }: GridPoint): boolean {
     const { w, h } = SIZES[kind]
-    const free = (x: number, y: number) => this.#layout.groups.every(group => x + w <= group.x || x >= group.x + group.w || y + h <= group.y || y >= group.y + group.h)
-    const chosen = this.#state.target && 'group' in this.#state.target ? this.#layout.groups[this.#state.target.group] : undefined
-    if (chosen) {
-      const x = kind === 'post-it' ? Math.ceil((chosen.x + chosen.w + 2) / 4) * 4 : chosen.x + chosen.w + 2
-      if (free(x, chosen.y)) return { x, y: chosen.y }
-    }
-    let y = this.#layout.rows ? this.#layout.rows + 1 : 0
-    while (!free(0, y)) y++
-    return { x: 0, y }
+    return this.#clear({ x, y, w, h })
   }
 
-  #add(kind: 'box' | 'post-it', at = this.#freeSpot(kind)) {
+  #clear({ x, y, w, h }: Rect): boolean {
+    return this.#layout.groups.every(group => x + w <= group.x || x >= group.x + group.w || y + h <= group.y || y >= group.y + group.h)
+  }
+
+  #spotBeside(rect: Rect, side: Side): GridPoint | null {
+    const { w, h } = SIZES.box
+    const spot = side === 'bottom' ? { x: rect.x, y: rect.y + rect.h + h } : { x: side === 'right' ? rect.x + rect.w + GAP : rect.x - GAP - w, y: rect.y }
+    if (spot.x < 0) return null
+    while (!this.#free('box', spot)) if (side === 'bottom') spot.x += w + GAP; else spot.y += h + 1
+    return spot
+  }
+
+  #spotBelow(group: Rect): GridPoint {
+    const spot = { x: group.x, y: group.y + group.h + 1 }
+    while (!this.#clear({ ...spot, w: group.w, h: group.h })) spot.y++
+    return spot
+  }
+
+  #freeSpot(kind: Kind): GridPoint {
+    const chosen = this.#state.target && 'group' in this.#state.target ? this.#layout.groups[this.#state.target.group] : undefined
+    if (chosen) {
+      const edge = chosen.x + chosen.w + GAP
+      const beside = { x: kind === 'post-it' ? Math.ceil(edge / 4) * 4 : edge, y: chosen.y }
+      if (this.#free(kind, beside)) return beside
+    }
+    const spot = { x: 0, y: this.#layout.rows ? this.#layout.rows + 1 : 0 }
+    while (!this.#free(kind, spot)) spot.y++
+    return spot
+  }
+
+  #latest(): { source: string; layout: Diagram } {
+    const target = this.#state.renaming, name = this.#rename.value.trim()
+    if (this.#rename.hidden || !target || !name || name === this.#nameOf(target)) return { source: this.#source, layout: this.#layout }
+    const source = renameTarget(this.#source, this.#layout, target, name)
+    return { source, layout: layoutDiagram(source) }
+  }
+
+  #named(source: string, name: string): DiagramTarget | null {
+    const group = layoutDiagram(source).groups.findIndex(each => (each.kind === 'box' ? each.boxes[0]?.text : each.name) === name)
+    return group >= 0 ? { group } : null
+  }
+
+  #addGroup(kind: Kind, at = this.#freeSpot(kind)) {
     if (!this.#editable()) return
     this.#activate()
-    const name = freeName(this.#layout, word(kind === 'box' ? 'Item' : 'Note'))
-    const source = addGroup(this.#source, this.#layout, kind, name, at.x, at.y)
-    const index = layoutDiagram(source).groups.findIndex(group => (group.kind === 'box' ? group.boxes[0]?.text : group.name) === name)
-    const target = index >= 0 ? { group: index } : null
-    this.#commit(source, { target, renaming: target, mode: 'choose' }, word('Added {name}', { name }))
+    const { source, layout } = this.#latest()
+    const name = freeName(layout, word(kind === 'box' ? 'Item' : kind === 'stack' ? 'Group' : 'Note'))
+    const next = addGroup(source, layout, kind, name, at.x, at.y, kind === 'stack' ? [freeName(layout, word('Item'))] : [])
+    const target = this.#named(next, name)
+    this.#commit(next, { target, renaming: target }, word('Added {name}', { name }))
+  }
+
+  #addJoined(from: DiagramTarget, at: GridPoint, op: '--' | '->' = '->') {
+    if (!this.#editable()) return
+    const { source, layout } = this.#latest()
+    const start = referenceOf(layout, from)
+    if (!start) return
+    const name = freeName(layout, word('Item'))
+    const next = addJoin(addGroup(source, layout, 'box', name, at.x, at.y), start, name, op)
+    const target = this.#named(next, name)
+    this.#commit(next, { target, renaming: target }, word('Added {name}', { name }))
+  }
+
+  #grow(side: Side) {
+    const target = this.#state.target
+    const rect = target && this.#rectOf(target)
+    const spot = rect && this.#spotBeside(rect, side)
+    if (target && spot) this.#addJoined(target, spot)
+  }
+
+  #preview(side: Side) {
+    const target = this.#state.target
+    const rect = target && this.#rectOf(target)
+    const spot = rect && this.#spotBeside(rect, side)
+    if (!this.#carrying) this.#place(this.#ghost, spot ? { ...spot, ...SIZES.box } : null)
+  }
+
+  #addRow() {
+    const target = this.#state.target
+    if (!target || !('group' in target) || this.#layout.groups[target.group]?.kind !== 'stack') return
+    const { source, layout } = this.#latest()
+    const name = freeName(layout, word('Item'))
+    const box = target.box === undefined ? layout.groups[target.group].boxes.length : target.box + 1
+    const next = { group: target.group, box }
+    this.#commit(addRow(source, layout, target.group, box, name), { target: next, renaming: next }, word('Added {name}', { name }))
+  }
+
+  #duplicate() {
+    const target = this.#state.target
+    if (!target || !('group' in target)) return
+    const { source, layout } = this.#latest()
+    const group = layout.groups[target.group]
+    if (!group) return
+    const said = this.#written(group) ? (group.kind === 'box' ? group.boxes[0]?.text : group.name) ?? '' : undefined
+    const name = said === undefined ? undefined : freeName(layout, said.replace(/ \d+$/, ''))
+    const below = this.#spotBelow(group)
+    const next = duplicateGroup(source, layout, target.group, below.x, below.y, name)
+    this.#commit(next, { target: { group: target.group + 1 } }, word('Added {name}', { name: name ?? word(KIND_NAMES[group.kind]) }))
   }
 
   #squaresAt(event: MouseEvent): GridPoint {
@@ -707,12 +883,12 @@ export class AaDiagramBoardElement extends Base {
   }
 
   #doubleClick(event: MouseEvent) {
-    if (!this.#editable() || this.#state.mode !== 'choose') return
+    if (!this.#editable()) return
     event.preventDefault()
     const at = this.#squaresAt(event)
     const hit = this.#hit(at.x, at.y)
     if (hit && !('join' in hit)) { this.#startRename(hit); return }
-    if (!hit) this.#add('box', { x: Math.floor(at.x), y: Math.floor(at.y) })
+    if (!hit) this.#addGroup('box', { x: Math.floor(at.x), y: Math.floor(at.y) })
   }
 
   #nameOf(target: DiagramTarget): string | undefined {
@@ -764,12 +940,13 @@ export class AaDiagramBoardElement extends Base {
 
   #colour(color: DiagramColor | null) {
     const target = this.#state.target
-    if (target) this.#commit(colorTarget(this.#source, this.#layout, target, color), { target }, word(color ? COLOR_NAMES[color] : 'No colour'))
+    const { source, layout } = this.#latest()
+    if (target) this.#commit(colorTarget(source, layout, target, color), { target }, word(color ? COLOR_NAMES[color] : 'No colour'))
   }
 
   #wrap() {
     const wraps = !diagramWraps(this.#open)
-    this.#commit(this.#source, {}, word(wraps ? 'Fits the width' : 'Keeps its layout'), diagramFenceWrapped(this.#open, wraps))
+    this.#commit(this.#latest().source, {}, word(wraps ? 'Fits the width' : 'Keeps its layout'), diagramFenceWrapped(this.#open, wraps))
   }
 
   #delete() {
@@ -781,7 +958,9 @@ export class AaDiagramBoardElement extends Base {
     const from = event.composedPath()[0]
     if (from === this.#rename) {
       event.stopPropagation()
-      if (event.key === 'Enter') { event.preventDefault(); this.#finishRename(true) }
+      if (event.isComposing) return
+      if (event.key === 'Enter') { event.preventDefault(); if (this.#continuesGroup()) this.#addRow(); else this.#finishRename(true) }
+      else if (event.key === 'Tab' && !event.shiftKey) { event.preventDefault(); this.#grow('right') }
       else if (event.key === 'Escape') { event.preventDefault(); this.#finishRename(false) }
       return
     }
@@ -794,8 +973,7 @@ export class AaDiagramBoardElement extends Base {
     const key = event.key.toLowerCase()
     if (event.key === 'Escape') {
       event.preventDefault()
-      if (this.#state.mode !== 'choose') this.#setMode('choose')
-      else if (target) this.#choose(null)
+      if (target) this.#choose(null)
       else this.#leave(true)
       return
     }
@@ -810,6 +988,14 @@ export class AaDiagramBoardElement extends Base {
     }
     if ((event.key === 'Backspace' || event.key === 'Delete') && target) { event.preventDefault(); this.#delete(); return }
     if ((event.key === 'Enter' || event.key === 'F2') && target && !('join' in target)) { event.preventDefault(); this.#startRename(target); return }
+    if (mod && target && 'group' in target && ARROWS[event.key]) { event.preventDefault(); this.#grow(ARROWS[event.key]!); return }
+    if (mod && key === 'd' && target && 'group' in target) { event.preventDefault(); this.#duplicate(); return }
+    if ((event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) && tools.here()) {
+      event.preventDefault()
+      const from = target ? this.#around : this.#add
+      this.#openMenu(from.getBoundingClientRect(), target ? this.#commands(target) : this.#adding())
+      return
+    }
     const step = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number] | undefined>)[event.key]
     if (step && !mod) {
       event.preventDefault()
@@ -825,15 +1011,20 @@ export class AaDiagramBoardElement extends Base {
       return
     }
     if (mod || event.altKey) return
-    if (key === 'i' || key === 'n') { event.preventDefault(); this.#add(key === 'i' ? 'box' : 'post-it'); return }
-    if (key === 'l' || key === 'a') {
+    const kind = ({ i: 'box', g: 'stack', n: 'post-it' } as Record<string, Kind | undefined>)[key]
+    if (kind) { event.preventDefault(); this.#addGroup(kind); return }
+    if ((key === 'l' || key === 'a') && target) {
       event.preventDefault()
-      const mode = key === 'l' ? 'line' : 'arrow'
-      if (target && !('join' in target) && referenceOf(this.#layout, target) && this.#grid) this.#grid.keyboard({ surface: this.#paper, from: this.#middleOf(target), gesture: this.#joining(target, mode) })
-      else this.#lineTool(mode)
-      return
+      const op = key === 'l' ? '--' : '->'
+      if ('join' in target) this.#kind(op)
+      else if (referenceOf(this.#layout, target)) this.#grid?.keyboard({ surface: this.#paper, from: this.#middleOf(target), gesture: this.#joining(target, op) })
     }
-    if (key === 'v') { event.preventDefault(); this.#setMode('choose') }
+  }
+
+  #continuesGroup(): boolean {
+    const target = this.#state.renaming, name = this.#rename.value.trim()
+    if (!target || !('group' in target) || target.box === undefined || !name || name === this.#nameOf(target)) return false
+    return this.#layout.groups[target.group]?.kind === 'stack'
   }
 }
 

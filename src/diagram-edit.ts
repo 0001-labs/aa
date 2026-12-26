@@ -51,6 +51,11 @@ function pairsOf(raw: string): Pair[] {
   return pairs
 }
 
+function joins(pair: Pair, join: { from: string; to: string }): boolean {
+  const from = key(pair.from), to = key(pair.to)
+  return (from === key(join.from) && to === key(join.to)) || (from === key(join.to) && to === key(join.from))
+}
+
 function writePairs(pairs: Pair[]): string[] {
   const out: string[] = []
   let chain = ''
@@ -127,12 +132,32 @@ export function resizeGroup(source: string, diagram: Diagram, index: number, w: 
   return all.join('\n')
 }
 
-export function addGroup(source: string, diagram: Diagram, kind: 'box' | 'post-it', name: string, x: number, y: number): string {
+export function addGroup(source: string, diagram: Diagram, kind: 'box' | 'stack' | 'post-it', name: string, x: number, y: number, rows: string[] = []): string {
   const all = source.trim() ? lines(source) : []
-  const line = kind === 'post-it' ? `{${name}} @ ${x} ${y} w8` : `[${name}] @ ${x} ${y}`
+  const line = kind === 'post-it' ? `{${name}} @ ${x} ${y} w8` : kind === 'stack' ? `${name} @ ${x} ${y}` : `[${name}] @ ${x} ${y}`
   const after = Math.max(0, ...diagram.groups.map(group => group.end))
   const at = after || (all.length && /^#{1,4}[ \t]/.test(all[0].trim()) ? 1 : 0)
-  all.splice(at, 0, line)
+  all.splice(at, 0, line, ...rows.map(row => `- ${row}`))
+  return all.join('\n')
+}
+
+export function addRow(source: string, diagram: Diagram, index: number, at: number, name: string): string {
+  const group = diagram.groups[index]
+  if (!group || group.kind !== 'stack') return source
+  const all = lines(source)
+  const before = group.boxes[Math.min(at, group.boxes.length) - 1]
+  const like = before ?? group.boxes[0]
+  const lead = like ? BOX_LINE.exec(all[like.line - 1])?.[1] ?? '- ' : '- '
+  all.splice(before ? before.line : group.line, 0, `${lead}${name}`)
+  return all.join('\n')
+}
+
+export function duplicateGroup(source: string, diagram: Diagram, index: number, x: number, y: number, name?: string): string {
+  const group = diagram.groups[index]
+  if (!group) return source
+  const all = lines(source)
+  const [head, ...rest] = all.slice(group.line - 1, group.end)
+  all.splice(group.end, 0, header(head, group, { name, x, y }), ...rest)
   return all.join('\n')
 }
 
@@ -147,9 +172,21 @@ export function joinKind(source: string, diagram: Diagram, target: DiagramTarget
   if (!join) return source
   const all = lines(source)
   const pairs = pairsOf(all[join.line - 1])
-  const at = pairs.findIndex(pair => (key(pair.from) === key(join.from) && key(pair.to) === key(join.to)) || (key(pair.from) === key(join.to) && key(pair.to) === key(join.from)))
+  const at = pairs.findIndex(pair => joins(pair, join))
   if (at < 0 || (op === '--') === (pairs[at].op === '--')) return source
   pairs[at] = { ...pairs[at], op }
+  all.splice(join.line - 1, 1, ...writePairs(pairs))
+  return all.join('\n')
+}
+
+export function flipJoin(source: string, diagram: Diagram, target: DiagramTarget): string {
+  const join = 'join' in target ? diagram.joins[target.join] : undefined
+  if (!join) return source
+  const all = lines(source)
+  const pairs = pairsOf(all[join.line - 1])
+  const at = pairs.findIndex(pair => joins(pair, join))
+  if (at < 0) return source
+  pairs[at] = { from: pairs[at].to, op: pairs[at].op, to: pairs[at].from }
   all.splice(join.line - 1, 1, ...writePairs(pairs))
   return all.join('\n')
 }
@@ -208,7 +245,7 @@ export function deleteTarget(source: string, diagram: Diagram, target: DiagramTa
     if (!join) return source
     const raw = all[join.line - 1]
     const pairs = pairsOf(raw)
-    const at = pairs.findIndex(pair => (key(pair.from) === key(join.from) && key(pair.to) === key(join.to)) || (key(pair.from) === key(join.to) && key(pair.to) === key(join.from)))
+    const at = pairs.findIndex(pair => joins(pair, join))
     if (at < 0) return source
     all.splice(join.line - 1, 1, ...writePairs(pairs.filter((_, index) => index !== at)))
     return all.join('\n')

@@ -151,6 +151,24 @@ export const drag_grip = registerCustomAction("drag_grip", async (document: Docu
   await pause(300);
 });
 
+export const press_menu = registerCustomAction("press_menu", async (document: Document, window: Window, at: number) => {
+  const row = document.querySelectorAll<HTMLElement>("ds-context[open] > button")[at - 1];
+  if (!row) { ((window as unknown as { aaLog?: string[] }).aaLog ??= []).push("no menu row " + at); return; }
+  row.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, composed: true }));
+  row.click();
+});
+
+export const drag_in = registerCustomAction("drag_in", async (document: Document, window: Window, selector: string, inside: string, across: number, down: number) => {
+  const from = document.querySelector<HTMLElement>("#editor " + selector)?.shadowRoot?.querySelector<HTMLElement>(inside);
+  if (!from) { ((window as unknown as { aaLog?: string[] }).aaLog ??= []).push("nothing matches " + inside); return; }
+  const box = from.getBoundingClientRect(), pause = (ms: number) => new Promise(done => window.setTimeout(done, ms));
+  const fire = (type: string, part: number) => from.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, pointerId: 7, isPrimary: true, pointerType: "mouse", clientX: box.left + box.width / 2 + across * part, clientY: box.top + box.height / 2 + down * part, button: 0, buttons: type === "pointerup" ? 0 : 1 }));
+  fire("pointerdown", 0);
+  for (let step = 1; step <= 5; step++) { fire("pointermove", step / 5); await pause(10); }
+  fire("pointerup", 1);
+  await pause(400);
+});
+
 export const scroll_by = registerCustomAction("scroll_by", async (_document: Document, window: Window, distance: number) => { window.scrollBy(0, distance); });
 
 export const span = registerCustomAction("span", async (document: Document, window: Window, from: number, to: number) => {

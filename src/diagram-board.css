@@ -4,12 +4,6 @@
   --board-ring: var(--ds-focus-ring, #594dff);
   --board-radius: var(--aa-diagram-radius, 4px);
   --board-rule: light-dark(rgb(30 30 30 / 0.1), rgb(255 255 255 / 0.1));
-  --board-fill: light-dark(rgb(30 30 30 / 0.06), rgb(255 255 255 / 0.08));
-  --board-ink: var(--ds-text-color, light-dark(#1e1e1e, #ffffff));
-  --board-hover: light-dark(rgb(30 30 30 / 0.12), rgb(255 255 255 / 0.16));
-  --board-paper: light-dark(var(--ds-white, #fff), var(--ds-slate, #1e1e1e));
-  --board-text: var(--ds-text-color, light-dark(#1e1e1e, #fff));
-  --board-rule-strong: light-dark(rgb(30 30 30 / 0.2), rgb(255 255 255 / 0.2));
   position: relative;
   display: block;
   outline: none;
@@ -62,8 +56,6 @@
 
 :host([data-editable]) .paper { cursor: default; }
 :host([data-editable][data-over]) .paper { cursor: grab; }
-:host([data-mode="line"]) .paper,
-:host([data-mode="arrow"]) .paper,
 :host([data-joining]) .paper { cursor: crosshair; }
 :host([data-moving]),
 :host([data-moving]) .paper { cursor: grabbing; }
@@ -172,127 +164,64 @@
 .rename[hidden] { display: none; }
 
 :host([data-editable]:not([data-active])) .paper { padding-bottom: var(--board-unit); }
-.tools {
-  position: relative;
-  display: flex;
-  gap: 1px;
-  width: max-content;
-  max-width: 100%;
-  height: calc(var(--board-unit) - 1px);
-  margin-top: calc(1px - var(--board-unit));
-  overflow-x: auto;
-  scrollbar-width: none;
-  clip-path: inset(0 round var(--ds-radius, calc(4px * var(--board-sf))));
+
+:not(:defined) { visibility: hidden; }
+
+.around {
+  position: absolute;
+  left: calc(var(--x) * var(--board-unit));
+  top: calc((var(--y) + 0.26) * var(--board-unit));
+  width: calc(var(--w) * var(--board-unit));
+  height: calc((var(--h) + 0.74) * var(--board-unit));
 }
 
-.tools { margin-inline: auto; }
+.handle {
+  position: absolute;
+  left: calc(var(--at-x) * var(--board-unit));
+  top: calc(var(--at-y) * var(--board-unit));
+  translate: calc((var(--board-unit) - 100%) / 2) calc((var(--board-unit) - 100%) / 2);
+  pointer-events: auto;
+  touch-action: none;
+}
 
-.tools button { flex: 0 0 auto; }
+.handle[data-side="left"] { --at-x: calc(var(--x) - 1.5); --at-y: calc(var(--y) + (var(--h) - 1) / 2); }
+.handle[data-side="right"] { --at-x: calc(var(--x) + var(--w) + 0.5); --at-y: calc(var(--y) + (var(--h) - 1) / 2); }
+.handle[data-side="bottom"] { --at-x: calc(var(--x) + (var(--w) - 1) / 2); --at-y: calc(var(--y) + var(--h)); }
 
-:host(:not([data-editable])) .tools { display: none; }
+.around[hidden],
+.handle[hidden] { display: none; }
 
-.tools {
+.foot {
+  position: sticky;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  bottom: calc(var(--board-unit) / 2);
+  width: max-content;
+  height: var(--board-unit);
+  margin: calc(-1 * var(--board-unit)) auto 0;
   opacity: 0;
   visibility: hidden;
-  transition: opacity 0.14s ease-out, visibility 0s linear 0.14s;
+  transition: opacity var(--ds-time-fade, 0.14s) ease-out, visibility 0s linear var(--ds-time-fade, 0.14s);
 }
-:host([data-active]) .tools,
-:host(:focus-within) .tools {
+
+:host(:not([data-editable])) .foot { display: none; }
+
+:host([data-active]) .foot,
+:host(:focus-within) .foot {
   opacity: 1;
   visibility: visible;
-  transition: opacity 0.14s ease-out, visibility 0s;
+  transition: opacity var(--ds-time-fade, 0.14s) ease-out, visibility 0s;
 }
+
 @media (hover: hover) {
-  :host(:hover) .tools {
+  :host(:hover) .foot {
     opacity: 1;
     visibility: visible;
-    transition: opacity 0.14s ease-out, visibility 0s;
+    transition: opacity var(--ds-time-fade, 0.14s) ease-out, visibility 0s;
   }
 }
+
 @media (prefers-reduced-motion: reduce) {
-  .tools, :host(:hover) .tools, :host([data-active]) .tools, :host(:focus-within) .tools { transition: none; }
-}
-
-.tools button {
-  display: inline-flex;
-  align-items: flex-end;
-  justify-content: center;
-  box-sizing: border-box;
-  width: var(--board-unit);
-  height: calc(var(--board-unit) - 1px);
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: var(--board-fill);
-  color: var(--board-ink);
-  cursor: pointer;
-}
-
-.tools button:hover,
-.tools button[aria-pressed="true"] { background: var(--board-hover); }
-.tools button:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--board-ring); }
-.tools button:disabled { cursor: default; }
-.tools button:disabled > * { opacity: 0.4; }
-
-.tools .gap { width: 1px; }
-
-.icon {
-  width: calc(16px * var(--board-sf));
-  height: calc(16px * var(--board-sf));
-  background: currentColor;
-  mask: var(--icon) center / contain no-repeat;
-}
-
-.chip {
-  width: calc(12px * var(--board-sf));
-  height: calc(12px * var(--board-sf));
-  margin-bottom: calc(2px * var(--board-sf));
-  border-radius: calc(2px * var(--board-sf));
-  background: var(--chip);
-}
-
-.chip[data-none] { background: none; box-shadow: inset 0 0 0 1px currentColor; }
-
-.colors {
-  position: fixed;
-  z-index: 4;
-  inset: auto;
-  box-sizing: border-box;
-  width: calc(6 * var(--board-unit));
-  margin: 0;
-  padding: calc(var(--board-unit) / 2 - 1px) 0;
-  border: 1px solid var(--board-rule-strong);
-  border-radius: var(--ds-radius, calc(4px * var(--board-sf)));
-  background: var(--board-paper);
-  color: var(--board-text);
-}
-
-.colors[hidden] { display: none; }
-
-.colors button {
-  display: flex;
-  align-items: flex-end;
-  gap: calc(4px * var(--board-sf));
-  box-sizing: border-box;
-  width: 100%;
-  height: var(--board-unit);
-  margin: 0;
-  padding: 0 calc(var(--board-unit) / 2 - 1px);
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  line-height: calc(16px * var(--board-sf));
-  text-align: start;
-  cursor: pointer;
-}
-
-.colors .chip { flex: 0 0 auto; margin: 0 calc(2px * var(--board-sf)) calc(2px * var(--board-sf)); }
-.colors button:hover,
-.colors button[aria-checked="true"] { background: var(--board-rule); }
-.colors button:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--board-ring); }
-
-@media (hover: hover) and (pointer: fine) {
-  .tools .for-touch { display: none; }
+  .foot, :host(:hover) .foot, :host([data-active]) .foot, :host(:focus-within) .foot { transition: none; }
 }

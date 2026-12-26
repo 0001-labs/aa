@@ -35,6 +35,7 @@
     },
     "./diagram": {
       "types": "./dist/diagram.d.ts",
+      "design-system-1": "./dist/shared/diagram.js",
       "import": "./dist/diagram.js"
     },
     "./diagram-language": {
