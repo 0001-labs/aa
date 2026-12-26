@@ -79,7 +79,7 @@ function attachMentions({ host, events, hold, find, insert }: Surface, mentions:
   drawStyles(host)
   const doc = host.ownerDocument, view = doc.defaultView ?? window
   const menu = doc.createElement('div')
-  menu.className = 'aa-controls aa-menu aa-mentions'
+  menu.className = 'aa-controls aa-menu ds-menu aa-mentions'
   menu.id = `aa-mentions-${crypto.randomUUID()}`
   menu.setAttribute('role', 'listbox'); menu.setAttribute('aria-label', word(mentions.label ?? 'People to mention'))
   menu.hidden = true
@@ -111,8 +111,8 @@ function attachMentions({ host, events, hold, find, insert }: Surface, mentions:
 
   const paint = () => {
     const rows = Array.from(menu.children) as HTMLElement[]
-    rows.forEach((row, index) => { const current = shown[index].choice === active; row.toggleAttribute('data-current', current); row.setAttribute('aria-selected', String(current)) })
-    const current = rows.find(row => row.hasAttribute('data-current'))
+    rows.forEach((row, index) => { const current = shown[index].choice === active; row.toggleAttribute('data-highlighted', current); row.setAttribute('aria-selected', String(current)) })
+    const current = rows.find(row => row.hasAttribute('data-highlighted'))
     owner?.setAttribute('aria-activedescendant', current?.id ?? '')
     current?.scrollIntoView?.({ block: 'nearest' })
   }
@@ -151,7 +151,7 @@ function attachMentions({ host, events, hold, find, insert }: Surface, mentions:
   const row = ({ choice, depth }: { choice: MentionChoice; depth: number }, index: number) => {
     const button = doc.createElement('button'), inside = opened.get(choice)
     const detail = choice.detail ?? (inside?.length === 0 ? choice.empty : undefined)
-    button.type = 'button'; button.tabIndex = -1; button.id = `${menu.id}-${index}`
+    button.type = 'button'; button.className = 'ds-menu__item'; button.tabIndex = -1; button.id = `${menu.id}-${index}`
     button.setAttribute('role', 'option'); button.dataset.kind = choice.kind ?? 'text'
     if (depth) button.style.setProperty('--aa-mention-depth', String(depth))
     button.setAttribute('aria-label', detail ? `${choice.label}, ${detail}` : choice.label)

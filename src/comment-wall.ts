@@ -45,7 +45,7 @@ export function createCommentWall(host: HTMLElement, options: CommentWallOptions
   host.classList.add('aa-wall')
   const composer = el('form', 'aa-wall-composer')
   const field = el('div', 'aa-wall-field')
-  const send = el('button', 'aa-comments-button aa-wall-send')
+  const send = el('button', 'ds-button ds-button--icon aa-wall-send')
   send.type = 'submit'; send.dataset.tooltip = word('Comment'); send.setAttribute('aria-label', word('Comment')); send.setAttribute('aria-keyshortcuts', 'Meta+Enter Control+Enter')
   send.append(iconElement('send'))
   composer.append(field, send)
@@ -95,7 +95,7 @@ export function createCommentWall(host: HTMLElement, options: CommentWallOptions
   }
 
   const action = (label: string, run: () => void) => {
-    const button = el('button', 'aa-comments-word')
+    const button = el('button', 'ds-button ds-button--secondary')
     button.type = 'button'; button.textContent = word(label)
     button.addEventListener('click', event => { event.preventDefault(); run() })
     return button
@@ -124,7 +124,7 @@ export function createCommentWall(host: HTMLElement, options: CommentWallOptions
       if (store.remove) actions.append(action('Delete', () => void store.remove!(comment.id)))
     }
     for (const reaction of comment.reactions ?? []) {
-      const chip = el('button', 'aa-comments-word aa-wall-reaction')
+      const chip = el('button', 'ds-button ds-button--secondary aa-wall-reaction')
       chip.type = 'button'; chip.textContent = `${reaction.emoji} ${reaction.count}`
       chip.setAttribute('aria-pressed', String(reaction.reacted)); chip.dataset.tooltip = reaction.names.join(', ')
       chip.disabled = !store.react || !canWrite()

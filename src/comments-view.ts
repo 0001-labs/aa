@@ -1,3 +1,4 @@
+import { cardByWords } from '@0001-labs/design-system-1/ds1/1-root/grid-place'
 import { menuCell } from './controls'
 import { watchLayout } from './selection'
 import { anchorThreads, applyEdit, countThreads, initialOf, mapRange, mentionQuery, mentionsIn, movedThreads, personColour, REACTION_EMOJIS, momentLabel, relocate, sortThreads, textChange, threadsAt, type AnchoredThread, type Comment, type CommentKind, type CommentMove, type CommentPerson, type CommentRange, type CommentStore, type CommentThread } from './comments'
@@ -36,7 +37,7 @@ const MOVE_DELAY = 800
 const iconButton = (english: string, name: string, action: () => void): HTMLButtonElement => {
   const label = word(english)
   const node = document.createElement('button')
-  node.type = 'button'; node.className = 'aa-comments-button'; node.dataset.tooltip = label; node.setAttribute('aria-label', label)
+  node.type = 'button'; node.className = 'ds-button ds-button--icon'; node.dataset.tooltip = label; node.setAttribute('aria-label', label)
   node.append(iconElement(name))
   node.addEventListener('click', event => { event.preventDefault(); action() })
   return node
@@ -44,7 +45,7 @@ const iconButton = (english: string, name: string, action: () => void): HTMLButt
 
 const textButton = (label: string, action: () => void, className = ''): HTMLButtonElement => {
   const node = document.createElement('button')
-  node.type = 'button'; node.className = `aa-comments-word ${className}`.trim(); node.textContent = word(label)
+  node.type = 'button'; node.className = `ds-button ds-button--secondary ${className}`.trim(); node.textContent = word(label)
   node.addEventListener('click', event => { event.preventDefault(); action() })
   return node
 }
@@ -341,16 +342,16 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     if (!menu) return
     menu.replaceChildren(...menuChoices.map((person, index) => {
       const row = doc.createElement('button')
-      row.type = 'button'; row.setAttribute('role', 'option'); row.className = 'note-menu-row'
+      row.type = 'button'; row.setAttribute('role', 'option'); row.className = 'note-menu-row ds-menu__item'
       row.setAttribute('aria-selected', String(index === menuActive))
-      row.toggleAttribute('data-current', index === menuActive)
+      row.toggleAttribute('data-highlighted', index === menuActive)
       const name = doc.createElement('span'); name.textContent = person.name
       row.append(personAvatar(person), name)
       row.addEventListener('pointerdown', event => event.preventDefault())
       row.addEventListener('click', () => choose(person))
       return row
     }))
-    if (!menuChoices.length) { const empty = doc.createElement('span'); empty.className = 'aa-menu-empty'; empty.textContent = word('Nobody to mention'); menu.append(empty) }
+    if (!menuChoices.length) { const empty = doc.createElement('span'); empty.className = 'ds-menu__label'; empty.textContent = word('Nobody to mention'); menu.append(empty) }
   }
   const placeMenu = () => {
     if (!menu || !menuField) return
@@ -372,7 +373,7 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
       for (const person of menuChoices) people.set(person.id, person)
       if (!menu) {
         menu = doc.createElement('div')
-        menu.className = 'aa-controls aa-menu aa-comments-people'
+        menu.className = 'aa-controls aa-menu ds-menu aa-comments-people'
         menu.setAttribute('role', 'listbox'); menu.setAttribute('aria-label', word('People to mention'))
         root.append(menu)
       }
@@ -499,7 +500,7 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
       const line = el('div', 'aa-comment-reactions')
       for (const reaction of comment.reactions ?? []) {
         const chip = doc.createElement('button')
-        chip.type = 'button'; chip.className = 'aa-reaction'
+        chip.type = 'button'; chip.className = 'aa-reaction ds-button'
         chip.setAttribute('aria-pressed', String(reaction.reacted))
         chip.setAttribute('aria-label', `${reaction.emoji} ${reaction.count}${reaction.names.length ? `, from ${reaction.names.join(', ')}` : ''}${reaction.reacted ? ', you too' : ''}`)
         chip.title = [...reaction.names, ...(reaction.reacted ? ['You'] : [])].join(', ')
@@ -537,7 +538,7 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     pickerTrigger = button
     button.setAttribute('aria-expanded', 'true')
     picker = doc.createElement('div')
-    picker.className = 'aa-controls aa-menu aa-reaction-picker'
+    picker.className = 'aa-controls aa-menu ds-context ds-context--bar aa-reaction-picker'
     picker.setAttribute('role', 'menu'); picker.setAttribute('aria-label', 'Reactions')
     picker.append(...REACTION_EMOJIS.map(emoji => menuCell(doc, word('React with {emoji}', { emoji }), emoji, () => { hidePicker(); void write(`react:${commentId}`, () => store.react!(commentId, emoji)) })))
     picker.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); hidePicker(); button.focus() } })
@@ -649,7 +650,7 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
         else actions.append(iconButton('Resolve', 'check', () => void write(`resolve:${thread.id}`, () => store.resolve(thread.id, true), () => { if (!panel) close() })))
         if (store.remove && thread.canDelete) {
           const remove = confirming === thread.id
-            ? textButton('Delete?', () => void write(`remove:${thread.id}`, () => store.remove!(thread.id), () => { confirming = null; if (openId === thread.id) openId = null }), 'aa-thread-delete')
+            ? textButton('Delete?', () => void write(`remove:${thread.id}`, () => store.remove!(thread.id), () => { confirming = null; if (openId === thread.id) openId = null }), 'ds-button--danger')
             : iconButton('Delete thread', 'delete', () => { confirming = thread.id; render() })
           actions.append(remove)
         }
@@ -712,11 +713,11 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     } else if (panel) {
       const element = ensurePopover()
       const counts = countThreads(placed)
-      const tabs = el('div', 'aa-comments-tabs')
+      const tabs = el('div', 'aa-comments-tabs ds-tabs')
       tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', word('Comments'))
       for (const [key, label, count] of [['open', 'Open', counts.open], ['resolved', 'Resolved', counts.resolved]] as const) {
         const tab = doc.createElement('button')
-        tab.type = 'button'; tab.setAttribute('role', 'tab'); tab.dataset.tab = key
+        tab.type = 'button'; tab.className = 'ds-button'; tab.setAttribute('role', 'tab'); tab.dataset.tab = key
         tab.setAttribute('aria-selected', String(filter === key)); tab.tabIndex = filter === key ? 0 : -1
         tab.append(word(label), Object.assign(doc.createElement('span'), { className: 'aa-comments-tab-count', textContent: ` ${count}` }))
         tab.addEventListener('click', () => { if (filter === key) return; filter = key; if (openId && !shown(openThread()!)) openId = null; decorate(); render() })
@@ -748,15 +749,13 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     const id = draft ? 'draft' : openId
     const rects = id ? rectsOf(id) : []
     const square = 20 * (parseFloat(getComputedStyle(host).getPropertyValue('--aa-sf')) || 1)
-    const width = Math.min(16 * square, view.innerWidth - 2 * square)
+    const width = Math.min(16, Math.floor(view.innerWidth / square - 1)) * square
     popover.style.width = `${width}px`
-    const box = rects.length ? { left: Math.min(...rects.map(rect => rect.left)), top: Math.min(...rects.map(rect => rect.top)), bottom: Math.max(...rects.map(rect => rect.bottom)) } : (() => { const now = host.getBoundingClientRect(); return { left: now.left, top: now.top, bottom: now.top } })()
-    const height = popover.offsetHeight
-    const left = Math.max(square, Math.min(box.left, view.innerWidth - width - square))
-    const under = box.bottom + square / 2
-    const top = under + height <= view.innerHeight - square / 2 || box.top - square / 2 - height < square / 2 ? under : box.top - square / 2 - height
-    popover.style.left = `${left}px`
-    popover.style.top = `${Math.max(square / 2, Math.min(top, view.innerHeight - height - square / 2))}px`
+    const now = host.getBoundingClientRect(), first = (host.querySelector('.aa-block') ?? host).getBoundingClientRect()
+    const words = rects.length ? { left: Math.min(...rects.map(rect => rect.left)), top: Math.min(...rects.map(rect => rect.top)), bottom: Math.max(...rects.map(rect => rect.bottom)), width: 0 } : { left: now.left, top: now.top, bottom: now.top, width: 0 }
+    const spot = cardByWords(words, { width, height: popover.offsetHeight }, { left: square / 2, top: square / 2, width: view.innerWidth - square, height: view.innerHeight - square }, first, square)
+    popover.style.left = `${spot.left}px`
+    popover.style.top = `${spot.top}px`
   }
   const schedule = () => { if (!frame && popover && !panel) frame = view.requestAnimationFrame(place) }
   const stopWatching = watchLayout(view, host, schedule)

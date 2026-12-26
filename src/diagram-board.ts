@@ -3,10 +3,10 @@ import { addGroup, addJoin, colorTarget, deleteTarget, freeName, joinKind, moveG
 import { createGrid, type GridController, type GridGesture, type GridPoint, type GridPress } from '@0001-labs/drag/grid'
 import styles from './diagram-board.css?inline'
 import boxIcon from '@0001-labs/design-system-1/ds1/x-icon/box.svg?raw'
-import noteIcon from './icons/note.svg?raw'
+import noteIcon from '@0001-labs/design-system-1/ds1/x-icon/note.svg?raw'
 import connectIcon from '@0001-labs/design-system-1/ds1/x-icon/connect.svg?raw'
 import arrowIcon from '@0001-labs/design-system-1/ds1/x-icon/right.svg?raw'
-import deleteIcon from './icons/delete.svg?raw'
+import deleteIcon from '@0001-labs/design-system-1/ds1/x-icon/delete.svg?raw'
 import wrapIcon from '@0001-labs/design-system-1/ds1/x-icon/column.svg?raw'
 import { word } from './words'
 

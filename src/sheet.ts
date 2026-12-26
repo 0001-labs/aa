@@ -21,23 +21,23 @@ export function openSheet(options: SheetOptions): () => void {
   dialog.setAttribute('aria-label', word(options.title))
   if (options.nonModal) dialog.style.zIndex = 'var(--ds-overlay-layer, 1)'
   const head = doc.createElement('div'); head.className = 'aa-sheet-head'
-  const title = doc.createElement('h2'); title.className = 'aa-sheet-title'; title.textContent = word(options.title)
-  const cancel = doc.createElement('button'); cancel.type = 'button'; cancel.className = 'aa-sheet-cancel'; cancel.textContent = word('Cancel')
+  const title = doc.createElement('h2'); title.dataset.dsOverlay = 'title'; title.textContent = word(options.title)
+  const cancel = doc.createElement('button'); cancel.type = 'button'; cancel.className = 'ds-button'; cancel.textContent = word('Cancel')
   head.append(title, cancel); dialog.append(head)
   let chosen: SheetRow | null = null
   for (const group of options.groups) {
     if (!group.rows.length) continue
     const section = doc.createElement('div'); section.className = 'aa-sheet-group'; section.setAttribute('role', 'group')
     if (group.label) {
-      const label = doc.createElement('div'); label.className = 'aa-sheet-label'; label.textContent = word(group.label)
+      const label = doc.createElement('div'); label.className = 'aa-sheet-label ds-menu__label'; label.textContent = word(group.label)
       section.append(label); section.setAttribute('aria-label', word(group.label))
     }
     for (const row of group.rows) {
-      const button = doc.createElement('button'); button.type = 'button'; button.className = 'aa-sheet-row'; button.dataset.command = row.id
+      const button = doc.createElement('button'); button.type = 'button'; button.className = 'aa-sheet-row ds-menu__item'; button.dataset.command = row.id
       const picture = iconElement(row.icon ?? '', doc)
       const words = doc.createElement('span'); words.className = 'aa-sheet-words'; words.textContent = word(row.label)
       button.append(picture, words)
-      if (row.key) { const key = doc.createElement('span'); key.className = 'aa-sheet-key'; key.setAttribute('aria-hidden', 'true'); key.textContent = row.key; button.append(key) }
+      if (row.key) { const key = doc.createElement('span'); key.className = 'ds-menu__shortcut'; key.setAttribute('aria-hidden', 'true'); key.textContent = row.key; button.append(key) }
       button.addEventListener('click', () => { chosen = row; dialog.close() })
       section.append(button)
     }

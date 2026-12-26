@@ -68,9 +68,9 @@ export function createWriter(host: HTMLElement, options: WriterOptions = {}): Wr
 
   const said = document.createElement('span'); said.className = 'aa-writer-state'; said.setAttribute('aria-live', 'polite')
   const say = (english: string) => { said.textContent = english && word(english) }
-  const saveButton = button('Save', 'check', () => { void save() }, true); saveButton.classList.add('aa-writer-save')
+  const saveButton = button('Save', 'check', () => { void save() }, true); saveButton.classList.add('ds-button', 'ds-button--primary')
   saveButton.querySelector('.aa-icon')?.remove()
-  const cancelButton = button('Cancel', 'close', () => cancel(), true); cancelButton.classList.add('aa-writer-cancel')
+  const cancelButton = button('Cancel', 'close', () => cancel(), true); cancelButton.classList.add('ds-button', 'ds-button--secondary')
   cancelButton.querySelector('.aa-icon')?.remove()
   foot.append(saveButton, cancelButton, said)
 
@@ -134,33 +134,33 @@ export function createWriter(host: HTMLElement, options: WriterOptions = {}): Wr
     if (openMenu?.anchor === anchor) { closeMenu(); return }
     closeMenu()
     if (isCoarse(window)) { openSheet({ title: word(title), groups: [{ rows }], root: overlay, nonModal: true, onClose: chosen => { if (chosen) here() } }); return }
-    const panel = document.createElement('div'); panel.className = 'aa-controls aa-menu aa-writer-menu'
+    const panel = document.createElement('div'); panel.className = 'aa-controls aa-menu ds-menu aa-writer-menu'
     panel.setAttribute('role', 'menu'); panel.setAttribute('aria-label', word(title))
-    const list = document.createElement('div'); list.className = 'aa-menu-list'; list.setAttribute('role', 'none')
     for (const row of rows) {
       const node = button(row.label, row.icon, () => { closeMenu(); act(row.run)() }, true)
-      node.classList.add('note-menu-row'); node.setAttribute('role', 'menuitem'); node.dataset.command = row.id; node.tabIndex = -1
-      list.append(node)
+      node.classList.add('note-menu-row', 'ds-menu__item'); node.setAttribute('role', 'menuitem'); node.dataset.command = row.id; node.tabIndex = -1
+      panel.append(node)
     }
-    panel.append(list); overlay.append(panel)
+    overlay.append(panel)
     anchor.setAttribute('aria-expanded', 'true')
     openMenu = { panel, anchor }
     moveMenu()
-    if (keyboard) list.querySelector('button')?.focus()
+    if (keyboard) panel.querySelector('button')?.focus()
     panel.addEventListener('keydown', event => {
-      const items = [...list.querySelectorAll('button')], at = items.indexOf(document.activeElement as HTMLButtonElement)
+      const items = [...panel.querySelectorAll('button')], at = items.indexOf(document.activeElement as HTMLButtonElement)
       if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeMenu(); anchor.focus() }
       else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); items[(at + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus() }
     })
   }
   const opening = (id: string, label: string, icon: string, rows: () => readonly Row[]) => {
     const node: HTMLButtonElement = button(label, icon, event => menu(node, label, rows(), event.detail === 0))
-    node.dataset.action = id; node.classList.add('aa-writer-opens'); node.setAttribute('aria-haspopup', 'menu'); node.setAttribute('aria-expanded', 'false')
+    node.dataset.action = id; node.classList.add('ds-button'); node.setAttribute('aria-haspopup', 'menu'); node.setAttribute('aria-expanded', 'false')
     node.append(iconElement('chevron-down', document))
     return node
   }
   const pressing = (id: string, label: string, icon: string, run: () => void, shortcut?: string) => {
     const node = button(label, icon, act(run), false, shortcut)
+    node.classList.add('ds-button', 'ds-button--icon')
     node.dataset.action = id
     return node
   }

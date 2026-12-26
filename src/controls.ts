@@ -7,6 +7,7 @@ import { openSheet, type SheetGroup } from './sheet'
 import { iconElement } from './icons'
 import { BACKGROUND_COLORS, CALLOUT_COLORS, TEXT_COLORS, type CalloutColor } from './markdown'
 import { REACTION_EMOJIS } from './comments'
+import { barOverWords } from '@0001-labs/design-system-1/ds1/1-root/grid-place'
 import { initTooltips } from '@0001-labs/design-system-1/ds1/1-root/tooltips'
 import { word } from './words'
 export type ToolbarAction = { id: string; label: string; icon: string; shortcut?: string; run(editor: Editor): void }
@@ -50,6 +51,7 @@ export class AaToolbarElement extends (typeof HTMLElement === 'undefined' ? clas
 }
 export function menuCell(document: Document, label: string, text: string, run: () => void): HTMLButtonElement {
   const cell = document.createElement('button')
+  cell.className = 'ds-context__item ds-context__item--icon'
   cell.type = 'button'; cell.setAttribute('role', 'menuitem'); cell.textContent = text; cell.setAttribute('aria-label', label)
   cell.addEventListener('pointerdown', event => event.preventDefault())
   cell.addEventListener('click', event => { event.preventDefault(); run() })
@@ -111,11 +113,6 @@ function dock(bar: HTMLElement, selection?: Pick<DOMRect, 'top' | 'bottom'> | nu
   bar.style.top = `${top}px`
 }
 
-export function selectionToolbarPosition(rect: Pick<DOMRect, 'left' | 'top' | 'width' | 'bottom'>, box: Pick<DOMRect, 'width' | 'height'>, view: { left: number; top: number; width: number; height: number }, _scale: number) {
-  const gap = 0, above = rect.top - box.height
-  return { left: Math.max(view.left, Math.min(rect.left + (rect.width - box.width) / 2, view.left + view.width - box.width)), top: Math.max(view.top, Math.min(above >= view.top ? above : rect.bottom + gap, view.top + view.height - box.height)) }
-}
-
 const dragging = lazy(() => import('./drag'))
 
 export function createControls(editor: Editor, options: EditorOptions): () => void {
@@ -173,12 +170,12 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
   if (options.toolbar) overlayRoot.append(toolbar)
 
   const menu = document.createElement('div')
-  menu.className = 'aa-controls aa-menu'; menu.hidden = true; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', word('Block commands'))
+  menu.className = 'aa-controls aa-menu ds-context'; menu.hidden = true; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', word('Block commands'))
   const list = document.createElement('div'); list.className = 'aa-menu-list'; list.setAttribute('role', 'none')
   const closeRow = button('Close', 'close', () => close(), true)
-  closeRow.classList.add('note-menu-row'); closeRow.dataset.command = 'close'; closeRow.setAttribute('role', 'menuitem'); closeRow.tabIndex = -1
+  closeRow.classList.add('note-menu-row', 'ds-context__item'); closeRow.dataset.command = 'close'; closeRow.setAttribute('role', 'menuitem'); closeRow.tabIndex = -1
   closeRow.querySelector('.aa-icon')?.remove()
-  const esc = document.createElement('kbd'); esc.textContent = 'esc'; closeRow.append(esc)
+  const esc = document.createElement('kbd'); esc.className = 'ds-context__shortcut'; esc.textContent = 'esc'; closeRow.append(esc)
   const findBar = document.createElement('div'); findBar.className = 'aa-controls aa-find'; findBar.hidden = true; findBar.setAttribute('role', 'search')
   const preview = document.createElement('div')
   preview.className = 'aa-controls aa-command-preview'; preview.hidden = true
@@ -209,9 +206,9 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
   const linkBar = document.createElement('form')
   linkBar.className = 'aa-controls aa-find aa-link-editor'; linkBar.hidden = true
   linkBar.setAttribute('aria-label', word('Edit link'))
-  const linkUrl = document.createElement('input'); linkUrl.type = 'text'; linkUrl.placeholder = word('Link URL'); linkUrl.setAttribute('aria-label', word('Link URL'))
-  const applyLink = document.createElement('button'); applyLink.type = 'submit'; applyLink.textContent = word('Apply')
-  const cancelLink = document.createElement('button'); cancelLink.type = 'button'; cancelLink.textContent = word('Cancel')
+  const linkUrl = document.createElement('input'); linkUrl.className = 'ds-input'; linkUrl.type = 'text'; linkUrl.placeholder = word('Link URL'); linkUrl.setAttribute('aria-label', word('Link URL'))
+  const applyLink = document.createElement('button'); applyLink.className = 'ds-button ds-button--primary'; applyLink.type = 'submit'; applyLink.textContent = word('Apply')
+  const cancelLink = document.createElement('button'); cancelLink.className = 'ds-button ds-button--secondary'; cancelLink.type = 'button'; cancelLink.textContent = word('Cancel')
   linkBar.append(linkUrl, applyLink, cancelLink); overlayRoot.append(linkBar)
   let linkTarget: { start: number; end: number; text: string; url: string } | null = null
   const finishLink = () => { linkBar.hidden = true; if (linkTarget) editor.selectRange(linkTarget.start, linkTarget.end); linkTarget = null }
@@ -246,12 +243,12 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
     hideIconPicker()
     if (editor.readOnly) return
     const picker = document.createElement('div')
-    picker.className = 'aa-controls aa-menu aa-reaction-picker aa-callout-icons'
+    picker.className = 'aa-controls aa-menu ds-context ds-context--bar aa-reaction-picker'
     picker.setAttribute('role', 'menu'); picker.setAttribute('aria-label', word('Callout icon'))
     const choose = (icon: string | null) => { hideIconPicker(); editor.callout({ icon }, index); editor.focus() }
     picker.append(...REACTION_EMOJIS.map(emoji => menuCell(document, word('Icon {emoji}', { emoji }), emoji, () => choose(emoji))))
     const none = menuCell(document, word('No icon'), word('No icon'), () => choose(null))
-    none.className = 'aa-callout-icons-none'
+    none.className = 'ds-context__item aa-callout-icons-none'
     picker.append(none)
     picker.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); hideIconPicker(); editor.focus() } })
     overlayRoot.append(picker)
@@ -264,6 +261,7 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
   }
   host.addEventListener('aa-callout-icon', event => { const detail = (event as CustomEvent<{ index: number; rect: DOMRect }>).detail; openIconPicker(detail.index, detail.rect) }, { signal })
   document.addEventListener('pointerdown', event => { if (iconPicker && !iconPicker.contains(event.target as Node)) hideIconPicker() }, { capture: true, signal })
+  let palette = false
   let target = -1, active = 0, choices: readonly Command[] = [], slash: { from: number; to: number } | null = null
   let timer: ReturnType<typeof setTimeout> | undefined
   let disposed = false
@@ -272,7 +270,7 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
     for (const words of Array.from(list.querySelectorAll<HTMLElement>('button > span:not(.aa-icon)'))) words.toggleAttribute('data-cut', words.scrollWidth > words.clientWidth + 1)
   }
   const dismissToolbar = () => { clearTimeout(timer); if (toolbar.contains(document.activeElement)) (document.activeElement as HTMLElement).blur(); toolbar.hidden = true; const selection = editor.selection(); dismissedSelection = selection ? { ...selection } : null }
-  const close = () => { if (menu.hidden) return; delete menu.dataset.palette; clearPreview(); menu.hidden = true; slash = null; list.replaceChildren(); menu.replaceChildren(); host.removeAttribute('aria-controls') }
+  const close = () => { if (menu.hidden) return; clearPreview(); menu.hidden = true; slash = null; list.replaceChildren(); menu.replaceChildren(); host.removeAttribute('aria-controls') }
   const run = (command: Command) => {
     if (editor.readOnly) return
     const query = slash
@@ -284,33 +282,33 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
   }
   const paint = () => {
     list.replaceChildren(...choices.map((command, index) => {
-      const node = button(command.label, command.icon, () => run(command), !('palette' in menu.dataset))
-      if ('palette' in menu.dataset) { node.classList.add('aa-colour-swatch'); node.querySelector('.aa-icon')?.removeAttribute('style') }
+      const node = button(command.label, command.icon, () => run(command), !palette)
+      if (palette) { node.classList.add('aa-colour-swatch', 'ds-context__item--icon'); node.querySelector('.aa-icon')?.removeAttribute('style') }
       if (command.ink) (node.querySelector('.aa-icon') as HTMLElement | null)?.setAttribute('data-color', command.ink)
       if (command.swatch) (node.querySelector('.aa-icon') as HTMLElement | null)?.setAttribute('data-fill', command.swatch)
-      node.classList.add('note-menu-row'); node.dataset.command = command.id; node.setAttribute('role', 'menuitem');
+      node.classList.add('note-menu-row', 'ds-context__item'); node.dataset.command = command.id; node.setAttribute('role', 'menuitem')
       if (command.id === 'count') {
         node.lastElementChild!.textContent = word(command.label).split(',')[0]
         node.querySelector('.aa-icon')?.remove()
       }
       node.tabIndex = index === active ? 0 : -1
-      node.toggleAttribute('data-current', index === active)
+      node.toggleAttribute('data-highlighted', index === active)
       node.addEventListener('pointerenter', () => {
         active = index
-        Array.from(list.children).forEach((row, at) => row.toggleAttribute('data-current', at === active))
+        Array.from(list.children).forEach((row, at) => row.toggleAttribute('data-highlighted', at === active))
         showPreview('pointer', true)
       })
       return node
     }))
-    if (!choices.length) { const empty = document.createElement('span'); empty.className = 'aa-menu-empty'; empty.textContent = word('No matching commands'); list.append(empty) }
-    menu.replaceChildren(list, closeRow)
+    if (!choices.length) { const empty = document.createElement('span'); empty.className = 'ds-context__label'; empty.textContent = word('No matching commands'); list.append(empty) }
+    menu.replaceChildren(list, ...(palette ? [] : [closeRow]))
     showPreview()
     const current = list.children[active] as HTMLElement | undefined
     if (current && typeof current.scrollIntoView === 'function') current.scrollIntoView({ block: 'nearest' })
   }
   function open(commands: readonly Command[], rect: DOMRect) {
     choices = commands.filter(command => command.enabled?.(editor) !== false)
-    menu.toggleAttribute('data-palette', choices.length > 0 && choices.every(command => command.id.startsWith('color-'))); menu.setAttribute('aria-label', word('palette' in menu.dataset ? choices[0].id.startsWith('color-bg') ? 'Background colour' : 'Text colour' : 'Block commands'))
+    palette = choices.length > 0 && choices.every(command => command.id.startsWith('color-')); menu.classList.toggle('ds-context--bar', palette); menu.setAttribute('aria-label', word(palette ? choices[0].id.startsWith('color-bg') ? 'Background colour' : 'Text colour' : 'Block commands'))
     active = 0; menu.hidden = false; paint(); moveMenu(rect); positionPreview()
   }
   const builtin: Command[] = [...kinds.map(kind => ({ id: kind.kind, label: kind.label, icon: kind.icon, run: () => editor.turnInto(kind.kind) })), ...inserts]
@@ -366,8 +364,9 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
       const first = fragments[0], line = first ? fragments.filter(rect => Math.abs(rect.top - first.top) < 2) : []
       const bounds = words?.getBoundingClientRect?.() ?? host.getBoundingClientRect()
       const rect = line.length ? { left: Math.min(...line.map(rect => rect.left)), top: Math.min(...line.map(rect => rect.top)), width: Math.max(...line.map(rect => rect.right)) - Math.min(...line.map(rect => rect.left)), bottom: bounds.bottom } : bounds
-      const position = selectionToolbarPosition(rect, toolbar.getBoundingClientRect(), visible(), scaleOf(host))
-      toolbar.style.left = `${Math.round(position.left)}px`; toolbar.style.top = `${Math.round(position.top)}px`
+      const lines = (host.children[editor.activeBlock()?.index ?? 0] ?? host).getBoundingClientRect().top
+      const position = barOverWords(rect, toolbar.getBoundingClientRect(), visible(), lines, 20 * scaleOf(host))
+      toolbar.style.left = `${position.left}px`; toolbar.style.top = `${position.top}px`
     }
   }
   const selectionChanged = () => {
@@ -381,8 +380,8 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
     saved = selection
     timer = setTimeout(() => { if (!disposed && options.toolbar && !editor.readOnly) { toolbar.hidden = false; positionToolbar() } }, 140)
   }
-  const query = document.createElement('input'); query.placeholder = word('Find'); query.setAttribute('aria-label', word('Find'))
-  const replacement = document.createElement('input'); replacement.placeholder = word('Replace'); replacement.setAttribute('aria-label', word('Replace'))
+  const query = document.createElement('input'); query.className = 'ds-input'; query.placeholder = word('Find'); query.setAttribute('aria-label', word('Find'))
+  const replacement = document.createElement('input'); replacement.className = 'ds-input'; replacement.placeholder = word('Replace'); replacement.setAttribute('aria-label', word('Replace'))
   const result = document.createElement('span'); result.setAttribute('aria-live', 'polite')
   let matches: { start: number; end: number }[] = [], matchIndex = -1
   const refreshFind = () => {
@@ -403,6 +402,7 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
     for (const match of [...matches].reverse()) value = value.slice(0, match.start) + replacement.value + value.slice(match.end)
     editor.replace(0, editor.value.length, value); refreshFind()
   }), result, button('Close find', 'close', closeFind))
+  for (const node of findBar.querySelectorAll('button')) node.classList.add('ds-button', 'ds-button--icon')
   findBar.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); closeFind() } else if (event.key === 'Enter') { event.preventDefault(); nextMatch(event.shiftKey ? -1 : 1) } })
   const dismissControls = () => {
     clearTimeout(timer)
