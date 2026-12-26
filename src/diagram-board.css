@@ -2,6 +2,7 @@
   --board-unit: var(--aa-diagram-unit, var(--ds-grid-unit, calc(20px * var(--ds-sf, 1))));
   --board-sf: var(--ds-sf, 1);
   --board-ring: var(--ds-focus-ring, #594dff);
+  --board-radius: var(--aa-diagram-radius, 4px);
   --board-rule: light-dark(rgb(30 30 30 / 0.1), rgb(255 255 255 / 0.1));
   --board-fill: light-dark(rgb(30 30 30 / 0.06), rgb(255 255 255 / 0.08));
   --board-ink: var(--ds-text-color, light-dark(#1e1e1e, #ffffff));
@@ -93,12 +94,21 @@
   transition: transform 0.14s cubic-bezier(0.2, 0.7, 0.3, 1);
 }
 
-:host([data-moving]) .grip { display: none; }
+.ring::after {
+  content: "";
+  position: absolute;
+  inset: max(-0.5px, var(--y) * -1px) -0.5px -0.5px max(-0.5px, var(--x) * -1px);
+  border: 1px solid color-mix(in srgb, var(--board-ring) 50%, transparent);
+  border-radius: var(--board-radius);
+}
+
+:host([data-moving]) .grip,
+:host([data-moving]) .ring::after { display: none; }
 
 :host([data-moving]) .ring {
   background: color-mix(in srgb, var(--board-ring) 14%, transparent);
   box-shadow: inset 0 0 0 1px var(--board-ring);
-  border-radius: var(--aa-diagram-radius, 0px);
+  border-radius: var(--board-radius);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -106,7 +116,7 @@
   .ghost-box { transition: none; }
 }
 
-.ghost-box { background: color-mix(in srgb, var(--board-ring) 14%, transparent); box-shadow: inset 0 0 0 1px var(--board-ring); border-radius: var(--aa-diagram-radius, 0px); }
+.ghost-box { background: color-mix(in srgb, var(--board-ring) 14%, transparent); box-shadow: inset 0 0 0 1px var(--board-ring); border-radius: var(--board-radius); }
 .ring[hidden], .ghost-box[hidden], .grip[hidden] { display: none; }
 
 .grip {
