@@ -32,6 +32,11 @@
       "types": "./dist/collaboration.d.ts",
       "import": "./dist/collaboration.js"
     },
+    "./comments-view": {
+      "types": "./dist/comments-view.d.ts",
+      "design-system-1": "./dist/shared/comments-view.js",
+      "import": "./dist/comments-view.js"
+    },
     "./diagram": {
       "types": "./dist/diagram.d.ts",
       "design-system-1": "./dist/shared/diagram.js",

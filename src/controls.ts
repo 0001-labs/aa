@@ -4,7 +4,7 @@ import { turnInto as turnBlocks, type TurnKind } from './document'
 import { lazy } from './lazy'
 import { openSheet, type SheetGroup } from './sheet'
 
-import { iconElement } from './icons'
+import { iconElement, menuCell } from './icons'
 import { BACKGROUND_COLORS, CALLOUT_COLORS, TEXT_COLORS, type CalloutColor } from './markdown'
 import { REACTION_EMOJIS } from './comments'
 import { barOverWords } from '@0001-labs/design-system-1/ds1/1-root/grid-place'
@@ -48,14 +48,6 @@ export class AaToolbarElement extends (typeof HTMLElement === 'undefined' ? clas
       const spacer = document.createElement('span'); spacer.className = 'aa-toolbar-spacer'; spacer.setAttribute('aria-hidden', 'true'); this.append(spacer)
     }
   }
-}
-export function menuCell(document: Document, label: string, text: string, run: () => void): HTMLButtonElement {
-  const cell = document.createElement('button')
-  cell.className = 'ds-context__item ds-context__item--icon'
-  cell.type = 'button'; cell.setAttribute('role', 'menuitem'); cell.textContent = text; cell.setAttribute('aria-label', label)
-  cell.addEventListener('pointerdown', event => event.preventDefault())
-  cell.addEventListener('click', event => { event.preventDefault(); run() })
-  return cell
 }
 export function defineAaToolbar() { if (!customElements.get('aa-toolbar')) customElements.define('aa-toolbar', AaToolbarElement) }
 

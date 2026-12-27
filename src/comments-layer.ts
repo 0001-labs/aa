@@ -4,7 +4,7 @@ import { lazy } from './lazy'
 import { watchLayout } from './selection'
 
 const CARD = 11, ASIDE = 2
-const dragging = lazy(() => import('./drag'))
+const carrying = lazy(() => import('./carry-message'))
 
 export type CommentsLayout = {
   rectOf(from: number, to: number): DOMRect | null
@@ -121,7 +121,7 @@ export function createCommentsLayer(options: CommentsLayerOptions): CommentsLaye
     return { from, to, quote: quoteOf(options.value(), from, to), kind: 'message', place }
   }
 
-  const carry = (id: string, button: HTMLButtonElement) => dragging.when(({ carryMessage }) => carryMessage(button, host, options.unit, {
+  const carry = (id: string, button: HTMLButtonElement) => carrying.when(({ carryMessage }) => carryMessage(button, host, options.unit, {
     may: () => movable && !!options.move && marks.get(id)?.thread.kind === 'message' && !marks.get(id)?.thread.resolvedAt,
     lift: () => { carried = id; button.setAttribute('data-carried', '') },
     drop: moved => {
