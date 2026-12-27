@@ -1,13 +1,14 @@
 import { cardByWords } from '@0001-labs/design-system-1/ds1/1-root/grid-place'
-import { menuCell } from './controls'
 import { watchLayout } from './selection'
 import { anchorThreads, applyEdit, continues, countThreads, initialOf, mapRange, mentionQuery, mentionsIn, movedThreads, personColour, REACTION_EMOJIS, momentLabel, relocate, sortThreads, suggestible, textChange, threadsAt, type AnchoredThread, type Comment, type CommentKind, type CommentMove, type CommentPerson, type CommentRange, type CommentStore, type CommentSuggestion, type CommentThread } from './comments'
 import type { Decoration } from './render'
-import { iconElement } from './icons'
+import { iconElement, menuCell } from './icons'
 import { aaLanguage, word } from './words'
 import { drawStyles } from './styles'
 import { quoteOf } from './comment-anchors'
 import { createCommentsLayer, type CommentsLayer, type CommentsLayout } from './comments-layer'
+
+export { mentionsIn, type Comment, type CommentPerson, type CommentStore, type CommentThread } from './comments'
 
 export type CommentsViewOptions = {
   store: CommentStore

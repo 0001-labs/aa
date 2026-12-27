@@ -66,3 +66,12 @@ export function iconElement(name: string, document: Document = globalThis.docume
   picture.style.setProperty('--ds-icon', iconMask(name))
   return picture
 }
+
+export function menuCell(document: Document, label: string, text: string, run: () => void): HTMLButtonElement {
+  const cell = document.createElement('button')
+  cell.className = 'ds-context__item ds-context__item--icon'
+  cell.type = 'button'; cell.setAttribute('role', 'menuitem'); cell.textContent = text; cell.setAttribute('aria-label', label)
+  cell.addEventListener('pointerdown', event => event.preventDefault())
+  cell.addEventListener('click', event => { event.preventDefault(); run() })
+  return cell
+}
