@@ -10,13 +10,13 @@ const lazyFiles = beside({ './components': './aa-components.js', './correction':
 const shareCore = beside({ './markdown': './aa.js' })
 const single = { output: { codeSplitting: false } }
 const css = { cssTarget }
-const hostDesignSystem = {
-  name: 'aa-host-design-system', enforce: 'pre',
+const hostPackages = {
+  name: 'aa-host-packages', enforce: 'pre',
   resolveId: id => /\/own-language$/.test(id) ? '\0aa-host-language'
-    : id.startsWith('@0001-labs/design-system-1/') && !/\?(?:raw|inline)$/.test(id) ? { id, external: true } : null,
+    : /^@0001-labs\/(?:design-system-1|drag)\//.test(id) && !/\?(?:raw|inline)$/.test(id) ? { id, external: true } : null,
   load: id => id === '\0aa-host-language' ? '' : null,
 }
-const shared = (entry, file, plugins) => [entry, 'shared/' + file, { plugins: [hostDesignSystem, ...plugins], rolldownOptions: single, ...css }]
+const shared = (entry, file, plugins) => [entry, 'shared/' + file, { plugins: [hostPackages, ...plugins], rolldownOptions: single, ...css }]
 
 const fileBeside = { plugins: [lazyIcons, shareCore], rolldownOptions: single, ...css }
 const entries = [

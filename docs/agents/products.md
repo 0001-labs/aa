@@ -30,7 +30,7 @@ defineAaEditor()
 
 Aa brings its own styles (`src/styles.ts`): `aa.css` with its fonts and the Design system 1 sheets it imports is built into `aa.js` (`?inline`, with `cssTarget` keeping `light-dark()`), and the first editor in a document or shadow root puts it first in the head or that root, before it draws. A product imports nothing beside the script, as with a Design system 1 component. A page that imports `aa.css` itself keeps it and gets no second copy (`--aa-sheet` on `:root` says it is there); one whose Content Security Policy allows no inline style or `data:` fonts must. The fonts ride as data in the script, so they cost every product about 70 kB gzipped whether or not it shows code.
 
-A product that installs Design system 1 adds `design-system-1` to its bundler's resolve conditions. Aa then imports the product's own components, icons and language instead of carrying copies (`dist/shared`, built by `hostDesignSystem` in `scripts/build.mjs`), and leaves language settings to the product.
+A product that installs Design system 1 resolves Aa with the `design-system-1` condition. Design system 1's Vite plugin sets it; other builds add it to their resolve conditions. Aa then imports the product's own components, icons, language and Drag instead of carrying copies (`dist/shared`, built by `hostPackages` in `scripts/build.mjs`), and leaves language settings to the product.
 
 Products install an exact release of `@0001-labs/aa` from npm; it ships no source maps. Aa takes Drag and Design system 1 from npm, too.
 
