@@ -521,7 +521,8 @@ export function layoutDiagram(source: string, measure?: DiagramMeasure, options:
   const solids = [...rects].filter(([group]) => !group.postIt).map(([, rect]) => rect)
   for (const { join, a, b } of ends) {
     if (!a || !b || a === b) { unread.push(join.line); continue }
-    lines.push({ segments: around(route(a, b, nameMiddle, stems.get(a)), a, b, solids.filter(rect => rect !== a && rect !== b)), arrow: join.arrow })
+    const others = solids.filter(rect => rect !== a && rect !== b)
+    lines.push({ segments: around(route(a, b, others, nameMiddle, stems.get(a)), a, b, others), arrow: join.arrow })
     written.push({ line: join.line, from: join.from, to: join.to })
   }
 
@@ -597,7 +598,7 @@ function middle(start: number, end: number): number {
   return (start + end) / 2
 }
 
-function route(a: Rect, b: Rect, name: (rect: Rect) => number | undefined, stem?: number): DiagramSegment[] {
+function route(a: Rect, b: Rect, solids: Rect[], name: (rect: Rect) => number | undefined, stem?: number): DiagramSegment[] {
   const left = Math.max(a.x, b.x), right = Math.min(a.x + a.w, b.x + b.w)
   const upper = Math.max(a.y, b.y), lower = Math.min(a.y + a.h, b.y + b.h)
   if (lower > upper && right <= left) {
@@ -615,7 +616,22 @@ function route(a: Rect, b: Rect, name: (rect: Rect) => number | undefined, stem?
     const x = Math.min(right - 0.5, Math.max(left + 0.5, into ?? out ?? start ?? middle(left, right)))
     return [{ x1: x, y1: from, x2: x, y2: to }]
   }
-  return turning(out ?? start ?? middle(a.x, a.x + a.w), from, into ?? middle(b.x, b.x + b.w), to)
+  if (from === to && left > right) return beside(a, b, middle(right, left))
+  return between(out ?? start ?? middle(a.x, a.x + a.w), from, into ?? middle(b.x, b.x + b.w), to, solids)
+}
+
+function beside(a: Rect, b: Rect, turn: number): DiagramSegment[] {
+  const from = sideRow(a), to = sideRow(b)
+  const rightward = a.x < b.x
+  return [
+    { x1: rightward ? a.x + a.w : a.x, y1: from, x2: turn, y2: from },
+    { x1: turn, y1: from, x2: turn, y2: to },
+    { x1: turn, y1: to, x2: rightward ? b.x : b.x + b.w, y2: to },
+  ]
+}
+
+function sideRow(rect: Rect): number {
+  return rect.y + Math.floor(rect.h / 2) + 0.5
 }
 
 function crosses(segments: DiagramSegment[], rect: Rect): boolean {
@@ -624,7 +640,7 @@ function crosses(segments: DiagramSegment[], rect: Rect): boolean {
 
 function around(segments: DiagramSegment[], a: Rect, b: Rect, solids: Rect[]): DiagramSegment[] {
   if (!solids.some(rect => crosses(segments, rect))) return segments
-  const from = a.y + Math.floor(a.h / 2) + 0.5, to = b.y + Math.floor(b.h / 2) + 0.5
+  const from = sideRow(a), to = sideRow(b)
   let x = Math.max(a.x + a.w, b.x + b.w) + 1
   for (let tries = 0; tries <= solids.length; tries++) {
     const bracket = [
@@ -639,9 +655,24 @@ function around(segments: DiagramSegment[], a: Rect, b: Rect, solids: Rect[]): D
   return segments
 }
 
-function turning(x1: number, from: number, x2: number, to: number): DiagramSegment[] {
-  let turn = Math.round((from + to) / 2)
-  if (turn === to) turn = from
+function between(x1: number, from: number, x2: number, to: number, solids: Rect[]): DiagramSegment[] {
+  const paths = turnsBetween(from, to).map(turn => turning(x1, from, x2, to, turn))
+  const clear = paths.filter(path => !solids.some(rect => crosses(path, rect)))
+  return clear.find(path => !solids.some(rect => runsAlong(path, rect))) ?? clear[0] ?? paths[0]
+}
+
+function turnsBetween(from: number, to: number): number[] {
+  const centre = middle(from, to)
+  const turns = [centre]
+  for (let away = 0.5; away < Math.abs(to - from) / 2; away += 0.5) turns.push(centre - away, centre + away)
+  return turns
+}
+
+function runsAlong(segments: DiagramSegment[], rect: Rect): boolean {
+  return segments.some(s => s.y1 === s.y2 && (s.y1 === rect.y || s.y1 === rect.y + rect.h) && Math.min(s.x1, s.x2) < rect.x + rect.w && Math.max(s.x1, s.x2) > rect.x)
+}
+
+function turning(x1: number, from: number, x2: number, to: number, turn: number): DiagramSegment[] {
   return [
     { x1, y1: from, x2: x1, y2: turn },
     { x1, y1: turn, x2, y2: turn },

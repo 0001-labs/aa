@@ -29,6 +29,7 @@ const entries = [
   ['src/diagram.ts', 'diagram.js', { plugins: [beside({ './diagram-language': './diagram-language.js', './diagram-tools': './aa-diagram-tools.js', './marker': './marker.js' })], ...css }],
   ['src/diagram-tools.ts', 'aa-diagram-tools.js', { plugins: [lazyIcons], rolldownOptions: single, ...css }],
   ['src/diagram-language.ts', 'diagram-language.js', {}],
+  ['src/diagram-language.ts', 'diagram-language.script.js', { script: 'AaDiagramLanguage' }],
   ['src/marker.ts', 'marker.js', {}],
   ['src/partial-reader.ts', 'partial-reader.js', { plugins: [lazyIcons], rolldownOptions: single }],
   shared('src/index.ts', 'aa.js', [lazyFiles]),
@@ -43,7 +44,7 @@ const entries = [
 ]
 
 const only = process.argv.slice(2)
-for (const [entry, file, { plugins = [], ...options }] of entries) {
+for (const [entry, file, { plugins = [], script, ...options }] of entries) {
   if (only.length && !only.includes(file)) continue
   await build({
     root,
@@ -53,7 +54,7 @@ for (const [entry, file, { plugins = [], ...options }] of entries) {
       copyPublicDir: false,
       outDir: 'dist',
       emptyOutDir: false,
-      lib: { entry: entry.startsWith('/') ? entry : root + entry, formats: ['es'], fileName: () => file },
+      lib: { entry: entry.startsWith('/') ? entry : root + entry, ...(script ? { name: script, formats: ['iife'] } : { formats: ['es'] }), fileName: () => file },
       target: 'es2022',
       ...options,
     },

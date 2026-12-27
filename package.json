@@ -41,6 +41,7 @@
       "types": "./dist/diagram-language.d.ts",
       "import": "./dist/diagram-language.js"
     },
+    "./diagram-language/script": "./dist/diagram-language.script.js",
     "./marker": {
       "types": "./dist/marker.d.ts",
       "import": "./dist/marker.js"
