@@ -466,7 +466,7 @@ button.aa-thread-head:focus-visible { outline: 2px solid var(--ds-focus-ring, #5
 .aa-thread-resolved { margin: 0 0 0 var(--aa-unit); min-height: var(--aa-unit); color: var(--aa-muted); }
 .aa-comments-error { margin: 0 0 0 var(--aa-unit); min-height: var(--aa-unit); color: var(--ds-tuned-red, #ff5f5f); }
 .aa-comment-words > * { margin-left: 0; }
-.aa-avatar { --ds-avatar-background: var(--aa-person, var(--ds-fill, #ededed)); --ds-avatar-color: var(--aa-person-ink, light-dark(#ffffff, #1e1e1e)); }
+.aa-avatar { --ds-avatar-background: var(--aa-person, var(--ds-fill, #ededed)); --ds-avatar-color: var(--aa-person-ink, light-dark(#ffffff, #1e1e1e)); outline: 1px solid currentColor; outline-offset: -1px; }
 .aa-composer { display: flex; align-items: flex-end; gap: calc(4px * var(--aa-sf, 1)); margin: calc(var(--aa-unit) / 2) 0 0; min-height: var(--aa-unit); }
 .aa-thread-head + .aa-composer, .aa-thread > .aa-composer:first-child { margin-top: 0; }
 .aa-comment-entry--line + .aa-composer { margin-top: var(--aa-unit); }
