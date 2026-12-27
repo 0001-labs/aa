@@ -36,4 +36,4 @@ Products install an exact release of `@0001-labs/aa` from npm; it ships no sourc
 
 ## Server parsing
 
-`src/parse.ts` and the optional `parse` build export expose the editor’s block/run parser, tables and clean Markdown export without loading DOM components. Server integrations import `@0001-labs/aa/parse`. Product renderers own their output format and must strip source comments with `exportMarkdown` before external export. Build with `node scripts/build.mjs parse.js`; the built entry runs in Node without browser globals.
+`src/parse.ts` and the optional `parse` build export expose the editor’s block/run parser, tables, callout heads, comment reactions, initials and clean Markdown export without loading DOM components. Server integrations import `@0001-labs/aa/parse`. Product renderers own their output format and must strip source comments with `exportMarkdown` before external export. Build with `node scripts/build.mjs parse.js`; the built entry runs in Node without browser globals.

@@ -1,4 +1,5 @@
-export { parseBlocks, serialize, blockRuns, readColumns, readTabs, DEFAULT_ATOMS, type AtomSyntax, type Block, type Run } from './markdown'
+export { parseBlocks, serialize, blockRuns, readColumns, readTabs, readCallout, writeCallout, CALLOUT_COLORS, DEFAULT_ATOMS, type CalloutColor, type CalloutHead, type AtomSyntax, type Block, type Run } from './markdown'
+export { initialOf, REACTION_EMOJIS } from './comments'
 export { tableRows, tableAlignments, tableWidths } from './table'
 export { exportMarkdown } from './comments-markdown'
 export { elementsIn, quoteOf, relocateElement, COMMENT_QUOTE, type MarkdownElement } from './comment-anchors'
