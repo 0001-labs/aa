@@ -36,7 +36,7 @@ Aa is the text editor of 0001's products: Ezo's notes and writing blocks, Link's
 
 System node: `aa`. Follow the studio’s Selecting System requirements workflow; inspect current edges for Stack dependencies and their evidence.
 
-- Recorded relationships — dependency: `stack-lit`, `stack-ga`; shared: `ds1`, `sharing`, `documentation`; local: `editing`.
+- Recorded relationships — dependency: `stack-lit`, `stack-ga`; shared: `ds1`, `documentation`; local: `editing`.
 - Website traffic: `public/google-analytics.js` measures page views on aa.0001.dev with analytics and advertising storage disabled, no banner, and existing opt-outs honored. It sends the public page path, UTM campaign fields and the referrer origin. The editor content is outside this integration.
 - Coverage: relationships select guides, not proof of acceptance. Proposed (`opportunity`) and unknown (`unverified`) relationships stay distinct; verify applicable requirements for the current change.
 
