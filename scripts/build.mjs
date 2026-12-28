@@ -1,8 +1,12 @@
+import { readFileSync } from 'node:fs'
+import { readDirectory } from '@0001-labs/id-1'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { build } from 'vite-plus'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
+const directory = readDirectory(readFileSync(root + '.id', 'utf8'))
+const toolbar = directory.allocations.find(entry => entry.namespace === 'AA' && entry.key === 'aa-toolbar')
 const cssTarget = ['chrome123', 'edge123', 'firefox120', 'safari17.5']
 const beside = map => ({ name: 'aa-beside', enforce: 'pre', resolveId: id => map[id] ? { id: map[id], external: true } : null })
 const lazyIcons = { name: 'aa-lazy-icons', enforce: 'pre', resolveId: id => /generated\/icons-extra(\.js)?$/.test(id) ? { id: './aa-icons-extra.js', external: true } : null }
@@ -53,6 +57,7 @@ for (const [entry, file, { plugins = [], script, ...options }] of entries) {
   await build({
     root,
     configFile: false,
+    define: { __AA_TOOLBAR_ID__: JSON.stringify(`AA ${toolbar.code}`) },
     plugins,
     build: {
       copyPublicDir: false,

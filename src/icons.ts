@@ -1,3 +1,5 @@
+import '@0001-labs/design-system-1/ds1/2-core/ds-button'
+import '@0001-labs/design-system-1/ds1/3-unit/ds-menu'
 import background from '@0001-labs/design-system-1/ds1/x-icon/background.svg?raw'
 import bold from '@0001-labs/design-system-1/ds1/x-icon/bold.svg?raw'
 import box from '@0001-labs/design-system-1/ds1/x-icon/box.svg?raw'
@@ -67,10 +69,23 @@ export function iconElement(name: string, document: Document = globalThis.docume
   return picture
 }
 
-export function menuCell(document: Document, label: string, text: string, run: () => void): HTMLButtonElement {
-  const cell = document.createElement('button')
-  cell.className = 'ds-context__item ds-context__item--icon'
-  cell.type = 'button'; cell.setAttribute('role', 'menuitem'); cell.textContent = text; cell.setAttribute('aria-label', label)
+export function control(doc: Document) {
+  const node = doc.adoptNode(document.createElement('ds-button'))
+  node.setAttribute('control', 'host')
+  return node
+}
+
+export function reactionMenu(doc: Document, label: string) {
+  const menu = doc.adoptNode(document.createElement('ds-menu'))
+  menu.className = 'aa-ui aa-controls aa-menu aa-reaction-picker'
+  menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', label)
+  menu.compact = true; menu.columns = 8
+  return menu
+}
+
+export function menuCell(document: Document, label: string, text: string, run: () => void) {
+  const cell = control(document)
+  cell.menuItem = true; cell.setAttribute('role', 'menuitem'); cell.textContent = text; cell.setAttribute('aria-label', label)
   cell.addEventListener('pointerdown', event => event.preventDefault())
   cell.addEventListener('click', event => { event.preventDefault(); run() })
   return cell

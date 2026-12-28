@@ -5,7 +5,6 @@ import '@0001-labs/design-system-1/ds1/2-core/ds-input'
 import '@0001-labs/design-system-1/ds1/3-unit/ds-select'
 import '@0001-labs/design-system-1/ds1/4-page/ds-overlay'
 import '@0001-labs/design-system-1/ds1/3-unit/ds-table-of-contents'
-import overlayStyles from '@0001-labs/design-system-1/ds1/4-page/styles/ds-overlay.css?inline'
 import './own-language'
 import { word } from './words'
 
@@ -30,9 +29,6 @@ export function drawButtonPartial(element: HTMLElement, source: string, canWrite
   const open = () => {
     if (!canWrite() || disposePanel) return
     const doc = element.ownerDocument
-    if (!doc.querySelector('style[data-aa-partial-overlay]')) {
-      const style = doc.createElement('style'); style.dataset.aaPartialOverlay = ''; style.textContent = overlayStyles; doc.head.append(style)
-    }
     const overlay = doc.createElement('ds-overlay')
     overlay.type = 'popover'; overlay.closeOnOutside = true; overlay.returnFocus = () => element
     overlay.setAttribute('data-aa-interactive', '')

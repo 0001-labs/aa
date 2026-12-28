@@ -2,7 +2,7 @@ import { cardByWords } from '@0001-labs/design-system-1/ds1/1-root/grid-place'
 import { watchLayout } from './selection'
 import { anchorThreads, applyEdit, continues, countThreads, initialOf, mapRange, mentionQuery, mentionsIn, movedThreads, personColour, REACTION_EMOJIS, momentLabel, relocate, sortThreads, suggestible, textChange, threadsAt, type AnchoredThread, type Comment, type CommentKind, type CommentMove, type CommentPerson, type CommentRange, type CommentStore, type CommentSuggestion, type CommentThread } from './comments'
 import type { Decoration } from './render'
-import { iconElement, menuCell } from './icons'
+import { control, iconElement, menuCell, reactionMenu } from './icons'
 import { aaLanguage, word } from './words'
 import { drawStyles } from './styles'
 import { quoteOf } from './comment-anchors'
@@ -36,18 +36,18 @@ export type CommentsView = {
 
 const MOVE_DELAY = 800, MOMENT_TICK = 30_000
 
-const iconButton = (english: string, name: string, action: () => void): HTMLButtonElement => {
+const iconButton = (english: string, name: string, action: () => void) => {
   const label = word(english)
-  const node = document.createElement('button')
-  node.type = 'button'; node.className = 'ds-button ds-button--icon'; node.dataset.tooltip = label; node.setAttribute('aria-label', label)
+  const node = control(document)
+  node.icon = true; node.dataset.tooltip = label; node.setAttribute('aria-label', label)
   node.append(iconElement(name))
   node.addEventListener('click', event => { event.preventDefault(); action() })
   return node
 }
 
-const textButton = (label: string, action: () => void, className = ''): HTMLButtonElement => {
-  const node = document.createElement('button')
-  node.type = 'button'; node.className = `ds-button ds-button--secondary ${className}`.trim(); node.textContent = word(label)
+const textButton = (label: string, action: () => void, className = '') => {
+  const node = control(document)
+  node.secondary = true; node.className = className; node.textContent = word(label)
   node.addEventListener('click', event => { event.preventDefault(); action() })
   return node
 }
@@ -101,7 +101,7 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
   let moveTimer: ReturnType<typeof setTimeout> | undefined
   let pendingMoves = new Map<string, CommentMove>()
   let popover: HTMLElement | null = null
-  let menu: HTMLElement | null = null
+  let menu: HTMLElementTagNameMap['ds-menu'] | null = null
   const errors = new Map<string, string>()
   const busy = new Set<string>()
   const drafts = new Map<string, string>()
@@ -386,7 +386,7 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     void write(`apply:${comment.id}`, () => store.applied!(comment.id), () => { if (!panel) close() })
   }
 
-  const hideMenu = () => { menu?.remove(); menu = null }
+  const hideMenu = () => { menuRequest++; menu?.remove(); menu = null; menuField = null; menuQuery = null }
   let menuChoices: CommentPerson[] = []
   let menuActive = 0
   let menuField: HTMLTextAreaElement | null = null
@@ -407,24 +407,25 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
   const paintMenu = () => {
     if (!menu) return
     menu.replaceChildren(...menuChoices.map((person, index) => {
-      const row = doc.createElement('button')
-      row.type = 'button'; row.setAttribute('role', 'option'); row.className = 'note-menu-row ds-menu__item'
+      const row = control(doc)
+      row.menuItem = true; row.tabIndex = -1; row.setAttribute('role', 'option')
       row.setAttribute('aria-selected', String(index === menuActive))
-      row.toggleAttribute('data-highlighted', index === menuActive)
+      row.active = index === menuActive
       const name = doc.createElement('span'); name.textContent = person.name
       row.append(personAvatar(person), name)
       row.addEventListener('pointerdown', event => event.preventDefault())
       row.addEventListener('click', () => choose(person))
       return row
     }))
-    if (!menuChoices.length) { const empty = doc.createElement('span'); empty.className = 'ds-menu__label'; empty.textContent = word('Nobody to mention'); menu.append(empty) }
+    if (!menuChoices.length) { const empty = doc.createElement('span'); empty.dataset.dsMenuLabel = ''; empty.textContent = word('Nobody to mention'); menu.append(empty) }
   }
   const placeMenu = () => {
     if (!menu || !menuField) return
     const rect = menuField.getBoundingClientRect(), square = 20 * (parseFloat(getComputedStyle(host).getPropertyValue('--aa-sf')) || 1)
-    const height = Math.max(1, Math.min(menuChoices.length, 8)) * square
+    menu.renderNow()
+    const { width, height } = menu.getBoundingClientRect()
     const under = rect.bottom + square / 2
-    menu.style.left = `${Math.max(0, Math.min(rect.left, view.innerWidth - 4 * square))}px`
+    menu.style.left = `${Math.max(0, Math.min(rect.left, view.innerWidth - width))}px`
     menu.style.top = `${under + height <= view.innerHeight ? under : Math.max(0, rect.top - square / 2 - height)}px`
   }
   const askPeople = (field: HTMLTextAreaElement) => {
@@ -438,14 +439,15 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
       menuChoices = list.slice(0, 8)
       for (const person of menuChoices) people.set(person.id, person)
       if (!menu) {
-        menu = doc.createElement('div')
-        menu.className = 'aa-ui aa-controls aa-menu ds-menu aa-comments-people'
+        menu = doc.adoptNode(document.createElement('ds-menu'))
+        menu.className = 'aa-ui aa-controls aa-menu aa-comments-people'
         menu.setAttribute('role', 'listbox'); menu.setAttribute('aria-label', word('People to mention'))
         root.append(menu)
       }
+      menu.controller = field
       menuActive = Math.min(menuActive, Math.max(0, menuChoices.length - 1))
       paintMenu(); placeMenu()
-    }).catch(() => hideMenu())
+    }).catch(() => { if (request === menuRequest) hideMenu() })
   }
   const menuKeys = (event: KeyboardEvent): boolean => {
     if (!menu) return false
@@ -608,8 +610,8 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     if (comment.reactions?.length || canReact) {
       const line = el('div', 'aa-comment-reactions')
       for (const reaction of comment.reactions ?? []) {
-        const chip = doc.createElement('button')
-        chip.type = 'button'; chip.className = 'aa-reaction ds-button'
+        const chip = control(doc)
+        chip.className = 'aa-reaction'
         chip.setAttribute('aria-pressed', String(reaction.reacted))
         chip.setAttribute('aria-label', `${reaction.emoji} ${reaction.count}${reaction.names.length ? `, from ${reaction.names.join(', ')}` : ''}${reaction.reacted ? ', you too' : ''}`)
         chip.title = [...reaction.names, ...(reaction.reacted ? ['You'] : [])].join(', ')
@@ -633,7 +635,7 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     return row
   }
 
-  let picker: HTMLElement | null = null
+  let picker: HTMLElementTagNameMap['ds-menu'] | null = null
   let pickerTrigger: HTMLElement | null = null
   const hidePicker = () => {
     picker?.remove()
@@ -645,19 +647,18 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     hidePicker()
     pickerTrigger = button
     button.setAttribute('aria-expanded', 'true')
-    picker = doc.createElement('div')
-    picker.className = 'aa-ui aa-controls aa-menu ds-context ds-context--bar aa-reaction-picker'
-    picker.setAttribute('role', 'menu'); picker.setAttribute('aria-label', 'Reactions')
+    picker = reactionMenu(doc, word('Add reaction'))
     picker.append(...REACTION_EMOJIS.map(emoji => menuCell(doc, word('React with {emoji}', { emoji }), emoji, () => { hidePicker(); void write(`react:${commentId}`, () => store.react!(commentId, emoji)) })))
     picker.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); hidePicker(); button.focus() } })
     root.append(picker)
+    picker.renderNow()
     placePicker()
-    picker.querySelector<HTMLButtonElement>('button')?.focus()
+    picker.querySelector('ds-button')?.focus()
   }
   const placePicker = () => {
     if (!picker || !pickerTrigger) return
     const button = pickerTrigger, rect = button.getBoundingClientRect(), square = 20 * (parseFloat(getComputedStyle(host).getPropertyValue('--aa-sf')) || 1)
-    const width = 8 * square, height = 2 * square, gap = 4 * square / 20
+    const { width, height } = picker.getBoundingClientRect(), gap = 4 * square / 20
     const frame = button.closest('.aa-comments')?.getBoundingClientRect()
     const from = Math.max(0, frame?.left ?? 0), to = Math.min(view.innerWidth, frame?.right ?? view.innerWidth)
     const beside = rect.right + gap + width <= to ? rect.right + gap : rect.left - gap - width >= from ? rect.left - gap - width : null
@@ -701,7 +702,7 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
         render()
         const next = popover?.querySelector<HTMLElement>(`[data-branch="${comment.id}"]`)
         if (!expanded && writable) next?.querySelector('textarea')?.focus()
-        else next?.querySelector('button')?.focus()
+        else next?.querySelector('ds-button')?.focus()
       }, 'aa-conversation-replies')
       trigger.setAttribute('aria-expanded', String(expanded))
       branch.dataset.branch = comment.id
@@ -733,16 +734,17 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
     article.toggleAttribute('data-unread', !!thread.unread)
     const named = !!panel || (thread.orphaned && !!thread.quote)
     if (!conversation) {
-      const head = doc.createElement(panel ? 'button' : 'div')
+      const head = doc.createElement('div')
+      const summary = panel ? control(doc) : head
       head.className = 'aa-thread-head'
-      if (head instanceof HTMLButtonElement) { head.type = 'button'; head.setAttribute('aria-expanded', String(expanded)); head.addEventListener('click', () => { if (expanded) { openId = null; decorate(); render() } else { open(thread.id); options.selectRange(thread.from, thread.to) } }) }
+      if (panel) { head.append(summary); summary.setAttribute('aria-expanded', String(expanded)); summary.addEventListener('click', () => { if (expanded) { openId = null; decorate(); render() } else { open(thread.id); options.selectRange(thread.from, thread.to) } }) }
       if (named) {
         const quote = el('span', 'aa-thread-quote')
         quote.textContent = thread.orphaned ? word('“{quote}” is no longer in the text', { quote: thread.quote }) : thread.quote.replace(/\s+/g, ' ')
         quote.title = thread.quote
-        head.append(quote)
+        summary.append(quote)
       }
-      if (!expanded) { const count = doc.createElement('span'); count.className = 'aa-thread-count'; count.textContent = String(thread.comments.length); head.append(count) }
+      if (!expanded) { const count = doc.createElement('span'); count.className = 'aa-thread-count'; count.textContent = String(thread.comments.length); summary.append(count) }
       article.append(head)
       if (!expanded) return article
       const actions = el('div', 'aa-thread-actions')
@@ -757,8 +759,9 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
         else actions.append(iconButton('Resolve', 'check', () => void write(`resolve:${thread.id}`, () => store.resolve(thread.id, true), () => { if (!panel) close() })))
         if (store.remove && thread.canDelete) {
           const remove = confirming === thread.id
-            ? textButton('Delete?', () => void write(`remove:${thread.id}`, () => store.remove!(thread.id), () => { confirming = null; if (openId === thread.id) openId = null }), 'ds-button--danger')
+            ? textButton('Delete?', () => void write(`remove:${thread.id}`, () => store.remove!(thread.id), () => { confirming = null; if (openId === thread.id) openId = null }))
             : iconButton('Delete thread', 'delete', () => { confirming = thread.id; render() })
+          remove.danger = confirming === thread.id
           actions.append(remove)
         }
       }
@@ -820,12 +823,12 @@ export function createCommentsView(host: HTMLElement, options: CommentsViewOptio
       const tabs = el('div', 'aa-comments-tabs ds-tabs')
       tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', word('Comments'))
       for (const [key, label, count] of [['open', 'Open', counts.open], ['resolved', 'Resolved', counts.resolved]] as const) {
-        const tab = doc.createElement('button')
-        tab.type = 'button'; tab.className = 'ds-button'; tab.setAttribute('role', 'tab'); tab.dataset.tab = key
+        const tab = control(doc)
+        tab.active = filter === key; tab.setAttribute('role', 'tab'); tab.dataset.tab = key
         tab.setAttribute('aria-selected', String(filter === key)); tab.tabIndex = filter === key ? 0 : -1
         tab.append(word(label), Object.assign(doc.createElement('span'), { className: 'aa-comments-tab-count', textContent: ` ${count}` }))
         tab.addEventListener('click', () => { if (filter === key) return; filter = key; if (openId && !shown(openThread()!)) openId = null; decorate(); render() })
-        tab.addEventListener('keydown', event => { if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); const other = tabs.querySelector<HTMLButtonElement>(`[data-tab="${key === 'open' ? 'resolved' : 'open'}"]`); other?.click(); render(); popover?.querySelector<HTMLButtonElement>(`[data-tab="${key === 'open' ? 'resolved' : 'open'}"]`)?.focus() } })
+        tab.addEventListener('keydown', event => { if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); const other = tabs.querySelector<HTMLElement>(`[data-tab="${key === 'open' ? 'resolved' : 'open'}"]`); other?.click(); render(); popover?.querySelector<HTMLElement>(`[data-tab="${key === 'open' ? 'resolved' : 'open'}"]`)?.focus() } })
         tabs.append(tab)
       }
       const sorted = sortThreads(placed).filter(shown)

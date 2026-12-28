@@ -1,5 +1,5 @@
-import { bindOverlaySwipe } from '@0001-labs/design-system-1/ds1/1-root/overlay-swipe'
-import { iconElement } from './icons'
+import '@0001-labs/design-system-1/ds1/4-page/ds-overlay'
+import { control, iconElement } from './icons'
 import { word } from './words'
 
 export type SheetRow = { id: string; label: string; icon?: string; key?: string; run(): void }
@@ -12,56 +12,46 @@ export type SheetOptions = {
   onClose?(chosen: SheetRow | null): void
 }
 
-const EXIT = 400
-
 export function openSheet(options: SheetOptions): () => void {
   const doc = options.root.ownerDocument
+  const overlay = doc.adoptNode(document.createElement('ds-overlay'))
+  overlay.type = 'sheet'
+  overlay.nonModal = !!options.nonModal
   const dialog = doc.createElement('dialog')
-  dialog.className = 'aa-ui aa-sheet ds-overlay ds-overlay--sheet'
+  dialog.className = 'aa-ui aa-sheet'
   dialog.setAttribute('aria-label', word(options.title))
-  if (options.nonModal) dialog.style.zIndex = 'var(--ds-overlay-layer, 1)'
   const head = doc.createElement('div'); head.className = 'aa-sheet-head'
   const title = doc.createElement('h2'); title.dataset.dsOverlay = 'title'; title.textContent = word(options.title)
-  const cancel = doc.createElement('button'); cancel.type = 'button'; cancel.className = 'ds-button'; cancel.textContent = word('Cancel')
+  const cancel = control(doc); cancel.dataset.dsOverlayDismiss = ''; cancel.textContent = word('Cancel')
   head.append(title, cancel); dialog.append(head)
   let chosen: SheetRow | null = null
   for (const group of options.groups) {
     if (!group.rows.length) continue
-    const section = doc.createElement('div'); section.className = 'aa-sheet-group'; section.setAttribute('role', 'group')
+    const section = doc.adoptNode(document.createElement('ds-menu'))
+    section.className = 'aa-sheet-group'; section.compact = true; section.setAttribute('role', 'menu')
+    section.setAttribute('aria-label', word(group.label ?? options.title))
     if (group.label) {
-      const label = doc.createElement('div'); label.className = 'aa-sheet-label ds-menu__label'; label.textContent = word(group.label)
-      section.append(label); section.setAttribute('aria-label', word(group.label))
+      const label = doc.createElement('div'); label.dataset.dsMenuLabel = ''; label.textContent = word(group.label)
+      section.append(label)
     }
     for (const row of group.rows) {
-      const button = doc.createElement('button'); button.type = 'button'; button.className = 'aa-sheet-row ds-menu__item'; button.dataset.command = row.id
-      const picture = iconElement(row.icon ?? '', doc)
+      const button = control(doc); button.menuItem = true; button.setAttribute('role', 'menuitem'); button.dataset.command = row.id
       const words = doc.createElement('span'); words.className = 'aa-sheet-words'; words.textContent = word(row.label)
-      button.append(picture, words)
-      if (row.key) { const key = doc.createElement('span'); key.className = 'ds-menu__shortcut'; key.setAttribute('aria-hidden', 'true'); key.textContent = row.key; button.append(key) }
-      button.addEventListener('click', () => { chosen = row; dialog.close() })
+      button.append(iconElement(row.icon ?? '', doc), words)
+      if (row.key) { const key = doc.createElement('span'); key.slot = 'trailing'; key.setAttribute('aria-hidden', 'true'); key.textContent = row.key; button.append(key) }
+      button.addEventListener('click', () => { chosen = row; overlay.close() })
       section.append(button)
     }
     dialog.append(section)
   }
-  cancel.addEventListener('click', () => dialog.close())
-  dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close() })
-  const unbind = bindOverlaySwipe(dialog)
   dialog.addEventListener('close', () => {
-    unbind()
-    const row = chosen; chosen = null
-    setTimeout(() => dialog.remove(), EXIT)
-    options.onClose?.(row)
-    row?.run()
+    const leaving = dialog.getAnimations().map(animation => animation.finished)
+    void Promise.allSettled(leaving).then(() => overlay.remove())
+    options.onClose?.(chosen)
+    chosen?.run()
   }, { once: true })
-  options.root.append(dialog)
-  if (options.nonModal && typeof dialog.show === 'function') dialog.show()
-  else if (typeof dialog.showModal === 'function') dialog.showModal()
-  else dialog.setAttribute('open', '')
-  const escape = (event: KeyboardEvent) => {
-    if (options.nonModal && event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); event.stopPropagation(); dialog.close() }
-  }
-  dialog.addEventListener('keydown', escape)
-  dialog.addEventListener('close', () => dialog.removeEventListener('keydown', escape), { once: true })
-  dialog.tabIndex = -1; dialog.focus()
-  return () => { if (dialog.open) dialog.close(); else dialog.remove() }
+  overlay.append(dialog)
+  options.root.append(overlay)
+  void overlay.show({ immediate: true })
+  return () => overlay.close()
 }

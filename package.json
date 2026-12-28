@@ -75,7 +75,7 @@
     "release": "node scripts/release.mjs"
   },
   "devDependencies": {
-    "@0001-labs/design-system-1": "0.6.105",
+    "@0001-labs/design-system-1": "0.6.111",
     "@0001-labs/id-1": "9.0.3",
     "@types/node": "^22.13.1",
     "katex": "^0.19.0",
@@ -90,7 +90,7 @@
     "access": "public"
   },
   "peerDependencies": {
-    "@0001-labs/design-system-1": "^0.6.103"
+    "@0001-labs/design-system-1": "^0.6.111"
   },
   "peerDependenciesMeta": {
     "@0001-labs/design-system-1": {

@@ -122,9 +122,10 @@ function mono() {
 
 function tokens() {
   const path = join(here, 'src/ds1/component-tokens.css')
-  const sheets = ['aa.css', 'ds1/prose.css', 'ds1/controls.css', 'ds1/context.css', 'ds1/overlay.css', 'ds1/component-metrics.css', 'ds1/component-appearance.css'].map(name => readFileSync(join(here, 'src', name), 'utf8'))
+  const sheets = ['aa.css', 'ds1/prose.css', 'ds1/controls.css', 'ds1/ds-overlay.css', 'ds1/overlay.css', 'ds1/component-metrics.css', 'ds1/component-appearance.css'].map(name => readFileSync(join(here, 'src', name), 'utf8'))
+  for (const name of ['../2-core/styles/ds-button-host.css', '../2-core/styles/ds-button.css', '../3-unit/styles/ds-menu.css']) sheets.push(readFileSync(join(root, name), 'utf8'))
   const names = text => [...text.matchAll(/--ds-[\w-]+/g)].map(([name]) => name)
-  const text = readFileSync(path, 'utf8').replace(/^@import "\.\/(inter-arrows|component-metrics)\.css";\n/gm, '')
+  const text = readFileSync(path, 'utf8').replace(/^@import "\.\/inter-arrows\.css";\n/gm, '')
   const declared = /[ \t]*(--ds-[\w-]+):([^;]+);\n/g
   const values = Map.groupBy([...text.matchAll(declared)], ([, name]) => name)
   const needed = new Set(), queue = names([...sheets, source].join('\n'))
@@ -137,7 +138,7 @@ function tokens() {
   writeFileSync(path, text.replace(declared, (line, name) => needed.has(name) ? line : ''))
 }
 
-copy(['component-tokens.css', 'context.css', 'overlay.css', 'inter-arrows.css'], join(here, 'src/ds1'), true)
+copy(['component-tokens.css', '../4-page/styles/ds-overlay.css', 'overlay.css', 'inter-arrows.css'], join(here, 'src/ds1'), true)
 controls()
 prose()
 mono()

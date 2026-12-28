@@ -4,7 +4,7 @@ import { turnInto as turnBlocks, type TurnKind } from './document'
 import { lazy } from './lazy'
 import { openSheet, type SheetGroup } from './sheet'
 
-import { iconElement, menuCell } from './icons'
+import { control, iconElement, menuCell, reactionMenu } from './icons'
 import { BACKGROUND_COLORS, CALLOUT_COLORS, TEXT_COLORS, type CalloutColor } from './markdown'
 import { REACTION_EMOJIS } from './comments'
 import { barOverWords } from '@0001-labs/design-system-1/ds1/1-root/grid-place'
@@ -23,10 +23,10 @@ export const kinds: { kind: TurnKind; label: string; icon: string }[] = [
   { kind: 'table', label: 'Table', icon: 'table' }, { kind: 'equation', label: 'Equation', icon: 'equation' },
 ]
 const keys: Partial<Record<TurnKind, string>> = { h1: '#', h2: '##', h3: '###', todo: '[ ]', bullet: '-', numbered: '1.', quote: '>', code: '```', divider: '---', callout: '> [!', table: '|', equation: '$$' }
-export function button(english: string, icon: string, action: (event: MouseEvent) => void, text = false, shortcut?: string): HTMLButtonElement {
+export function button(english: string, icon: string, action: (event: MouseEvent) => void, text = false, shortcut?: string) {
   const label = word(english)
-  const node = document.createElement('button')
-  node.type = 'button'; node.setAttribute('aria-label', label)
+  const node = control(document)
+  node.setAttribute('aria-label', label)
   if (!text) node.dataset.tooltip = shortcut ? `${label} ${shortcut}` : label
   node.append(iconElement(icon))
   if (text) { const name = document.createElement('span'); name.textContent = label; node.append(name) }
@@ -34,14 +34,21 @@ export function button(english: string, icon: string, action: (event: MouseEvent
   node.addEventListener('click', action)
   return node
 }
+declare const __AA_TOOLBAR_ID__: string
 export class AaToolbarElement extends (typeof HTMLElement === 'undefined' ? class {} as typeof HTMLElement : HTMLElement) {
   editor: Editor | null = null
   actions: readonly ToolbarAction[] = []
-  connectedCallback() { this.classList.add('ds-context', 'ds-context--bar'); this.setAttribute('role', 'toolbar'); this.setAttribute('aria-label', word('Text formatting')); this.refresh() }
+  connectedCallback() {
+    if (typeof __AA_TOOLBAR_ID__ !== 'undefined') this.dataset.id1 = __AA_TOOLBAR_ID__
+    this.classList.add('aa-toolbar')
+    this.setAttribute('role', 'toolbar')
+    this.setAttribute('aria-label', word('Text formatting'))
+    this.refresh()
+  }
   refresh() {
     this.replaceChildren(...this.actions.map(action => {
       const node = button(action.label, action.icon, () => { if (this.editor && !this.editor.readOnly) action.run(this.editor) }, false, action.shortcut)
-      node.classList.add('note-menu-row', 'ds-context__item--icon'); node.dataset.action = action.id
+      node.secondary = true; node.dataset.action = action.id
       return node
     }))
     if (!isCoarse(this.ownerDocument.defaultView!)) for (let index = this.actions.length; index % 5; index++) {
@@ -116,7 +123,7 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
   const document = host.ownerDocument, window = document.defaultView!
   const visible = () => viewportOf(window), coarse = () => isCoarse(window)
   const toolbar = document.adoptNode(globalThis.document.createElement('aa-toolbar')) as AaToolbarElement
-  toolbar.className = 'aa-ui aa-controls aa-toolbar'; toolbar.hidden = true; toolbar.editor = editor
+  toolbar.className = 'aa-ui aa-controls'; toolbar.hidden = true; toolbar.editor = editor
   toolbar.dataset.tooltipOver = ''
   let saved: { start: number; end: number } | null = null
   let dismissedSelection: { start: number; end: number } | null = null
@@ -157,17 +164,16 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
     { id: 'outdent', label: 'Outdent', icon: 'outdent', run: () => { restore(); editor.indent(-1) } },
     ...(Array.isArray(options.toolbar) ? options.toolbar : []).map(action => ({ ...action, run: () => { restore(); action.run(editor) } })),
   ]
-  toolbar.refresh()
   const overlayRoot = host.closest('dialog') ?? host.ownerDocument.body
   if (options.toolbar) overlayRoot.append(toolbar)
 
-  const menu = document.createElement('div')
-  menu.className = 'aa-ui aa-controls aa-menu ds-context'; menu.hidden = true; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', word('Block commands'))
-  const list = document.createElement('div'); list.className = 'aa-menu-list'; list.setAttribute('role', 'none')
+  const menu = document.adoptNode(globalThis.document.createElement('ds-menu'))
+  menu.compact = true; menu.controller = host
+  menu.className = 'aa-ui aa-controls aa-menu aa-commands'; menu.hidden = true; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', word('Block commands'))
   const closeRow = button('Close', 'close', () => close(), true)
-  closeRow.classList.add('note-menu-row', 'ds-context__item'); closeRow.dataset.command = 'close'; closeRow.setAttribute('role', 'menuitem'); closeRow.tabIndex = -1
+  closeRow.menuItem = true; closeRow.dataset.command = 'close'; closeRow.setAttribute('role', 'menuitem'); closeRow.tabIndex = -1
   closeRow.querySelector('.aa-icon')?.remove()
-  const esc = document.createElement('kbd'); esc.className = 'ds-context__shortcut'; esc.textContent = 'esc'; closeRow.append(esc)
+  const esc = document.createElement('kbd'); esc.slot = 'trailing'; esc.textContent = 'esc'; closeRow.append(esc)
   const findBar = document.createElement('div'); findBar.className = 'aa-ui aa-controls aa-find'; findBar.hidden = true; findBar.setAttribute('role', 'search')
   const preview = document.createElement('div')
   preview.className = 'aa-ui aa-controls aa-command-preview'; preview.hidden = true
@@ -199,8 +205,8 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
   linkBar.className = 'aa-ui aa-controls aa-find aa-link-editor'; linkBar.hidden = true
   linkBar.setAttribute('aria-label', word('Edit link'))
   const linkUrl = document.createElement('input'); linkUrl.className = 'ds-input'; linkUrl.type = 'text'; linkUrl.placeholder = word('Link URL'); linkUrl.setAttribute('aria-label', word('Link URL'))
-  const applyLink = document.createElement('button'); applyLink.className = 'ds-button ds-button--primary'; applyLink.type = 'submit'; applyLink.textContent = word('Apply')
-  const cancelLink = document.createElement('button'); cancelLink.className = 'ds-button ds-button--secondary'; cancelLink.type = 'button'; cancelLink.textContent = word('Cancel')
+  const applyLink = control(document); applyLink.primary = true; applyLink.textContent = word('Apply')
+  const cancelLink = control(document); cancelLink.secondary = true; cancelLink.textContent = word('Cancel')
   linkBar.append(linkUrl, applyLink, cancelLink); overlayRoot.append(linkBar)
   let linkTarget: { start: number; end: number; text: string; url: string } | null = null
   const finishLink = () => { linkBar.hidden = true; if (linkTarget) editor.selectRange(linkTarget.start, linkTarget.end); linkTarget = null }
@@ -225,6 +231,7 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
     if (url || linkTarget.url) editor.replace(linkTarget.start, linkTarget.end, url ? `[${label}](${url})` : label)
     linkBar.hidden = true; linkTarget = null
   })
+  applyLink.addEventListener('click', () => linkBar.requestSubmit())
   cancelLink.addEventListener('click', finishLink)
   linkBar.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); finishLink() } })
   host.addEventListener('aa-link-request', requestLink, { signal })
@@ -234,22 +241,21 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
   const openIconPicker = (index: number, at: DOMRect) => {
     hideIconPicker()
     if (editor.readOnly) return
-    const picker = document.createElement('div')
-    picker.className = 'aa-ui aa-controls aa-menu ds-context ds-context--bar aa-reaction-picker'
-    picker.setAttribute('role', 'menu'); picker.setAttribute('aria-label', word('Callout icon'))
+    const picker = reactionMenu(document, word('Callout icon'))
     const choose = (icon: string | null) => { hideIconPicker(); editor.callout({ icon }, index); editor.focus() }
     picker.append(...REACTION_EMOJIS.map(emoji => menuCell(document, word('Icon {emoji}', { emoji }), emoji, () => choose(emoji))))
     const none = menuCell(document, word('No icon'), word('No icon'), () => choose(null))
-    none.className = 'ds-context__item aa-callout-icons-none'
+    none.dataset.dsMenuRow = ''
     picker.append(none)
     picker.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); hideIconPicker(); editor.focus() } })
     overlayRoot.append(picker)
+    picker.renderNow()
     iconPicker = picker
     const square = 20 * scaleOf(host), view = visible()
-    const width = 8 * square, height = 3 * square, gap = 4 * square / 20
+    const { width, height } = picker.getBoundingClientRect(), gap = 4 * square / 20
     picker.style.left = `${Math.max(view.left, Math.min(at.left, view.left + view.width - width))}px`
     picker.style.top = `${at.bottom + gap + height <= view.top + view.height ? at.bottom + gap : Math.max(view.top, at.top - gap - height)}px`
-    picker.querySelector<HTMLButtonElement>('button')?.focus()
+    picker.querySelector('ds-button')?.focus()
   }
   host.addEventListener('aa-callout-icon', event => { const detail = (event as CustomEvent<{ index: number; rect: DOMRect }>).detail; openIconPicker(detail.index, detail.rect) }, { signal })
   document.addEventListener('pointerdown', event => { if (iconPicker && !iconPicker.contains(event.target as Node)) hideIconPicker() }, { capture: true, signal })
@@ -259,10 +265,10 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
   let disposed = false
   const moveMenu = (rect: DOMRect) => {
     positionMenu(menu, rect, (Math.min(choices.length, 8) + 1) * 20 * scaleOf(host))
-    for (const words of Array.from(list.querySelectorAll<HTMLElement>('button > span:not(.aa-icon)'))) words.toggleAttribute('data-cut', words.scrollWidth > words.clientWidth + 1)
+    for (const words of Array.from(menu.querySelectorAll<HTMLElement>('ds-button > span:not(.aa-icon)'))) words.toggleAttribute('data-cut', words.scrollWidth > words.clientWidth + 1)
   }
   const dismissToolbar = () => { clearTimeout(timer); if (toolbar.contains(document.activeElement)) (document.activeElement as HTMLElement).blur(); toolbar.hidden = true; const selection = editor.selection(); dismissedSelection = selection ? { ...selection } : null }
-  const close = () => { if (menu.hidden) return; clearPreview(); menu.hidden = true; slash = null; list.replaceChildren(); menu.replaceChildren(); host.removeAttribute('aria-controls') }
+  const close = () => { if (menu.hidden) return; clearPreview(); menu.hidden = true; slash = null; menu.replaceChildren(); host.removeAttribute('aria-controls') }
   const run = (command: Command) => {
     if (editor.readOnly) return
     const query = slash
@@ -273,12 +279,12 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
     else dismissToolbar()
   }
   const paint = () => {
-    list.replaceChildren(...choices.map((command, index) => {
+    menu.replaceChildren(...choices.map((command, index) => {
       const node = button(command.label, command.icon, () => run(command), !palette)
-      if (palette) { node.classList.add('aa-colour-swatch', 'ds-context__item--icon'); node.querySelector('.aa-icon')?.removeAttribute('style') }
+      if (palette) { node.classList.add('aa-colour-swatch'); node.querySelector('.aa-icon')?.removeAttribute('style') }
       if (command.ink) (node.querySelector('.aa-icon') as HTMLElement | null)?.setAttribute('data-color', command.ink)
       if (command.swatch) (node.querySelector('.aa-icon') as HTMLElement | null)?.setAttribute('data-fill', command.swatch)
-      node.classList.add('note-menu-row', 'ds-context__item'); node.dataset.command = command.id; node.setAttribute('role', 'menuitem')
+      node.menuItem = true; node.dataset.command = command.id; node.setAttribute('role', 'menuitem')
       if (command.id === 'count') {
         node.lastElementChild!.textContent = word(command.label).split(',')[0]
         node.querySelector('.aa-icon')?.remove()
@@ -287,20 +293,21 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
       node.toggleAttribute('data-highlighted', index === active)
       node.addEventListener('pointerenter', () => {
         active = index
-        Array.from(list.children).forEach((row, at) => row.toggleAttribute('data-highlighted', at === active))
+        Array.from(menu.children).forEach((row, at) => row.toggleAttribute('data-highlighted', at === active))
         showPreview('pointer', true)
       })
       return node
     }))
-    if (!choices.length) { const empty = document.createElement('span'); empty.className = 'ds-context__label'; empty.textContent = word('No matching commands'); list.append(empty) }
-    menu.replaceChildren(list, ...(palette ? [] : [closeRow]))
+    if (!choices.length) { const empty = document.createElement('span'); empty.dataset.dsMenuLabel = ''; empty.textContent = word('No matching commands'); menu.append(empty) }
+    if (!palette) menu.append(closeRow)
+    menu.renderNow()
     showPreview()
-    const current = list.children[active] as HTMLElement | undefined
+    const current = menu.children[active] as HTMLElement | undefined
     if (current && typeof current.scrollIntoView === 'function') current.scrollIntoView({ block: 'nearest' })
   }
   function open(commands: readonly Command[], rect: DOMRect) {
     choices = commands.filter(command => command.enabled?.(editor) !== false)
-    palette = choices.length > 0 && choices.every(command => command.id.startsWith('color-')); menu.classList.toggle('ds-context--bar', palette); menu.setAttribute('aria-label', word(palette ? choices[0].id.startsWith('color-bg') ? 'Background colour' : 'Text colour' : 'Block commands'))
+    palette = choices.length > 0 && choices.every(command => command.id.startsWith('color-')); menu.columns = palette ? 4 : 1; menu.setAttribute('aria-label', word(palette ? choices[0].id.startsWith('color-bg') ? 'Background colour' : 'Text colour' : 'Block commands'))
     active = 0; menu.hidden = false; paint(); moveMenu(rect); positionPreview()
   }
   const builtin: Command[] = [...kinds.map(kind => ({ id: kind.kind, label: kind.label, icon: kind.icon, run: () => editor.turnInto(kind.kind) })), ...inserts]
@@ -394,7 +401,6 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
     for (const match of [...matches].reverse()) value = value.slice(0, match.start) + replacement.value + value.slice(match.end)
     editor.replace(0, editor.value.length, value); refreshFind()
   }), result, button('Close find', 'close', closeFind))
-  for (const node of findBar.querySelectorAll('button')) node.classList.add('ds-button', 'ds-button--icon')
   findBar.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); closeFind() } else if (event.key === 'Enter') { event.preventDefault(); nextMatch(event.shiftKey ? -1 : 1) } })
   const dismissControls = () => {
     clearTimeout(timer)
@@ -424,7 +430,6 @@ export function createControls(editor: Editor, options: EditorOptions): () => vo
     }
     if (event.key === 'Enter' && choices[active]) { event.preventDefault(); event.stopImmediatePropagation(); run(choices[active]) }
   }
-  menu.addEventListener('keydown', keyboard)
   const outside = (event: PointerEvent) => {
     const target = event.target as Node
     if (!menu.contains(target)) close()

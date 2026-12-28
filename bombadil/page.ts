@@ -151,7 +151,7 @@ function access() {
     const drawn = (pseudo: string) => { const part = getComputedStyle(active, pseudo); return part.content !== 'none' && Number(part.opacity) > 0.5 && (part.backgroundColor !== 'rgba(0, 0, 0, 0)' || part.outlineStyle !== 'none' || part.boxShadow !== 'none') }
     if ((style.outlineStyle === 'none' || parseFloat(style.outlineWidth) === 0) && style.boxShadow === 'none' && !drawn('::after') && !drawn('::before')) note('focus_unseen', (active.getAttribute('aria-label') ?? active.textContent?.trim() ?? active.localName) + ' takes the keyboard focus with no ring', active.outerHTML.slice(0, 300))
   }
-  for (const control of document.querySelectorAll<HTMLElement>('[role=toolbar] button, [role=menu] [role=menuitem], [role=listbox] [role=option], [role=tooltip], .aa-placeholder, [data-placeholder]')) {
+  for (const control of document.querySelectorAll<HTMLElement>('[role=toolbar] :is(button, ds-button), [role=menu] [role=menuitem], [role=listbox] [role=option], [role=tooltip], .aa-placeholder, [data-placeholder]')) {
     if (!visible(control) || !control.textContent?.trim()) continue
     const ink = rgba(getComputedStyle(control).color), paper = ground(control)
     if (ink[3] < 0.5) continue
