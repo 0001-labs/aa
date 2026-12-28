@@ -64,7 +64,7 @@ function controls() {
 }
 
 const text = {
-  ':where(.aa, aa-editor)': [['[data-ds-prose]'], { 'font-family': '--aa-typeface', 'font-feature-settings': '--aa-font-features', 'font-size': '--aa-size', 'font-weight': '--aa-weight', 'line-height': '--aa-line', 'letter-spacing': '--aa-letterspacing' }],
+  ':where(.aa, aa-editor)': [['.ds-text, [data-ds-text]'], { 'font-family': '--aa-typeface', 'font-feature-settings': '--aa-font-features', 'font-size': '--aa-size', 'font-weight': '--aa-weight', 'line-height': '--aa-line', 'letter-spacing': '--aa-letterspacing' }],
   '.aa-b': [[':where(strong, b, th)'], { 'font-family': '--aa-typeface-bold', 'font-weight': '--aa-weight-bold' }],
   '.aa-c': [[':where(code, kbd, samp, pre)', ':where(:not(pre) > code, kbd, samp)'], { 'font-family': '--aa-typeface-mono', 'font-size': '--aa-code-size', 'line-height': '--aa-line', background: '--aa-code-fill' }],
   'a.aa-link': [[':where(a)']],
@@ -84,19 +84,19 @@ const text = {
   '.aa-table-cell .aa-c': [[':where(th, td) :where(code, kbd, samp)']],
 }
 
-function prose() {
+function writeText() {
   const values = new Map()
   for (const name of ['component-tokens.css', 'component-metrics.css']) for (const [, token, value] of readFileSync(join(root, name), 'utf8').matchAll(/(--ds-[\w-]+):([^;]+);/g)) if (!values.has(token)) values.set(token, value.trim().replace(/\s+/g, ' '))
   const filled = value => value.replace(/var\((--ds-[\w-]+)\)/g, (whole, name) => values.has(name) ? `var(${name}, ${filled(values.get(name))})` : whole)
   const rules = new Map()
-  for (const rule of parts(readFileSync(join(root, 'prose.css'), 'utf8').replace(/^@import[^;]*;/gm, ''), '}')) {
+  for (const rule of parts(readFileSync(join(root, 'text.css'), 'utf8').replace(/^@import[^;]*;/gm, ''), '}')) {
     const open = rule.indexOf('{')
-    rules.set(rule.slice(0, open).trim().replace(/^\[data-ds-prose\] /, '').replace(/:not\(:where\(\[data-ds-not-prose\] \*\)\)$/, ''), [...rule.slice(open).matchAll(/([\w-]+):\s*([^;]+);/g)])
+    rules.set(rule.slice(0, open).trim().replace(/\s+/g, ' ').replace(/^\[data-ds-text\] /, '').replace(/:not\(:where\(\[data-ds-not-text\] \*\)\)$/, ''), [...rule.slice(open).matchAll(/([\w-]+):\s*([^;]+);/g)])
   }
   const written = Object.entries(text).map(([selector, [from, own = {}]]) => {
     const kept = new Map()
     for (const source of from) {
-      if (!rules.has(source)) throw new Error(`Design system 1's prose.css no longer has "${source}": name the rule that draws ${selector} in scripts/ds1-sheets.mjs`)
+      if (!rules.has(source)) throw new Error(`Design system 1's text.css no longer has "${source}": name the rule that draws ${selector} in scripts/ds1-sheets.mjs`)
       for (const [, property, value] of rules.get(source)) {
         if (!/^(font|line-height|letter-spacing|padding|border-radius|box-shadow|background|text-decoration|text-underline)/.test(property)) continue
         const name = property.replace('-inline-start', '-left')
@@ -109,7 +109,7 @@ function prose() {
     }
     return `${selector} {\n${[...kept].map(([name, value]) => `  ${name}: ${value};\n`).join('')}}`
   })
-  writeFileSync(join(here, 'src/ds1/prose.css'), `${written.join('\n\n')}\n`)
+  writeFileSync(join(here, 'src/ds1/text.css'), `${written.join('\n\n')}\n`)
 }
 
 function mono() {
@@ -122,7 +122,7 @@ function mono() {
 
 function tokens() {
   const path = join(here, 'src/ds1/component-tokens.css')
-  const sheets = ['aa.css', 'ds1/prose.css', 'ds1/controls.css', 'ds1/ds-overlay.css', 'ds1/overlay.css', 'ds1/component-metrics.css', 'ds1/component-appearance.css'].map(name => readFileSync(join(here, 'src', name), 'utf8'))
+  const sheets = ['aa.css', 'ds1/text.css', 'ds1/controls.css', 'ds1/ds-overlay.css', 'ds1/overlay.css', 'ds1/component-metrics.css', 'ds1/component-appearance.css'].map(name => readFileSync(join(here, 'src', name), 'utf8'))
   for (const name of ['../2-core/styles/ds-button-host.css', '../2-core/styles/ds-button.css', '../3-unit/styles/ds-menu.css']) sheets.push(readFileSync(join(root, name), 'utf8'))
   const names = text => [...text.matchAll(/--ds-[\w-]+/g)].map(([name]) => name)
   const text = readFileSync(path, 'utf8').replace(/^@import "\.\/inter-arrows\.css";\n/gm, '')
@@ -140,7 +140,7 @@ function tokens() {
 
 copy(['component-tokens.css', '../4-page/styles/ds-overlay.css', 'overlay.css', 'inter-arrows.css'], join(here, 'src/ds1'), true)
 controls()
-prose()
+writeText()
 mono()
 tokens()
-copy(['one.css', 'prose.css'], join(here, 'public/ds1'), false)
+copy(['one.css'], join(here, 'public/ds1'), false)

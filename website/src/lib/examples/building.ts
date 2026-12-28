@@ -43,7 +43,7 @@ export default {
     comments: [{ quote: 'colour words', author: 'Ann Lund', body: 'Nothing here is stored in the text.' }],
   },
   'styling-prose': {
-    title: 'Drawn as prose',
+    title: 'Drawn as text',
     hint: 'Every block on Design system 1’s squares: a line a square, a square between blocks, two before a heading.',
     markdown: '# A title on two squares\n\nA paragraph in the text’s size, with **bold**, *italic*, `code` and [a link](https://aa.0001.dev).\n\n## A heading at 17px\n\n- A bullet\n- [x] A box ticked\n- [ ] A box to tick\n\n> A quote on a muted hairline.\n\n```\ncode in Aa Mono, 13px → arrows in Inter\n```\n\n---\n\n| Measure | Squares |\n| --- | ---: |\n| A line | 1 |\n| A table row | 2 |',
   },

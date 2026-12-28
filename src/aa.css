@@ -4,7 +4,7 @@
 @import "./ds1/overlay.css";
 @import "./ds1/inter-arrows.css";
 @import "./ds1/mono.css";
-@import "./ds1/prose.css";
+@import "./ds1/text.css";
 :where(:root) { --aa-accent: var(--ds-sharp-blue, #594dff); --aa-on-accent: #fff; }
 
 :root { --aa-sheet: 1; }
