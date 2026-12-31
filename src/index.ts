@@ -1,4 +1,5 @@
 export { createEditor, type Editor, type EditorOptions } from './editor'
+export { htmlToMarkdown, type PastedPicture, type PasteOptions } from './paste'
 export { createImageAtom, imageAtom, personAtom, sizePicture, type Atom, type ImageAtomOptions } from './atoms'
 export { AaEditorElement, defineAaEditor } from './element'
 export { createWriter, localDrafts, type DraftStore, type Writer, type WriterOptions, type WriterState } from './writer'

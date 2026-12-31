@@ -8,7 +8,7 @@ import { History, oneStep, type ChangeKind, type Snapshot } from './history'
 import { BOLD, CODE, HIGHLIGHT, ITALIC, STRIKE, isWritten, markOf, wordEdges, wornAt, editBlock, type Carry } from './rich'
 import { renderBlock, readBlock, offsetIn, pointAt, revealKey, stillShows, atomElement, type Reveal, type Decoration } from './render'
 import { indentBlocks, isEmptyLine, renumber, toggleCallout, setCallout } from './document'
-import { htmlToMarkdown } from './paste'
+import { morePasted, htmlToMarkdown, type PastedPicture } from './paste'
 import { cellAt, cellIndex, cellRange, cellSource, editTable, fromTSV, inOneCell, setTableWidths, tableAlignments, tableRows, tableWidths, writeTable, type Cell, type TableAction } from './table'
 import { resizeColumns } from './table-resize'
 import { createControls, type Command, type ToolbarAction } from './controls'
@@ -38,6 +38,7 @@ export type EditorOptions = {
   partials?: boolean
   mentions?: Mentions
   onFiles?: (files: File[]) => void
+  onPastedPictures?: (pictures: PastedPicture[]) => string
   nonModalSheets?: boolean
   toolbar?: boolean | readonly ToolbarAction[]
   commands?: readonly Command[]
@@ -1447,7 +1448,8 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     plainPaste = false
     if (readOnly || destroyed) return
     const files = filesOf(event.clipboardData)
-    if (files.length && options.onFiles) { event.preventDefault(); options.onFiles(files); return }
+    const html = event.clipboardData?.getData('text/html') ?? ''
+    if (files.length && options.onFiles && !(html && morePasted(html))) { event.preventDefault(); options.onFiles(files); return }
     const selection = readSelection()
     const text = event.clipboardData?.getData('text/plain')
     if (!selection || text === undefined) return
@@ -1479,16 +1481,17 @@ function createCoreEditor(host: HTMLElement, options: EditorOptions = {}): Edito
     if (!plain && a.block === b.block && a.offset !== b.offset && /^https?:\/\/[^\s<>]+$/i.test(text.trim())) {
       wrap(selection, '[', `](${text.trim().replace(/\(/g, '%28').replace(/\)/g, '%29')})`)
     } else {
-      const html = !plain && block.kind !== 'code' && block.kind !== 'table' && !selected ? event.clipboardData?.getData('text/html') : ''
-      const rich = html ? htmlToMarkdown(html) : null
-      if (rich) { insert(selection, rich); return }
-      const table = !plain && block.kind !== 'code' ? fromTSV(text) : null
-      if (!table) { insert(selection, text.replace(/\r\n?/g, '\n')); return }
-      const last = blocks[b.block]
+      const rich = html && !plain && block.kind !== 'code' && block.kind !== 'table' && !selected
+        ? htmlToMarkdown(html, { rtf: () => event.clipboardData?.getData('text/rtf') ?? '', ...(options.onPastedPictures ? { pictures: options.onPastedPictures } : {}) }) : null
+      if (rich === '') return
+      const source = rich ?? (!plain && block.kind !== 'code' ? fromTSV(text) : null)
+      if (!source) { insert(selection, text.replace(/\r\n?/g, '\n')); return }
+      const pasted = fromMarkdown(source), last = blocks[b.block]
       const words = (of: Block, from: number, to: number) => blockRuns(of, atoms).some(run => run.kind !== 'syntax' && run.to > from && run.from < to)
+      const leads = pasted[0].kind !== 'paragraph', trails = pasted[pasted.length - 1].kind !== 'paragraph'
       const head = words(block, 0, a.offset), tail = words(last, b.offset, last.source.length)
-      const from = head ? a : { block: a.block, offset: 0 }, to = tail ? b : { block: b.block, offset: last.source.length }
-      insert({ anchor: from, focus: to }, (head ? '\n\n' : '') + table + (tail ? '\n\n' : ''))
+      const from = head || !leads ? a : { block: a.block, offset: 0 }, to = tail || !trails ? b : { block: b.block, offset: last.source.length }
+      insert({ anchor: from, focus: to }, (head && leads ? '\n\n' : '') + source + (tail && trails ? '\n\n' : ''))
     }
   }
   const onDrop = (event: DragEvent) => {
