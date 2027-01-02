@@ -15,7 +15,6 @@
     "src/aa.css",
     "src/ds1/",
     "README.md",
-    "bin/aa.mjs",
     ".id"
   ],
   "main": "./dist/aa.js",
@@ -100,8 +99,5 @@
   "dependencies": {
     "@0001-labs/drag": "^0.2.10",
     "yjs": "^13.6.33"
-  },
-  "bin": {
-    "aa": "bin/aa.mjs"
   }
 }

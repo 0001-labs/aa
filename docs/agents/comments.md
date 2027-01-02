@@ -1,4 +1,4 @@
-# Comments and the CLI
+# Comments
 
 > **Read first** · [Aa](../../AGENTS.md).
 
@@ -6,12 +6,8 @@
 - **Comment walls** (`src/comment-wall.ts`, `AA mohRSK`): the same comments on a record instead of on words, newest first under a composer, for a card's or a page's discussion. One model with document comments (`AA mogsfT`): `Comment`, `CommentPerson`, the avatar, the mentions menu and `momentLabel`, which both surfaces show (relative time, with the clock time for an earlier day: "i går 14.32"). The composer is Aa's editor, so ⌘/Ctrl-Enter sends; the store is the product's (`CommentWallStore`: `subscribe`, `me`, `add`, `edit`, `remove`, `react`, `people`).
 - **Writer mode** (`src/writer.ts`, `createWriter`): the editor in a field of its own for a page where words are kept or dropped: a bar of formatting that always shows, Save and Cancel under the words, and a draft of what is not saved yet in `drafts` (this browser's storage unless a product gives another), under the key `draft`. Closing the page is not Cancel. Saved words stay the product's, through `onSave`; a failed save keeps the words and the draft.
 
-## Markdown-backed comments and CLI
+## Markdown-backed comments
 
 `src/comments-markdown.ts` owns the versioned `aa-comments v1` YAML fence and paired HTML anchors. `sourceComments` opts an editor into document-backed threads; existing embedded threads are read automatically. `editor.value` and `onChange` retain comments. Markdown downloads must use `editor.exportMarkdown()` or the DOM-free `exportMarkdown(source)`, which strip live markers and metadata and refuse unreadable comment metadata. Never download `editor.value` directly.
 
 ID-1 account validation and item-code generation come from `@0001-labs/id-1` on npm, pinned exactly in `devDependencies` and bundled into the built files. `src/comments-editor.ts` projects source onto prose while keeping public offsets in the editable source. External source replacement resets local undo. Source comments do not support the optional Yjs text adapter yet, nor anchors inside nested columns/tabs; consumers must use revision-checked saves and enforce authenticated authors/permissions themselves. Existing product-backed stores are not migrated automatically.
-
-After `vp run build`, `node bin/aa.mjs` (installed as `aa`) provides `comments list`, `add`, `reply`, `edit`, `resolve`, `reopen`, `remove`, `export`, and `completion bash`; `--help` lists flags and all operations support `--json`. `AA_AUTHOR` or `--author` supplies a local ID-1 account, not a credential. `--from`/`--to` address UTF-16 offsets in clean Markdown. `export` always strips comments and never overwrites an existing output. CLI checks build the DOM-free entry before running against temporary files.
-
-System selections for this feature: `editing`, `documentation`, `sharing`, `id1`, `platform-cli`, `platform-web`. CLI exceptions: Aa is a local-file library command in its existing package, with no remote API, device sign-in or credential storage. Web hosting remains the existing documentation Worker; no product backend or authentication changes are shipped here.

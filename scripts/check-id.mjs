@@ -15,10 +15,9 @@ const pattern = new Map(directory.taxonomies.map(entry => [entry.name, entry.pat
 const wanted = []
 const want = (key, taxonomy, parent) => wanted.push({ key, pattern: pattern.get(taxonomy), parent })
 
-// Modules: the library, the CLI, the scripts, Bombadil and the playground. A file that is a named module keeps that name.
 const NAMED = { plain: 'plain-editor', controls: 'toolbar' }
 const library = [...files('src', /^[^.]+\.ts$/), ...files('src/translations', /\.ts$/)]
-const sources = [...library, ...files('bin', /\.mjs$/), ...files('scripts', /\.mjs$/), ...files('bombadil', /\.m?ts$|\.mjs$/), ...files('.', /^(playground-.+\.ts|sync\.exports\.mjs)$/)]
+const sources = [...library, ...files('scripts', /\.mjs$/), ...files('bombadil', /\.m?ts$|\.mjs$/), ...files('.', /^(playground-.+\.ts|sync\.exports\.mjs)$/)]
 const moduleKey = path => path.startsWith('src/') && !path.includes('/', 4) ? NAMED[basename(path, '.ts')] ?? basename(path, '.ts') : path.replace(/\.[^.]+$/, '').replaceAll(/[/.]/g, '-')
 for (const path of sources) want(moduleKey(path), 'Module')
 
@@ -64,10 +63,6 @@ for (const path of library) {
   for (const name of names) if (!wanted.some(entry => entry.key === name)) want(name, 'Event', moduleKey(path))
 }
 
-// Commands: the aa CLI's, held by bin/aa.mjs, and the package scripts.
-const cli = read('bin/aa.mjs')
-const commands = [...(cli.match(/const declarations = \{([\s\S]*?)\n\}/)?.[1] ?? '').matchAll(/^\s*'?([a-z ]+)'?:/gm)].map(match => match[1])
-for (const name of [...commands, ...(cli.includes("'completion' && args[1] === 'bash'") ? ['completion bash'] : [])]) want(`aa-${name.replaceAll(' ', '-')}`, 'Command', 'bin-aa')
 for (const name of Object.keys(manifest.scripts)) want(`run-${name}`, 'Command')
 
 // Compare with .id.
